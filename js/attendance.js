@@ -42,6 +42,7 @@ const IC = {
 };
 
 const st = {
+  exc: new Map(),
   tab: 'take', date: todayIso(), view: 'pick', period: 1, grade: '', section: '',
   classes: [], students: [], marks: new Map(), saved: new Map(), session: null, q: '',
   mySlots: [], done: new Map(),
@@ -63,6 +64,7 @@ export async function loadAttendanceModule() {
           <button type="button" id="av-d-next" aria-label="اليوم التالي">${IC.next}</button>
         </div>
         ${canFollow() ? `<div class="av-tabs" role="tablist">${[['take', 'التحضير'], ['abs', 'الغياب والرسائل'], ['track', 'التزام التحضير'], ['log', 'سجل الرسائل']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === 'take' ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+        <button type="button" class="av-permbtn" id="av-acts" title="طلاب مشاركون في نشاط يُحتسبون حاضرين في حصصه">${IC.grid}طلاب في نشاط</button>
         ${isAdminOrDeputy() ? `<button type="button" class="av-permbtn" id="av-perms" title="صلاحيات متابعة الغياب">${IC.lock}صلاحيات المتابعة</button>` : ''}
       </div>
     </header>
@@ -80,6 +82,10 @@ export async function loadAttendanceModule() {
     if (st.tab !== 'take') renderDay(); else { await refreshMySlots(); renderTake(); }
   });
   const pb = $('av-perms'); if (pb) pb.onclick = openFollowPerms;
+  $('av-acts').onclick = async () => {
+    const m = await import('./student-activities.js');
+    m.openActivities({ onChange: () => { if (st.tab === 'take' && st.view === 'class') openClass(st.period, st.grade, st.section); } });
+  };
   $('av-day').classList.toggle('av-nosend', !canSend());
   $('av-d-prev').onclick = () => setDate(shiftIso(st.date, -1));
   $('av-d-next').onclick = () => { if (st.date < todayIso()) setDate(shiftIso(st.date, 1)); };
@@ -187,9 +193,11 @@ async function openClass(p, g, s) {
   if (error) { box.innerHTML = `<div class="av-card av-noslots">تعذر تحميل الطلاب: ${esc(error.message)}</div>`; return; }
   st.students = studs || [];
   st.session = sess || null;
+  // طلاب في نشاط مع معلم آخر في هذه الحصة: يُحتسبون حاضرين ولا يُغيَّبون
+  try { const m = await import('./student-activities.js'); st.exc = await m.loadExcusals(st.date, p, st.students.map(x => x.id)); } catch (e) { st.exc = new Map(); }
   if (st.session) {
     const { data: mk } = await sb.from('attendance_marks').select('student_id, status').eq('session_id', st.session.id);
-    (mk || []).forEach(m => { st.marks.set(m.student_id, m.status); st.saved.set(m.student_id, m.status); });
+    (mk || []).forEach(m => { if (st.exc.has(m.student_id)) return; st.marks.set(m.student_id, m.status); st.saved.set(m.student_id, m.status); });
   }
   renderClass();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -232,12 +240,19 @@ function renderClass() {
   $('av-back').onclick = async () => { if (dirty() && !confirm('لم يُحفظ التحضير الحالي، هل تريد الرجوع؟')) return; st.view = 'pick'; await refreshMySlots(); renderPick(); };
   $('av-q').oninput = e => { st.q = e.target.value.trim(); box.querySelectorAll('.av-stu').forEach(el => { el.classList.toggle('hidden', !!st.q && !el.dataset.name.includes(st.q)); }); };
   $('av-reset').onclick = () => { [...st.marks.keys()].forEach(id => setMark(id, 'present')); };
-  box.querySelectorAll('.av-stu').forEach(el => el.onclick = () => { const id = el.dataset.id; const cur = st.marks.get(id) || 'present'; setMark(id, ORDER[(ORDER.indexOf(cur) + 1) % 3]); });
+  if (st.exc.size) { const h = box.querySelector('.av-hint'); if (h) h.insertAdjacentHTML('afterend', `<p class="av-acthint">${IC.grid}${st.exc.size === 1 ? 'طالب واحد' : st.exc.size === 2 ? 'طالبان' : st.exc.size + ' طلاب'} في نشاط خلال هذه الحصة، ${st.exc.size === 1 ? 'ويُحتسب حاضرًا' : st.exc.size === 2 ? 'ويُحتسبان حاضرَين' : 'ويُحتسبون حاضرين'}.</p>`); }
+  box.querySelectorAll('.av-stu').forEach(el => el.onclick = () => { const id = el.dataset.id; const ex = st.exc.get(id); if (ex) { toast(`الطالب في نشاط «${ex.title}»${ex.teacher ? ' مع ' + ex.teacher : ''}، ويُحتسب حاضرًا في هذه الحصة`); return; } const cur = st.marks.get(id) || 'present'; setMark(id, ORDER[(ORDER.indexOf(cur) + 1) % 3]); });
   $('av-save').onclick = saveAttendance;
   paintSaveBar();
 }
 
 function cardHtml(s, i) {
+  const ex = st.exc.get(s.id);
+  if (ex) return `<button type="button" class="av-stu act" data-id="${s.id}" data-name="${esc(s.full_name)}" aria-label="${esc(s.full_name)} في نشاط">
+    <span class="av-av">${esc(initials(s.full_name))}</span>
+    <span class="av-nm"><b>${esc(s.full_name)}</b><small>${i + 1} · ${esc(ex.title)}${ex.teacher ? ' · ' + esc(firstName(ex.teacher)) : ''}</small></span>
+    <span class="av-st">${IC.grid}في نشاط</span>
+  </button>`;
   const m = st.marks.get(s.id) || 'present';
   return `<button type="button" class="av-stu ${m}" data-id="${s.id}" data-name="${esc(s.full_name)}" aria-label="${esc(s.full_name)}">
     <span class="av-av">${esc(initials(s.full_name))}</span>
