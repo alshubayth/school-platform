@@ -16,7 +16,7 @@ const todayIso = () => isoOf(new Date());
 const shiftIso = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
 const dShort = iso => new Date(iso + 'T00:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
 const periodsTxt = ps => (ps.length === 7 ? 'اليوم الدراسي كاملًا' : ps.length === 1 ? `الحصة ${ps[0]}` : `الحصص ${ps.join('، ')}`);
-const rangeTxt = a => (a.start_date === a.end_date ? dShort(a.start_date) : `من ${dShort(a.start_date)} إلى ${dShort(a.end_date)}`);
+const rangeTxt = a => (a.start_date === todayIso() ? `اليوم · ${dShort(a.start_date)}` : a.start_date === a.end_date ? dShort(a.start_date) : `من ${dShort(a.start_date)} إلى ${dShort(a.end_date)}`);
 
 /* ---------- للتحضير: طلاب الفصل الذين في نشاط في هذه الحصة ---------- */
 // يرجع Map: رقم الطالب ← { title, teacher }
@@ -112,10 +112,11 @@ function drawForm(ov) {
   ov.innerHTML = `<div class="av-perm sa" role="dialog" aria-label="${e.id ? 'تعديل النشاط' : 'نشاط جديد'}">
     <div class="av-perm-h"><b>${e.id ? 'تعديل النشاط' : 'نشاط جديد'}</b><button type="button" class="av-perm-x" data-x aria-label="إغلاق">✕</button></div>
     <label class="sa-f"><span>اسم النشاط</span><input type="text" id="sa-title" maxlength="120" value="${esc(e.title)}" placeholder="مثال: مسابقة الروبوت في الإدارة" /></label>
-    <div class="sa-two">
-      <label class="sa-f"><span>من تاريخ</span><input type="date" id="sa-from" value="${e.start_date}" /></label>
-      <label class="sa-f"><span>إلى تاريخ</span><input type="date" id="sa-to" value="${e.end_date}" min="${e.start_date}" /></label>
-    </div>
+    <div class="sa-f"><span>يوم النشاط</span>
+      <div class="sa-day">
+        <button type="button" data-today class="${e.start_date === today ? 'on' : ''}" aria-pressed="${e.start_date === today}">اليوم</button>
+        <label class="sa-other${e.start_date !== today ? ' on' : ''}"><span>${e.start_date !== today ? esc(dShort(e.start_date)) : 'يوم آخر'}</span><input type="date" id="sa-from" value="${e.start_date}" aria-label="اختيار يوم آخر" /></label>
+      </div></div>
     <div class="sa-f"><span>الحصص التي يكون فيها الطلاب في النشاط</span>
       <div class="sa-per">${PERIODS.map(p => `<button type="button" data-pp="${p}" class="${e.periods.includes(p) ? 'on' : ''}" aria-pressed="${e.periods.includes(p)}">${p}</button>`).join('')}
         <button type="button" data-all class="sa-all${e.periods.length === 7 ? ' on' : ''}">اليوم كاملًا</button></div></div>
@@ -133,10 +134,12 @@ function drawForm(ov) {
     <p class="sa-err" id="sa-err"></p>
     <div class="sa-btns"><button type="button" class="btn-primary" id="sa-save" style="width:auto; padding:10px 22px;">${e.id ? 'حفظ التعديل' : 'حفظ النشاط'}</button><button type="button" class="text-action-btn" data-back>رجوع</button></div>
   </div>`;
-  const keep = () => { e.title = $('sa-title').value; e.note = $('sa-note').value; e.start_date = $('sa-from').value || today; e.end_date = $('sa-to').value || e.start_date; if (e.end_date < e.start_date) e.end_date = e.start_date; };
+  // كل نشاط ليوم واحد
+  const keep = () => { e.title = $('sa-title').value; e.note = $('sa-note').value; e.start_date = $('sa-from').value || today; e.end_date = e.start_date; };
   ov.querySelector('[data-x]').onclick = close;
   ov.querySelector('[data-back]').onclick = () => { S.edit = null; draw(); };
-  $('sa-from').onchange = () => { keep(); $('sa-to').min = e.start_date; if ($('sa-to').value < e.start_date) $('sa-to').value = e.start_date; };
+  $('sa-from').onchange = () => { keep(); drawForm(ov); };
+  ov.querySelector('[data-today]').onclick = () => { keep(); e.start_date = e.end_date = today; $('sa-from').value = today; drawForm(ov); };
   ov.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => { keep(); const p = +b.dataset.pp; e.periods = e.periods.includes(p) ? e.periods.filter(x => x !== p) : e.periods.concat(p).sort((a, c) => a - c); drawForm(ov); });
   ov.querySelector('[data-all]').onclick = () => { keep(); e.periods = e.periods.length === 7 ? [] : [...PERIODS]; drawForm(ov); };
   // تحديث الطلاب المختارين دون إعادة رسم النافذة (حتى لا تضيع مواضع التمرير)
@@ -181,8 +184,7 @@ async function save() {
   if (!e.title.trim()) { err.textContent = 'اكتب اسم النشاط'; return; }
   if (!e.periods.length) { err.textContent = 'حدد حصة واحدة على الأقل'; return; }
   if (!e.members.size) { err.textContent = 'اختر الطلاب المشاركين'; return; }
-  const days = (new Date(e.end_date) - new Date(e.start_date)) / 864e5;
-  if (days > 30) { err.textContent = 'مدة النشاط لا تتجاوز 30 يومًا'; return; }
+  e.end_date = e.start_date;
   btn.disabled = true; btn.textContent = 'جارٍ الحفظ...';
   try {
     const row = { title: e.title.trim(), start_date: e.start_date, end_date: e.end_date, periods: e.periods, note: e.note.trim() || null, updated_at: new Date().toISOString() };
