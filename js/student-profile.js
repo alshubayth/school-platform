@@ -113,7 +113,7 @@ function build(reps, plat) {
     r.recs.forEach(rec => {
       if (!students.has(rec.id)) {
         const p = platMap.get(rec.id);
-        students.set(rec.id, { id: rec.id, name: p ? p.full_name : rec.name, gl: p ? p.grade_level : r.gl, section: p ? String(p.class_section || '') : rec.section, inPlatform: !!p, recs: [] });
+        students.set(rec.id, { id: rec.id, uid: p ? p.id : null, name: p ? p.full_name : rec.name, gl: p ? p.grade_level : r.gl, section: p ? String(p.class_section || '') : rec.section, inPlatform: !!p, recs: [] });
       }
       students.get(rec.id).recs.push(rec);
     });
@@ -380,8 +380,8 @@ function renderProfile(id) {
   const box = $('sp-container');
   const a = analyze(s);
   if (!a.o) {
-    box.innerHTML = `<div class="sp-page">${backBar()}${typeSeg()}<div class="sp-empty"><b>${esc(s.name)}</b><span>لا توجد للطالب درجات في هذا النوع من الاختبارات.</span></div></div>`;
-    wireBack(); wireTypeSeg(() => renderProfile(id));
+    box.innerHTML = `<div class="sp-page">${backBar()}${typeSeg()}<div class="sp-empty"><b>${esc(s.name)}</b><span>لا توجد للطالب درجات في هذا النوع من الاختبارات.</span></div><div class="sp-card" id="sp-att"></div></div>`;
+    wireBack(); wireTypeSeg(() => renderProfile(id)); loadAtt(s);
     return;
   }
   const { o, subs, weak, types } = a;
@@ -432,6 +432,8 @@ function renderProfile(id) {
         </div>
       </div>
 
+      <div class="sp-card" id="sp-att"></div>
+
       <div class="sp-card">
         <div class="sp-card-h"><b>الاختبارات</b><span class="sp-legend"><span class="sp-qw easy">س</span> خطأ في سؤال أجاب عنه أغلب الصف <span class="sp-qw">س</span> خطأ <span class="sp-qb">س</span> متروك دون إجابة</span></div>
         <div class="sp-tblwrap"><table class="sp-tbl">
@@ -451,7 +453,15 @@ function renderProfile(id) {
   wireBack();
   wireTypeSeg(() => renderProfile(id));
   $('sp-print').onclick = () => printProfile(s, a);
+  loadAtt(s);
   window.scrollTo(0, 0);
+}
+// سجل غياب الطالب (من التحضير) — يحتاج معرّف الطالب في المنصة
+async function loadAtt(s) {
+  const el = $('sp-att'); if (!el) return;
+  if (!s.uid) { el.remove(); return; }
+  const m = await import('./attendance-report.js');
+  m.renderStudentAbsence(el, { id: s.uid });
 }
 
 function weakCard(x) {

@@ -1,3 +1,4 @@
+import { loadAttRules, classify, reasonTxt, earlyTxt, attEarly } from './attendance-report.js';
 import { sb, currentSchoolId, currentUserId, currentProfile, isAdminOrDeputy, attFollowLevel, readScopedBySchool, writeWithSchool, gradeLabels, loadPeriodTimes, periodTime, fmtClock, printOrgName, firstName } from './core.js';
 
 /* =========================================================================
@@ -53,6 +54,7 @@ const dirty = () => { if (st.marks.size !== st.saved.size) return true; for (con
 
 /* ---------- الدخول ---------- */
 export async function loadAttendanceModule() {
+  st.tab = 'take'; st.view = 'pick';
   const box = $('att-container');
   box.innerHTML = `<div class="av">
     <header class="av-hero">
@@ -63,7 +65,7 @@ export async function loadAttendanceModule() {
           <label class="av-d-lbl"><span id="av-d-txt"></span><input type="date" id="av-d-in" max="${todayIso()}" aria-label="اختيار التاريخ" /></label>
           <button type="button" id="av-d-next" aria-label="اليوم التالي">${IC.next}</button>
         </div>
-        ${canFollow() ? `<div class="av-tabs" role="tablist">${[['take', 'التحضير'], ['abs', 'الغياب والرسائل'], ['track', 'التزام التحضير'], ['log', 'سجل الرسائل']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === 'take' ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
+        ${canFollow() ? `<div class="av-tabs" role="tablist">${[['take', 'التحضير'], ['abs', 'الغياب والرسائل'], ['rep', 'تقارير الغياب'], ['track', 'التزام التحضير'], ['log', 'سجل الرسائل']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === 'take' ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
         <button type="button" class="av-permbtn" id="av-acts" title="طلاب مشاركون في نشاط يُحتسبون حاضرين في حصصه">${IC.grid}طلاب في نشاط</button>
         ${isAdminOrDeputy() ? `<button type="button" class="av-permbtn" id="av-perms" title="صلاحيات متابعة الغياب">${IC.lock}صلاحيات المتابعة</button>` : ''}
       </div>
@@ -91,7 +93,7 @@ export async function loadAttendanceModule() {
   $('av-d-next').onclick = () => { if (st.date < todayIso()) setDate(shiftIso(st.date, 1)); };
   $('av-d-in').onchange = e => setDate(e.target.value || todayIso());
   paintDate();
-  await loadPeriodTimes();
+  await Promise.all([loadPeriodTimes(), loadAttRules()]);
   const { data } = await sb.rpc('attendance_classes', { p_school: currentSchoolId || null });
   st.classes = data || [];
   st.period = currentPeriod();
@@ -329,6 +331,7 @@ async function renderDay() {
   const box = $('av-day');
   // سجل الرسائل لا يحتاج بيانات اليوم
   if (st.tab === 'log') { box.innerHTML = '<div id="av-sub"></div>'; renderLog(); return; }
+  if (st.tab === 'rep') { box.innerHTML = '<div id="av-rep" class="ar"></div>'; const m = await import('./attendance-report.js'); await m.renderReports($('av-rep')); return; }
   box.innerHTML = '<div class="tx-loading"><span></span><span></span><span></span></div>';
   const date = st.date;
   const day = DAY_KEYS[new Date(date + 'T00:00:00').getDay()];
@@ -359,7 +362,7 @@ async function renderDay() {
     const abs = [...mp].filter(([, v]) => v === 'absent').map(([p]) => p), late = [...mp].filter(([, v]) => v === 'late').map(([p]) => p);
     const m0 = msgBy.get(id) || null;
     // رسالة أُلغيت لأن الغياب أُلغي قبل إرسالها: لا تمنع إرسال رسالة جديدة إن عاد الطالب غائبًا
-    return { ...s, mp, taken, abs, late, full: abs.length > 0 && abs.length >= taken.length, msg: m0 && m0.status !== 'cancelled' ? m0 : null, cancelled: !!(m0 && m0.status === 'cancelled') };
+    return { ...s, mp, taken, abs, late, full: classify({ abs, late, taken }) === 'full', msg: m0 && m0.status !== 'cancelled' ? m0 : null, cancelled: !!(m0 && m0.status === 'cancelled') };
   }).sort((a, b) => GRADES.indexOf(a.grade_level) - GRADES.indexOf(b.grade_level) || a.class_section - b.class_section || b.abs.length - a.abs.length || String(a.full_name).localeCompare(String(b.full_name), 'ar'));
   const expected = (sched || []).map(r => ({ ...r, key: `${r.period_number}|${r.grade_level}|${r.class_section}` }));
   const missing = expected.filter(r => !sessBy.has(r.key) && (date < todayIso() || (periodTime(r.grade_level, r.period_number) || { end: 0 }).end <= new Date().getHours() * 60 + new Date().getMinutes()));
@@ -373,7 +376,7 @@ async function renderDay() {
     <div class="av-kpis">
       <div class="av-kpi"><span class="av-ring" style="--p:${pct}"><b>${pct}%</b></span><div><b>${doneN}<small> / ${expN || '—'}</small></b><span>حصة حُضّرت</span></div></div>
       <div class="av-kpi a"><div><b>${absent.length}</b><span>طالبًا غاب حصة أو أكثر</span></div></div>
-      <div class="av-kpi f"><div><b>${absent.filter(r => r.full).length}</b><span>غائب كل الحصص المحضّرة</span></div></div>
+      <div class="av-kpi f"><div><b>${absent.filter(r => r.full).length}</b><span>غائب يوم كامل</span></div></div>
       <div class="av-kpi s"><div><b>${sentN}</b><span>رسالة أُرسلت</span></div></div>
     </div>
     ${st.tab === 'abs' ? `<div class="av-subtabs av-views" role="tablist">
@@ -424,24 +427,24 @@ function renderAbsent() {
   const failedN = dayData.msgs.filter(m => m.status === 'failed').length;
   const modeBar = `<div class="av-card av-mode">
       <div class="av-mode-r"><span class="av-lbl">تحديد الغائبين</span>
-        <div class="av-seg"><button type="button" data-mode="day" class="${PM ? '' : 'on'}">من كل الحصص المحضّرة</button><button type="button" data-mode="period" class="${PM ? 'on' : ''}">من حصة مرجعية</button></div></div>
+        <div class="av-seg"><button type="button" data-mode="day" class="${PM ? '' : 'on'}">غياب اليوم</button><button type="button" data-mode="period" class="${PM ? 'on' : ''}">من حصة مرجعية</button></div></div>
       ${PM ? `<div class="av-mode-r"><span class="av-lbl">الحصة</span><div class="av-pchips av-mchips">${PERIODS.map(x => { const n = pCount(x); return `<button type="button" data-mp="${x}" class="${x === P ? 'on' : ''}${n ? '' : ' empty'}">${x}${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div></div>
       <div class="av-mode-r"><span class="av-lbl">النطاق</span><div class="av-filters av-scope">${[['all', 'المدرسة كاملة'], ...GRADES.map(g => [g, gradeLabels[g] || SHORT[g]])].map(([k, l]) => `<button type="button" data-scope="${k}" class="${dv.scope === k ? 'on' : ''}">${esc(l)} <i>${gCount(k)}</i></button>`).join('')}</div></div>
       <div class="av-mode-r"><span class="av-lbl">صيغة الرسالة</span>
         <div class="av-seg"><button type="button" data-wording="day" class="${WP ? '' : 'on'}">غائب اليوم</button><button type="button" data-wording="period" class="${WP ? 'on' : ''}">تغيّب عن الحصة ${ORDINAL[P]}</button></div></div>
       <div class="av-ref-sum"><b>${all.length}</b><span>عدد الغائبين في الحصة ${ORDINAL[P]} ${scopeTxt}</span></div>`
-      : '<p class="av-mode-hint">يُحدَّد تلقائيًا من غاب كل الحصص المحضّرة. وإذا اتُّفق على أن يُحضِّر الجميع حصة بعينها، فاختر «من حصة مرجعية» لتُرسل الرسائل بناءً عليها.</p>'}
+      : '<p class="av-mode-hint">يُحدَّد تلقائيًا من صُنّف «غياب يوم» (غاب ' + earlyTxt(attEarly()) + ' أو كل الحصص المحضّرة). وإذا اتُّفق على أن يُحضِّر الجميع حصة بعينها، فاختر «من حصة مرجعية» لتُرسل الرسائل بناءً عليها.</p>'}
     </div>`;
   box.innerHTML = `
     ${anyAbs ? modeBar : ''}
     ${all.length ? `
-    ${PM ? '' : `<div class="av-filters">${[['all', 'الكل'], ['full', 'غياب كامل'], ['part', 'غياب جزئي'], ['late', 'متأخرون']].map(([k, l]) => `<button type="button" data-f="${k}" class="${dv.filter === k ? 'on' : ''}">${l} <i>${cnt(k)}</i></button>`).join('')}</div>`}
+    ${PM ? '' : `<div class="av-filters">${[['all', 'الكل'], ['full', 'غياب يوم'], ['part', 'غياب جزئي (مستأذن)'], ['late', 'متأخرون']].map(([k, l]) => `<button type="button" data-f="${k}" class="${dv.filter === k ? 'on' : ''}">${l} <i>${cnt(k)}</i></button>`).join('')}</div>`}
     ${pendingN || failedN ? `<div class="av-banner">${pendingN ? `<span>${plural(pendingN, 'رسالة معتمدة', 'رسالتان معتمدتان', 'رسائل معتمدة', 'رسالة معتمدة')} لم تُرسل بعد</span><button type="button" id="av-send-pending">إرسالها الآن</button>` : ''}${failedN ? `<span>${plural(failedN, 'رسالة تعذر إرسالها', 'رسالتان تعذر إرسالهما', 'رسائل تعذر إرسالها', 'رسالة تعذر إرسالها')}</span><button type="button" id="av-retry">إعادة المحاولة</button>` : ''}</div>` : ''}
     <div class="av-abs">${[...groups.entries()].map(([k, rs]) => `
       <div class="av-grp"><div class="av-grp-h"><b>${esc(k)}</b><span>${plural(rs.length, 'طالب واحد', 'طالبان', 'طلاب', 'طالبًا')}</span></div>
       <ul>${rs.map(r => { const can = !r.msg && r.mobile && (PM ? absP(r) : r.abs.length); return `<li class="${dv.sel.has(r.id) ? 'sel' : ''}${can ? '' : ' nosel'}" data-id="${r.id}">
         <span class="av-ck">${can ? `<input type="checkbox" data-id="${r.id}" ${dv.sel.has(r.id) ? 'checked' : ''} aria-label="تحديد ${esc(r.full_name)}" />` : ''}</span>
-        <span class="av-abs-m"><b>${esc(r.full_name)}</b><small>${r.full && r.taken.length < MIN_TAKEN ? `<span class="av-one">غائب الحصة ${r.abs[0]} فقط (الوحيدة المحضّرة)، قد يكون متأخرًا</span>` : r.full ? `غائب كل الحصص المحضّرة` : r.abs.length ? `غائب ${plural(r.abs.length, 'حصة واحدة', 'حصتين', 'حصص', 'حصة')} من ${r.taken.length}` : `متأخر ${plural(r.late.length, 'حصة واحدة', 'حصتين', 'حصص', 'حصة')}`}</small></span>
+        <span class="av-abs-m"><b>${esc(r.full_name)}</b><small>${r.full && r.taken.length < MIN_TAKEN ? `<span class="av-one">غائب الحصة ${r.abs[0]} فقط (الوحيدة المحضّرة)، قد يكون متأخرًا</span>` : r.full ? `غياب يوم: ${reasonTxt(r, 'full')}` : r.abs.length ? `غياب جزئي: ${reasonTxt(r, 'part')}` : `متأخر ${plural(r.late.length, 'حصة واحدة', 'حصتين', 'حصص', 'حصة')}`}</small></span>
         ${dotsHtml(r)}
         ${msgPill(r)}
       </li>`; }).join('')}</ul></div>`).join('') || '<div class="av-card av-noslots">لا يوجد طلاب في هذا التصنيف</div>'}</div>

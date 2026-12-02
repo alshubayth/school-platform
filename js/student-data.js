@@ -3,6 +3,7 @@
  * ضمن المدرسة كلها أو مرحلة أو فصل محدد، مع عرض بيانات الطالب.
  * ========================================================================= */
 import { sb, currentSchoolId, readScopedBySchool, gradeLabels, backToTiles } from './core.js';
+import { renderStudentAbsence } from './attendance-report.js';
 import { loadSupport, saveSupport, removeSupport, canEditSupport, LD_STATUS, LD_AREAS, LD_ACCOM } from './student-support.js';
 
 const GRADES = ['first_intermediate', 'second_intermediate', 'third_intermediate'];
@@ -123,6 +124,8 @@ function renderList() {
   const more = $('sd-more');
   if (more) more.onclick = () => { S.limit += 100; renderList(); };
   bindSupport(box);
+  const att = $('sd-att');
+  if (att && S.open) renderStudentAbsence(att, S.all.find(x => x.id === S.open));
 }
 
 /* ---------- صعوبات التعلم ---------- */
@@ -188,6 +191,7 @@ function detailHtml(s) {
       <div><dt>جوال ولي الأمر</dt><dd class="ltr">${mob ? esc(mob) + ` <button type="button" class="sd-copy" data-copy="${esc(mob)}">نسخ</button>` : '—'}</dd></div>
     </dl>
     ${supportHtml(s)}
+    <div class="sd-att" id="sd-att"></div>
     ${mob ? `<div class="sd-actions"><a class="btn-secondary" href="tel:${esc(digits(mob))}">📞 اتصال</a><a class="btn-secondary" href="https://wa.me/${esc(intl)}" target="_blank" rel="noopener">واتساب</a></div>` : ''}
   </div>`;
 }
