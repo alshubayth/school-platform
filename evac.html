@@ -71,6 +71,26 @@
   .kpi.a b{ color:var(--amber); } .kpi.g b{ color:var(--green); }
   .sec-h{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:4px 2px 10px; }
   .sec-h h2{ margin:0; font-size:17px; } .sec-h span{ font-size:12.5px; color:var(--slate); }
+  .mt{ width:100%; border-collapse:collapse; font-size:14px; }
+  .mt th{ background:#FBEDEB; color:var(--red-d); font-family:'Tajawal'; font-weight:800; font-size:13px; padding:9px 8px; text-align:right; border-bottom:2px solid #F0C2BC; }
+  .mt td{ padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  .mt td.n{ width:34px; text-align:center; color:var(--slate); font-weight:700; } .mt td b{ color:var(--red-d); font-size:15px; }
+  .mt tr{ animation:in .4s ease; } .mt tbody tr:hover td{ background:#FFF8F7; }
+  .mt .call{ white-space:nowrap; font-size:12.5px; font-weight:800; color:var(--red); text-decoration:none; border:1px solid #EBA49C; background:#fff; border-radius:99px; padding:4px 12px; }
+  .mt .sm{ font-size:12.5px; color:var(--slate); }
+  .tw{ overflow-x:auto; margin:0 -4px; }
+  .sec-h .btn.pr{ width:auto; font-size:13px; padding:8px 14px; border-radius:10px; }
+  #prn{ display:none; }
+  @media print{
+    @page{ size:A4; margin:12mm; }
+    body{ background:#fff; } .top, main, .dock{ display:none !important; } #prn{ display:block; font-family:Tahoma,'IBM Plex Sans Arabic',sans-serif; color:#111; font-size:12px; }
+    #prn .ph{ display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #111; padding-bottom:8px; margin-bottom:10px; }
+    #prn h1{ font-size:18px; margin:0; } #prn .ph div{ font-size:11.5px; line-height:1.7; }
+    #prn .ks{ display:flex; gap:8px; margin:8px 0 12px; } #prn .ks div{ flex:1; border:1px solid #999; border-radius:6px; padding:6px; text-align:center; font-size:11px; } #prn .ks b{ display:block; font-size:17px; }
+    #prn h2{ font-size:14px; margin:14px 0 6px; }
+    #prn table{ width:100%; border-collapse:collapse; } #prn th,#prn td{ border:1px solid #888; padding:5px 6px; text-align:right; } #prn th{ background:#eee; } #prn tr{ break-inside:avoid; } #prn thead{ display:table-header-group; }
+    #prn .sg{ display:flex; justify-content:space-between; margin-top:36px; } #prn .sg div{ width:42%; line-height:2.2; } #prn .sg b{ display:block; }
+  }
   .miss-l{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:8px; }
   .miss-c{ border:1.5px solid #EBA49C; background:var(--red-l); border-radius:14px; padding:11px 13px; display:flex; flex-direction:column; gap:3px; animation:in .4s ease; }
   @keyframes in{ from{ transform:scale(.97); opacity:.3; } to{ transform:none; opacity:1; } }
@@ -216,13 +236,30 @@
           <div class="kpi g"><b>${safe}</b><span>طالب موجود ومؤكد</span></div>
           <div class="kpi"><b>${rep.length}/${cls.length}</b><span>فصول حُضّرت</span></div>
         </div>
-        <div class="card"><div class="sec-h"><h2>الطلاب المفقودون</h2><span>تتحدث كل 5 ثوانٍ</span></div>
-          ${miss.length ? `<div class="miss-l">${miss.map(m => `<div class="miss-c"><b>${esc(m.name)}</b><span>${esc(gl(m.c.g))} ${m.c.s} · أبلغ ${esc(m.c.by || '')} الساعة ${esc(clock(m.c.at))}</span>${m.mobile ? `<a href="tel:+${esc(String(m.mobile).replace(/\D/g, ''))}">اتصال بولي الأمر</a>` : ''}</div>`).join('')}</div>` : '<p class="muted" style="margin:0">لا يوجد طلاب مفقودون حتى الآن.</p>'}
+        <div class="card"><div class="sec-h"><h2>الطلاب المفقودون (${miss.length})</h2><button class="btn ghost pr" id="pr">طباعة الكشف PDF</button></div>
+          ${miss.length ? `<div class="tw"><table class="mt"><thead><tr><th>م</th><th>اسم الطالب</th><th>الفصل</th><th>المُبلِّغ</th><th>الوقت</th><th>ولي الأمر</th></tr></thead><tbody>${miss.map((m, i) => `<tr><td class="n">${i + 1}</td><td><b>${esc(m.name)}</b></td><td style="white-space:nowrap">${esc(gl(m.c.g))} ${m.c.s}</td><td class="sm">${esc(m.c.by || '')}</td><td class="sm" style="white-space:nowrap">${esc(clock(m.c.at))}</td><td>${m.mobile ? `<a class="call" href="tel:+${esc(String(m.mobile).replace(/\D/g, ''))}">اتصال</a>` : '<span class="sm">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">لا يوجد طلاب مفقودون حتى الآن.</p>'}
+          <p class="muted" style="margin:10px 0 0;font-size:12px">تتحدث القائمة كل 5 ثوانٍ</p>
         </div>
         ${wait.length ? `<div class="card"><div class="sec-h"><h2>فصول لم تُحضَّر بعد</h2><span>${wait.length} فصلًا</span></div><div class="chips">${wait.map(c => `<span>${esc(gl(c.g))} ${c.s} · ${c.expected}</span>`).join('')}</div></div>` : ''}
         <div class="card"><div class="sec-h"><h2>حالة الفصول</h2><span>الموجود / المتوقع</span></div><div class="grid-st">${cls.map(c => `<div class="${c.done ? (c.missing.length ? 'miss' : 'done') : 'wait'}"><b>${esc(gl(c.g))} ${c.s}</b>${c.done ? `${c.expected - c.missing.length} / ${c.expected}${c.missing.length ? ` · ${c.missing.length} مفقود` : ' ✓'}<br><span class="muted">${esc(c.by || '')} ${esc(clock(c.at))}</span>` : `لم يُحضَّر · ${c.expected} طالبًا`}</div>`).join('')}</div></div>`;
     };
-    const tick = async () => { const { data, error } = await sb.rpc('evac_admin_state', { p_token: A }); if (error) return; if (!data || !data.ok) return closed('الرابط غير صالح أو منتهي'); draw(data); if (!data.idle) bindAdmin(); if (data.ended_at && !data.permanent) clearInterval(iv); };
+    let last = null;
+    const printSheet = () => {
+      const d = last; if (!d || d.idle) return;
+      const cls = d.classes, rep = cls.filter(c => c.done), wait = cls.filter(c => !c.done);
+      const miss = rep.flatMap(c => c.missing.map(m => ({ ...m, c })));
+      const safe = rep.reduce((a, c) => a + c.expected - c.missing.length, 0);
+      const dt = iso => new Date(iso).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      let el = $('prn'); if (!el) { el = document.createElement('div'); el.id = 'prn'; document.body.appendChild(el); }
+      el.innerHTML = `<div class="ph"><div><h1>كشف الطلاب المفقودين — ${d.kind === 'real' ? 'إخلاء طارئ' : 'فرضية إخلاء'}</h1>${esc(d.school)}</div><div>بداية الإخلاء: ${esc(dt(d.started_at))}<br>${d.ended_at ? 'نهاية الإخلاء: ' + esc(dt(d.ended_at)) : 'وقت الطباعة: ' + esc(dt(new Date().toISOString()))}</div></div>
+        <div class="ks"><div><b>${miss.length}</b>طالب مفقود</div><div><b>${safe}</b>طالب موجود ومؤكد</div><div><b>${rep.length} / ${cls.length}</b>فصول حُضّرت</div><div><b>${wait.length}</b>فصل لم يُحضَّر</div></div>
+        <h2>الطلاب المفقودون</h2>
+        ${miss.length ? `<table><thead><tr><th>م</th><th>اسم الطالب</th><th>الفصل</th><th>جوال ولي الأمر</th><th>المُبلِّغ</th><th>وقت البلاغ</th><th>الإجراء المتخذ</th></tr></thead><tbody>${miss.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(m.name)}</td><td>${esc(gl(m.c.g))} ${m.c.s}</td><td style="direction:ltr;text-align:right">${esc(m.mobile ? '0' + String(m.mobile).replace(/\D/g, '').replace(/^966/, '') : '—')}</td><td>${esc(m.c.by || '')}</td><td>${esc(clock(m.c.at))}</td><td style="width:22%"></td></tr>`).join('')}</tbody></table>` : '<p>لا يوجد طلاب مفقودون.</p>'}
+        ${wait.length ? `<h2>فصول لم تُحضَّر</h2><p>${wait.map(c => `${esc(gl(c.g))} ${c.s} (${c.expected})`).join('، ')}</p>` : ''}
+        <div class="sg"><div><b>مسؤول الأمن والسلامة</b>الاسم: ........................<br>التوقيع: ........................</div><div><b>اعتماد مدير المدرسة</b>الاسم: ........................<br>التوقيع: ........................</div></div>`;
+      window.print();
+    };
+    const tick = async () => { const { data, error } = await sb.rpc('evac_admin_state', { p_token: A }); if (error) return; if (!data || !data.ok) return closed('الرابط غير صالح أو منتهي'); last = data; draw(data); if (!data.idle) bindAdmin(); const pb = $('pr'); if (pb) pb.onclick = printSheet; if (data.ended_at && !data.permanent) clearInterval(iv); };
     const iv = setInterval(tick, 5000); tick();
     return;
   }
