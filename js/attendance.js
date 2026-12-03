@@ -91,9 +91,9 @@ export async function loadAttendanceModule() {
     m.openActivities({ onChange: () => { if (st.tab === 'take' && st.view === 'class') openClass(st.period, st.grade, st.section); } });
   };
   $('av-evac').onclick = async () => { const m = await import('./evacuation.js'); m.openEvac(); };
-  import('./evacuation.js').then(m => m.activeEvac()).then(ev => {
+  import('./evacuation.js').then(m => Promise.all([m.activeEvac(), m.evacLinks()])).then(([ev, L]) => {
     const bar = $('av-evbar'); if (!bar || !ev) return;
-    bar.innerHTML = `<a class="ev-bar" href="/evac.html?t=${ev.teacher_token}" target="_blank" rel="noopener"><span class="ev-dot"></span><b>${ev.kind === 'real' ? 'إخلاء طارئ جارٍ الآن' : 'فرضية إخلاء جارية الآن'}</b><span>اضغط هنا لتحضير الطلاب الذين معك في نقطة التجمع</span></a>`;
+    bar.innerHTML = `<a class="ev-bar" href="/evac.html?t=${(L || ev).teacher_token}" target="_blank" rel="noopener"><span class="ev-dot"></span><b>${ev.kind === 'real' ? 'إخلاء طارئ جارٍ الآن' : 'فرضية إخلاء جارية الآن'}</b><span>اضغط هنا لتحضير الطلاب الذين معك في نقطة التجمع</span></a>`;
   }).catch(() => {});
   $('av-day').classList.toggle('av-nosend', !canSend());
   $('av-d-prev').onclick = () => setDate(shiftIso(st.date, -1));

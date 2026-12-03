@@ -5631,6 +5631,8 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .ev-acts{ display:flex; gap:6px; flex-wrap:wrap; } .ev-acts .tx-btn{ text-decoration:none; }
 .tx-btn.danger{ background:#B8352D; border-color:#B8352D; color:#fff; }
 .ev-end{ width:100%; margin-top:4px; color:#A63A33; }
+.ev-reset{ margin-top:10px; font-size:12.5px; }
+.ev-p b{ color:#0F2447; }
 .ev-hist{ margin-top:14px; border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:6px; }
 .ev-hist > b{ font-size:13px; color:var(--slate); }
 .ev-hist a{ display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--ink); text-decoration:none; padding:7px 10px; border-radius:10px; background:var(--sand); }

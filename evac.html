@@ -83,6 +83,9 @@
   .grid-st div b{ display:block; font-size:14px; font-family:'Tajawal'; }
   .grid-st div.done{ border-color:#A9D8BD; background:var(--green-l); } .grid-st div.miss{ border-color:#EBA49C; background:var(--red-l); } .grid-st div.wait{ border-style:dashed; color:var(--slate); }
   .live{ font-size:12px; color:#F7D6D2; display:flex; align-items:center; gap:6px; } .live i{ width:7px; height:7px; border-radius:50%; background:#7CF0A9; display:inline-block; }
+  .idle{ text-align:center; padding:22px 16px; } .idle h2{ margin:6px 0 4px; font-size:21px; } .idle .ic{ width:64px; height:64px; margin:0 auto 6px; border-radius:50%; background:var(--green-l); color:var(--green); display:grid; place-items:center; font-size:30px; font-weight:900; }
+  .start{ display:grid; gap:10px; margin-top:14px; } .start .btn small{ display:block; font-size:12px; font-weight:600; opacity:.85; } .start .btn{ flex-direction:column; gap:2px; padding:16px; }
+  .admin-bar{ display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; } .admin-bar .btn{ width:auto; font-size:14px; padding:10px 16px; }
   .loading{ text-align:center; padding:50px 10px; color:var(--slate); }
   @media (max-width:640px){ .kpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } .top h1{ font-size:17px; } .timer{ font-size:18px; } }
 </style>
@@ -103,8 +106,9 @@
   const gl = g => G[g] || g; const shortG = g => (G[g] || g).split(' ')[0];
   const clock = iso => iso ? new Date(iso).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : '';
   let started = null, ended = null;
-  setInterval(() => { if (!started) return; const s = Math.max(0, Math.floor(((ended ? new Date(ended) : new Date()) - new Date(started)) / 1000)); $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
-  const head = (school, kind) => { $('ttl').textContent = kind === 'real' ? 'إخلاء طارئ' : 'إخلاء تجريبي'; $('sub').innerHTML = `${esc(school)} · <span class="badge">${kind === 'real' ? 'حالة فعلية' : 'فرضية تدريبية'}</span>`; };
+  setInterval(() => { if (!started) { $('timer').textContent = '—'; return; } const s = Math.max(0, Math.floor(((ended ? new Date(ended) : new Date()) - new Date(started)) / 1000)); $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+  const head = (school, kind) => { if (!kind) { $('ttl').textContent = 'الإخلاء الطارئ'; $('sub').textContent = school || ''; return; } $('ttl').textContent = kind === 'real' ? 'إخلاء طارئ' : 'إخلاء تجريبي'; $('sub').innerHTML = `${esc(school)} · <span class="badge">${kind === 'real' ? 'حالة فعلية' : 'فرضية تدريبية'}</span>`; };
+  const startBtns = () => `<div class="start"><button class="btn" data-start="real">بدء إخلاء فعلي الآن<small>حالة طارئة حقيقية</small></button><button class="btn ghost" data-start="drill">بدء فرضية إخلاء<small>تدريب مجدول</small></button></div>`;
   const closed = msg => { app.innerHTML = `<div class="card center"><h2 style="margin:6px 0">${msg || 'انتهى الإخلاء أو أن الرابط غير صالح'}</h2><p class="muted">تواصل مع إدارة المدرسة للحصول على الرابط الحالي.</p></div>`; $('sub').textContent = ''; document.querySelector('.dock')?.remove(); };
   const byGrade = list => { const m = new Map(); list.forEach(c => { if (!m.has(c.g)) m.set(c.g, []); m.get(c.g).push(c); }); return [...m.entries()].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };
 
@@ -112,7 +116,19 @@
   if (T) {
     const KEY = 'evac-emp-' + T;
     const S = { emp: localStorage.getItem(KEY) || '', name: localStorage.getItem(KEY + '-n') || '', cls: null, init: null, studs: [], out: new Set(), q: '', timer: null };
-    const loadInit = async () => { const { data, error } = await sb.rpc('evac_teacher_init', { p_token: T }); if (error || !data || !data.ok) return null; S.init = data; started = data.started_at; head(data.school, data.kind); return data; };
+    const loadInit = async () => { const { data, error } = await sb.rpc('evac_teacher_init', { p_token: T }); if (error || !data || !data.ok) return null; S.init = data; started = data.idle ? null : data.started_at; head(data.school, data.idle ? null : data.kind); return data; };
+    const idle = () => {
+      app.innerHTML = `<div class="who"><span>المعلم: <b>${esc(S.name)}</b></span><button id="out">تغيير</button></div>
+        <div class="card idle"><div class="ic">✓</div><h2>لا يوجد إخلاء جارٍ الآن</h2><p class="muted">عند حدوث إخلاء ابدأه من هنا، أو انتظر حتى تبدأه الإدارة فتظهر الفصول تلقائيًّا.</p>${startBtns()}</div>`;
+      $('out').onclick = () => { localStorage.removeItem(KEY); S.emp = ''; login(); };
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
+        const real = b.dataset.start === 'real';
+        if (!confirm(real ? 'بدء إخلاء فعلي الآن؟ ستظهر الفصول لجميع المعلمين ولوحة الإدارة.' : 'بدء فرضية إخلاء الآن؟')) return;
+        b.disabled = true; const { data } = await sb.rpc('evac_teacher_start', { p_token: T, p_emp: S.emp, p_kind: b.dataset.start });
+        if (!data || !data.ok) { b.disabled = false; if (data && data.err === 'emp') return login(); alert('تعذّر البدء، أعد المحاولة'); return; }
+        classes();
+      });
+    };
     const login = () => {
       app.innerHTML = `<div class="card center"><h2 style="margin:4px 0 6px">تحضير الطلاب عند الإخلاء</h2><p class="muted">أدخل رقمك الوظيفي للبدء، ثم اختر الفصل وحدّد الطلاب غير الموجودين.</p>
         <input class="big-in" id="emp" inputmode="numeric" autocomplete="off" placeholder="الرقم الوظيفي" value="${esc(S.emp)}"><div class="err" id="err"></div><button class="btn" id="go">دخول</button></div>`;
@@ -124,19 +140,20 @@
     const classes = async () => {
       clearInterval(S.timer); document.querySelector('.dock')?.remove(); S.cls = null;
       const d = await loadInit(); if (!d) return closed();
+      if (d.idle) { idle(); S.timer = setInterval(async () => { const n = await loadInit(); if (n && !n.idle) classes(); }, 8000); return; }
       const done = d.classes.filter(c => c.done).length;
       app.innerHTML = `<div class="who"><span>المعلم: <b>${esc(S.name)}</b></span><button id="out">تغيير</button></div>
         <div class="card"><h2 style="margin:0 0 2px;font-size:18px">اختر الفصل الذي معك</h2><p class="muted" style="margin:0">حُضّر ${done} من ${d.classes.length} فصلًا · تتحدث القائمة تلقائيًّا</p>
         ${byGrade(d.classes).map(([g, cs]) => `<div class="grade">${esc(gl(g))}</div><div class="cls">${cs.map(c => `<button data-g="${esc(c.g)}" data-s="${c.s}" class="${c.done ? (c.miss ? 'miss' : 'done') : ''}"><b>${esc(shortG(c.g))} ${c.s}</b><span>${c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`}</span></button>`).join('')}</div>`).join('')}</div>`;
       $('out').onclick = () => { localStorage.removeItem(KEY); S.emp = ''; login(); };
       app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => openClass(b.dataset.g, +b.dataset.s));
-      S.timer = setInterval(async () => { if (S.cls) return; const n = await loadInit(); if (!n) return closed(); app.querySelectorAll('[data-g]').forEach(b => { const c = n.classes.find(x => x.g === b.dataset.g && x.s === +b.dataset.s); if (!c) return; b.className = c.done ? (c.miss ? 'miss' : 'done') : ''; b.querySelector('span').textContent = c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`; }); }, 10000);
+      S.timer = setInterval(async () => { if (S.cls) return; const n = await loadInit(); if (!n) return closed(); if (n.idle) return classes(); app.querySelectorAll('[data-g]').forEach(b => { const c = n.classes.find(x => x.g === b.dataset.g && x.s === +b.dataset.s); if (!c) return; b.className = c.done ? (c.miss ? 'miss' : 'done') : ''; b.querySelector('span').textContent = c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`; }); }, 10000);
     };
     const openClass = async (g, s) => {
       clearInterval(S.timer); S.cls = { g, s }; S.q = '';
       app.innerHTML = '<div class="loading">جارٍ تحميل الطلاب...</div>';
       const { data } = await sb.rpc('evac_class_students', { p_token: T, p_emp: S.emp, p_grade: g, p_section: s });
-      if (!data || !data.ok) return data && data.err === 'emp' ? login() : closed();
+      if (!data || !data.ok) return data && data.err === 'emp' ? login() : classes();
       S.studs = data.students; S.out = new Set(data.missing || []); S.meta = data;
       drawClass();
     };
@@ -161,7 +178,7 @@
         send.disabled = true; send.textContent = 'جارٍ الإرسال...';
         const { data, error } = await sb.rpc('evac_submit', { p_token: T, p_emp: S.emp, p_grade: g, p_section: s, p_missing: [...S.out] });
         send.disabled = false;
-        if (error || !data || !data.ok) { if (data && data.err === 'closed') return closed(); alert('تعذّر الإرسال، أعد المحاولة'); lbl(); return; }
+        if (error || !data || !data.ok) { if (data && data.err === 'closed') { alert('انتهى الإخلاء ولم يُرسَل التحضير'); return classes(); } alert('تعذّر الإرسال، أعد المحاولة'); lbl(); return; }
         document.querySelector('.dock')?.remove();
         app.innerHTML = `<div class="ok-banner"><b>تم إرسال تحضير ${esc(gl(g))} ${s}</b>${S.out.size ? `أُبلغت الإدارة بـ${S.out.size} طالب غير موجود` : 'جميع الطلاب موجودون'}</div><button class="btn ghost" id="more">تحضير فصل آخر</button>`;
         $('more').onclick = classes;
@@ -174,7 +191,14 @@
   /* ================= الإدارة ================= */
   if (A) {
     let lastMiss = -1;
+    const bindAdmin = () => {
+      app.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => { if (!confirm(b.dataset.start === 'real' ? 'بدء إخلاء فعلي الآن؟' : 'بدء فرضية إخلاء الآن؟')) return; b.disabled = true; await sb.rpc('evac_admin_start', { p_token: A, p_kind: b.dataset.start }); tick(); });
+      const e = $('end'); if (e) e.onclick = async () => { if (!confirm('إنهاء الإخلاء؟ سيتوقف تحضير المعلمين وتبقى النتيجة معروضة هنا.')) return; e.disabled = true; await sb.rpc('evac_admin_end', { p_token: A }); tick(); };
+    };
     const draw = d => {
+      if (d.idle) { started = null; ended = null; head(d.school, null); document.title = 'لوحة الإخلاء';
+        app.innerHTML = `<div class="card idle"><div class="ic">✓</div><h2>لا يوجد إخلاء جارٍ</h2><p class="muted">هذه لوحة الإدارة الدائمة. عند بدء الإخلاء من هنا أو من رابط المعلمين يظهر المفقودون فيها تلقائيًّا.</p>${startBtns()}</div>`;
+        bindAdmin(); return; }
       started = d.started_at; ended = d.ended_at; head(d.school, d.kind);
       const cls = d.classes, rep = cls.filter(c => c.done), wait = cls.filter(c => !c.done);
       const miss = rep.flatMap(c => c.missing.map(m => ({ ...m, c })));
@@ -183,7 +207,8 @@
       document.title = (miss.length ? `(${miss.length}) ` : '') + 'لوحة الإخلاء';
       if (lastMiss >= 0 && miss.length > lastMiss && navigator.vibrate) navigator.vibrate([200, 100, 200]);
       lastMiss = miss.length;
-      app.innerHTML = `${d.ended_at ? `<div class="end-banner">انتهى الإخلاء الساعة ${esc(clock(d.ended_at))}، وهذه الحالة النهائية.</div>` : ''}
+      app.innerHTML = `${d.permanent && !d.ended_at ? '<div class="admin-bar"><button class="btn ghost" id="end">إنهاء الإخلاء</button></div>' : ''}
+        ${d.ended_at ? `<div class="end-banner">انتهى الإخلاء الساعة ${esc(clock(d.ended_at))}، وهذه الحالة النهائية.</div>${d.permanent ? `<div class="card"><b class="t">بدء إخلاء جديد</b>${startBtns()}</div>` : ''}` : ''}
         ${!wait.length && !miss.length ? '<div class="ok-banner"><b>جميع الطلاب بأمان ✓</b>حُضّرت الفصول كلها ولا يوجد طالب مفقود</div>' : ''}
         <div class="kpis">
           <div class="kpi r"><b>${miss.length}</b><span>طالب مفقود</span></div>
@@ -197,7 +222,7 @@
         ${wait.length ? `<div class="card"><div class="sec-h"><h2>فصول لم تُحضَّر بعد</h2><span>${wait.length} فصلًا</span></div><div class="chips">${wait.map(c => `<span>${esc(gl(c.g))} ${c.s} · ${c.expected}</span>`).join('')}</div></div>` : ''}
         <div class="card"><div class="sec-h"><h2>حالة الفصول</h2><span>الموجود / المتوقع</span></div><div class="grid-st">${cls.map(c => `<div class="${c.done ? (c.missing.length ? 'miss' : 'done') : 'wait'}"><b>${esc(gl(c.g))} ${c.s}</b>${c.done ? `${c.expected - c.missing.length} / ${c.expected}${c.missing.length ? ` · ${c.missing.length} مفقود` : ' ✓'}<br><span class="muted">${esc(c.by || '')} ${esc(clock(c.at))}</span>` : `لم يُحضَّر · ${c.expected} طالبًا`}</div>`).join('')}</div></div>`;
     };
-    const tick = async () => { const { data, error } = await sb.rpc('evac_admin_state', { p_token: A }); if (error) return; if (!data || !data.ok) return closed('الرابط غير صالح أو منتهي'); draw(data); if (data.ended_at) clearInterval(iv); };
+    const tick = async () => { const { data, error } = await sb.rpc('evac_admin_state', { p_token: A }); if (error) return; if (!data || !data.ok) return closed('الرابط غير صالح أو منتهي'); draw(data); if (!data.idle) bindAdmin(); if (data.ended_at && !data.permanent) clearInterval(iv); };
     const iv = setInterval(tick, 5000); tick();
     return;
   }
