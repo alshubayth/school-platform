@@ -67,9 +67,11 @@ export async function loadAttendanceModule() {
         </div>
         ${canFollow() ? `<div class="av-tabs" role="tablist">${[['take', 'التحضير'], ['abs', 'الغياب والرسائل'], ['rep', 'تقارير الغياب'], ['track', 'التزام التحضير'], ['log', 'سجل الرسائل']].map(([k, t]) => `<button type="button" data-tab="${k}" class="${k === 'take' ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}
         <button type="button" class="av-permbtn" id="av-acts" title="طلاب مشاركون في نشاط يُحتسبون حاضرين في حصصه">${IC.grid}طلاب في نشاط</button>
+        <button type="button" class="av-permbtn ev-trig" id="av-evac" title="تحضير الطلاب عند الإخلاء ومعرفة المفقودين"><span class="ev-dot sm"></span>إخلاء طارئ</button>
         ${isAdminOrDeputy() ? `<button type="button" class="av-permbtn" id="av-perms" title="صلاحيات متابعة الغياب">${IC.lock}صلاحيات المتابعة</button>` : ''}
       </div>
     </header>
+    <div id="av-evbar"></div>
     <section id="av-take"></section>
     <section id="av-day" class="hidden"></section>
     <div id="av-toast" class="av-toast hidden" role="status"></div>
@@ -88,6 +90,11 @@ export async function loadAttendanceModule() {
     const m = await import('./student-activities.js');
     m.openActivities({ onChange: () => { if (st.tab === 'take' && st.view === 'class') openClass(st.period, st.grade, st.section); } });
   };
+  $('av-evac').onclick = async () => { const m = await import('./evacuation.js'); m.openEvac(); };
+  import('./evacuation.js').then(m => m.activeEvac()).then(ev => {
+    const bar = $('av-evbar'); if (!bar || !ev) return;
+    bar.innerHTML = `<a class="ev-bar" href="/evac.html?t=${ev.teacher_token}" target="_blank" rel="noopener"><span class="ev-dot"></span><b>${ev.kind === 'real' ? 'إخلاء طارئ جارٍ الآن' : 'فرضية إخلاء جارية الآن'}</b><span>اضغط هنا لتحضير الطلاب الذين معك في نقطة التجمع</span></a>`;
+  }).catch(() => {});
   $('av-day').classList.toggle('av-nosend', !canSend());
   $('av-d-prev').onclick = () => setDate(shiftIso(st.date, -1));
   $('av-d-next').onclick = () => { if (st.date < todayIso()) setDate(shiftIso(st.date, 1)); };

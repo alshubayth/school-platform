@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>الإخلاء الطارئ</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7A1F1A">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{ --ink:#152238; --slate:#647083; --line:#E4E8EF; --sand:#F4F6FA; --red:#B8352D; --red-d:#7A1F1A; --red-l:#FCEBE9; --green:#1F7A4D; --green-l:#E4F4EB; --amber:#B06F12; --amber-l:#FFF2DC; --navy:#0F2447; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; background:var(--sand); color:var(--ink); font-family:'IBM Plex Sans Arabic',system-ui,sans-serif; }
+  h1,h2,h3,b.t{ font-family:'Tajawal',sans-serif; }
+  button{ font:inherit; cursor:pointer; border:0; }
+  .top{ background:linear-gradient(135deg,var(--red-d),var(--red)); color:#fff; padding:max(14px, env(safe-area-inset-top)) 18px 16px; position:sticky; top:0; z-index:5; box-shadow:0 6px 18px rgba(122,31,26,.25); }
+  .top-in{ max-width:900px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .top h1{ margin:0; font-size:20px; font-weight:900; display:flex; align-items:center; gap:8px; }
+  .top h1 .dot{ width:10px; height:10px; border-radius:50%; background:#fff; box-shadow:0 0 0 0 rgba(255,255,255,.7); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%{ box-shadow:0 0 0 0 rgba(255,255,255,.7);} 70%{ box-shadow:0 0 0 10px rgba(255,255,255,0);} 100%{ box-shadow:0 0 0 0 rgba(255,255,255,0);} }
+  .top p{ margin:2px 0 0; font-size:12.5px; color:#F7D6D2; }
+  .badge{ display:inline-block; font-size:11.5px; font-weight:800; padding:2px 9px; border-radius:99px; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.3); }
+  .timer{ font-family:'Tajawal'; font-weight:900; font-size:22px; direction:ltr; background:rgba(0,0,0,.18); border-radius:12px; padding:4px 12px; }
+  main{ max-width:900px; margin:0 auto; padding:16px 14px 110px; }
+  .card{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; box-shadow:0 1px 2px rgba(21,34,56,.04); }
+  .muted{ color:var(--slate); font-size:13px; }
+  .center{ text-align:center; }
+  .big-in{ width:100%; font:inherit; font-size:26px; font-weight:800; text-align:center; letter-spacing:2px; padding:14px; border:2px solid var(--line); border-radius:14px; direction:ltr; margin:12px 0; }
+  .big-in:focus{ outline:none; border-color:var(--red); }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--red); color:#fff; font-weight:800; font-size:16px; padding:14px 20px; border-radius:14px; width:100%; }
+  .btn.ghost{ background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn.green{ background:var(--green); }
+  .btn:disabled{ opacity:.55; }
+  .err{ color:var(--red); font-weight:700; font-size:14px; min-height:20px; }
+  .who{ display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; margin-bottom:10px; }
+  .who b{ font-size:15px; } .who button{ background:none; color:var(--slate); text-decoration:underline; font-size:12.5px; }
+  .grade{ margin:14px 0 6px; font-weight:800; font-family:'Tajawal'; font-size:15px; color:var(--navy); }
+  .cls{ display:grid; grid-template-columns:repeat(auto-fill, minmax(118px,1fr)); gap:8px; }
+  .cls button{ background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+  .cls button b{ font-family:'Tajawal'; font-size:18px; } .cls button span{ font-size:12px; color:var(--slate); }
+  .cls button.done{ background:var(--green-l); border-color:#A9D8BD; } .cls button.done span{ color:var(--green); font-weight:700; }
+  .cls button.miss{ background:var(--red-l); border-color:#F0B7B1; } .cls button.miss span{ color:var(--red); font-weight:800; }
+  .sbar{ display:flex; gap:8px; margin-bottom:10px; }
+  .sbar div{ flex:1; border-radius:14px; padding:10px; text-align:center; background:var(--sand); }
+  .sbar b{ display:block; font-family:'Tajawal'; font-size:26px; line-height:1.1; }
+  .sbar .g b{ color:var(--green); } .sbar .r b{ color:var(--red); }
+  .sbar span{ font-size:12px; color:var(--slate); font-weight:700; }
+  .search{ width:100%; font:inherit; font-size:15px; padding:11px 14px; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  .stu{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px; }
+  .stu li button{ width:100%; display:flex; align-items:center; gap:12px; background:#fff; border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; text-align:right; font-size:15.5px; font-weight:700; color:var(--ink); }
+  .stu li button i{ flex-shrink:0; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-weight:900; background:var(--green-l); color:var(--green); }
+  .stu li button small{ margin-inline-start:auto; font-size:12px; font-weight:800; color:var(--green); }
+  .stu li button.out{ background:var(--red-l); border-color:#EBA49C; color:var(--red-d); }
+  .stu li button.out i{ background:var(--red); color:#fff; } .stu li button.out small{ color:var(--red); }
+  .dock{ position:fixed; inset-inline:0; bottom:0; background:rgba(255,255,255,.96); backdrop-filter:blur(8px); border-top:1px solid var(--line); padding:12px 14px max(12px, env(safe-area-inset-bottom)); z-index:6; }
+  .dock-in{ max-width:900px; margin:0 auto; display:flex; gap:8px; } .dock-in .btn{ flex:1; } .dock-in .btn.ghost{ flex:0 0 auto; width:auto; }
+  .note{ background:var(--amber-l); color:#6E4708; border-radius:12px; padding:9px 12px; font-size:13px; margin-bottom:10px; }
+  .ok-banner{ background:var(--green); color:#fff; border-radius:18px; padding:18px; text-align:center; margin-bottom:12px; }
+  .ok-banner b{ font-family:'Tajawal'; font-size:22px; display:block; }
+  .end-banner{ background:var(--navy); color:#fff; border-radius:14px; padding:12px 16px; margin-bottom:12px; font-weight:700; }
+  /* الإدارة */
+  .kpis{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+  .kpi{ background:#fff; border:1px solid var(--line); border-radius:16px; padding:12px 14px; }
+  .kpi b{ display:block; font-family:'Tajawal'; font-size:30px; line-height:1.1; }
+  .kpi span{ font-size:12.5px; color:var(--slate); font-weight:700; }
+  .kpi.r{ background:var(--red); border-color:var(--red); color:#fff; } .kpi.r span{ color:#FBD9D5; }
+  .kpi.a b{ color:var(--amber); } .kpi.g b{ color:var(--green); }
+  .sec-h{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:4px 2px 10px; }
+  .sec-h h2{ margin:0; font-size:17px; } .sec-h span{ font-size:12.5px; color:var(--slate); }
+  .miss-l{ display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:8px; }
+  .miss-c{ border:1.5px solid #EBA49C; background:var(--red-l); border-radius:14px; padding:11px 13px; display:flex; flex-direction:column; gap:3px; animation:in .4s ease; }
+  @keyframes in{ from{ transform:scale(.97); opacity:.3; } to{ transform:none; opacity:1; } }
+  .miss-c b{ font-size:15.5px; color:var(--red-d); } .miss-c span{ font-size:12.5px; color:#7B4B47; }
+  .miss-c a{ align-self:flex-start; margin-top:4px; font-size:12.5px; font-weight:800; color:var(--red); text-decoration:none; border:1px solid #EBA49C; background:#fff; border-radius:99px; padding:3px 12px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chips span{ background:var(--amber-l); color:#6E4708; border-radius:99px; padding:5px 12px; font-size:13px; font-weight:700; }
+  .grid-st{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:7px; }
+  .grid-st div{ border:1px solid var(--line); border-radius:12px; padding:8px 10px; font-size:12.5px; background:#fff; }
+  .grid-st div b{ display:block; font-size:14px; font-family:'Tajawal'; }
+  .grid-st div.done{ border-color:#A9D8BD; background:var(--green-l); } .grid-st div.miss{ border-color:#EBA49C; background:var(--red-l); } .grid-st div.wait{ border-style:dashed; color:var(--slate); }
+  .live{ font-size:12px; color:#F7D6D2; display:flex; align-items:center; gap:6px; } .live i{ width:7px; height:7px; border-radius:50%; background:#7CF0A9; display:inline-block; }
+  .loading{ text-align:center; padding:50px 10px; color:var(--slate); }
+  @media (max-width:640px){ .kpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } .top h1{ font-size:17px; } .timer{ font-size:18px; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in"><div><h1><span class="dot"></span><span id="ttl">الإخلاء الطارئ</span></h1><p id="sub">جارٍ التحميل...</p></div><div class="timer" id="timer">00:00</div></div></header>
+<main id="app"><div class="loading">جارٍ التحميل...</div></main>
+<script>
+(function () {
+  const sb = supabase.createClient('https://sovfrlvcvcyjcyauurpl.supabase.co', 'sb_publishable_jWUr3tDZL-Bg_Qjr-iH5bg_xSEipTmA', { auth: { persistSession: false } });
+  const qs = new URLSearchParams(location.search);
+  const T = qs.get('t'), A = qs.get('a');
+  const $ = id => document.getElementById(id), app = $('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const G = { first_primary: 'أول ابتدائي', second_primary: 'ثاني ابتدائي', third_primary: 'ثالث ابتدائي', fourth_primary: 'رابع ابتدائي', fifth_primary: 'خامس ابتدائي', sixth_primary: 'سادس ابتدائي',
+    first_intermediate: 'أول متوسط', second_intermediate: 'ثاني متوسط', third_intermediate: 'ثالث متوسط', first_secondary: 'أول ثانوي', second_secondary: 'ثاني ثانوي', third_secondary: 'ثالث ثانوي' };
+  const ORDER = Object.keys(G);
+  const gl = g => G[g] || g; const shortG = g => (G[g] || g).split(' ')[0];
+  const clock = iso => iso ? new Date(iso).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : '';
+  let started = null, ended = null;
+  setInterval(() => { if (!started) return; const s = Math.max(0, Math.floor(((ended ? new Date(ended) : new Date()) - new Date(started)) / 1000)); $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+  const head = (school, kind) => { $('ttl').textContent = kind === 'real' ? 'إخلاء طارئ' : 'إخلاء تجريبي'; $('sub').innerHTML = `${esc(school)} · <span class="badge">${kind === 'real' ? 'حالة فعلية' : 'فرضية تدريبية'}</span>`; };
+  const closed = msg => { app.innerHTML = `<div class="card center"><h2 style="margin:6px 0">${msg || 'انتهى الإخلاء أو أن الرابط غير صالح'}</h2><p class="muted">تواصل مع إدارة المدرسة للحصول على الرابط الحالي.</p></div>`; $('sub').textContent = ''; document.querySelector('.dock')?.remove(); };
+  const byGrade = list => { const m = new Map(); list.forEach(c => { if (!m.has(c.g)) m.set(c.g, []); m.get(c.g).push(c); }); return [...m.entries()].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])); };
+
+  /* ================= المعلم ================= */
+  if (T) {
+    const KEY = 'evac-emp-' + T;
+    const S = { emp: localStorage.getItem(KEY) || '', name: localStorage.getItem(KEY + '-n') || '', cls: null, init: null, studs: [], out: new Set(), q: '', timer: null };
+    const loadInit = async () => { const { data, error } = await sb.rpc('evac_teacher_init', { p_token: T }); if (error || !data || !data.ok) return null; S.init = data; started = data.started_at; head(data.school, data.kind); return data; };
+    const login = () => {
+      app.innerHTML = `<div class="card center"><h2 style="margin:4px 0 6px">تحضير الطلاب عند الإخلاء</h2><p class="muted">أدخل رقمك الوظيفي للبدء، ثم اختر الفصل وحدّد الطلاب غير الموجودين.</p>
+        <input class="big-in" id="emp" inputmode="numeric" autocomplete="off" placeholder="الرقم الوظيفي" value="${esc(S.emp)}"><div class="err" id="err"></div><button class="btn" id="go">دخول</button></div>`;
+      const go = async () => { const v = $('emp').value.trim(); if (!v) return; $('go').disabled = true; const { data } = await sb.rpc('evac_teacher_login', { p_token: T, p_emp: v });
+        $('go').disabled = false; if (!data || !data.ok) { if (data && data.err === 'closed') return closed(); $('err').textContent = 'الرقم الوظيفي غير موجود في المدرسة'; return; }
+        S.emp = v; S.name = data.name; localStorage.setItem(KEY, v); localStorage.setItem(KEY + '-n', data.name); classes(); };
+      $('go').onclick = go; $('emp').onkeydown = e => { if (e.key === 'Enter') go(); }; setTimeout(() => $('emp').focus(), 50);
+    };
+    const classes = async () => {
+      clearInterval(S.timer); document.querySelector('.dock')?.remove(); S.cls = null;
+      const d = await loadInit(); if (!d) return closed();
+      const done = d.classes.filter(c => c.done).length;
+      app.innerHTML = `<div class="who"><span>المعلم: <b>${esc(S.name)}</b></span><button id="out">تغيير</button></div>
+        <div class="card"><h2 style="margin:0 0 2px;font-size:18px">اختر الفصل الذي معك</h2><p class="muted" style="margin:0">حُضّر ${done} من ${d.classes.length} فصلًا · تتحدث القائمة تلقائيًّا</p>
+        ${byGrade(d.classes).map(([g, cs]) => `<div class="grade">${esc(gl(g))}</div><div class="cls">${cs.map(c => `<button data-g="${esc(c.g)}" data-s="${c.s}" class="${c.done ? (c.miss ? 'miss' : 'done') : ''}"><b>${esc(shortG(c.g))} ${c.s}</b><span>${c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`}</span></button>`).join('')}</div>`).join('')}</div>`;
+      $('out').onclick = () => { localStorage.removeItem(KEY); S.emp = ''; login(); };
+      app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => openClass(b.dataset.g, +b.dataset.s));
+      S.timer = setInterval(async () => { if (S.cls) return; const n = await loadInit(); if (!n) return closed(); app.querySelectorAll('[data-g]').forEach(b => { const c = n.classes.find(x => x.g === b.dataset.g && x.s === +b.dataset.s); if (!c) return; b.className = c.done ? (c.miss ? 'miss' : 'done') : ''; b.querySelector('span').textContent = c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`; }); }, 10000);
+    };
+    const openClass = async (g, s) => {
+      clearInterval(S.timer); S.cls = { g, s }; S.q = '';
+      app.innerHTML = '<div class="loading">جارٍ تحميل الطلاب...</div>';
+      const { data } = await sb.rpc('evac_class_students', { p_token: T, p_emp: S.emp, p_grade: g, p_section: s });
+      if (!data || !data.ok) return data && data.err === 'emp' ? login() : closed();
+      S.studs = data.students; S.out = new Set(data.missing || []); S.meta = data;
+      drawClass();
+    };
+    const drawClass = () => {
+      const { g, s } = S.cls, d = S.meta;
+      const q = S.q.trim();
+      const list = S.studs.filter(x => !q || x.name.includes(q));
+      app.innerHTML = `<div class="who"><span>الفصل: <b>${esc(gl(g))} ${s}</b></span><button id="back">رجوع للفصول</button></div>
+        ${d.by ? `<div class="note">سبق تحضير هذا الفصل بواسطة ${esc(d.by)} الساعة ${esc(clock(d.at))}، ويمكنك تحديثه.</div>` : ''}
+        <div class="sbar"><div class="g"><b id="n-in">${S.studs.length - S.out.size}</b><span>موجود</span></div><div class="r"><b id="n-out">${S.out.size}</b><span>غير موجود</span></div><div><b>${d.absent_today}</b><span>غائبون اليوم (مستبعدون)</span></div></div>
+        <div class="card"><p class="muted" style="margin:0 0 10px">اضغط على اسم الطالب <b>غير الموجود</b> ليتحول إلى الأحمر.</p>
+        ${S.studs.length > 12 ? `<input class="search" id="q" placeholder="بحث بالاسم" value="${esc(S.q)}">` : ''}
+        <ul class="stu">${list.map(x => `<li><button data-id="${x.id}" class="${S.out.has(x.id) ? 'out' : ''}"><i>${S.out.has(x.id) ? '!' : '✓'}</i>${esc(x.name)}<small>${S.out.has(x.id) ? 'غير موجود' : 'موجود'}</small></button></li>`).join('') || '<li class="muted">لا يوجد طلاب</li>'}</ul></div>`;
+      if (!document.querySelector('.dock')) document.body.insertAdjacentHTML('beforeend', '<div class="dock"><div class="dock-in"><button class="btn green" id="send"></button></div></div>');
+      const send = $('send');
+      const lbl = () => { send.textContent = S.out.size ? `إرسال التحضير (${S.out.size} غير موجود)` : 'إرسال: جميع الطلاب موجودون'; send.className = 'btn ' + (S.out.size ? '' : 'green'); };
+      lbl();
+      $('back').onclick = classes;
+      const qi = $('q'); if (qi) qi.oninput = () => { S.q = qi.value; const p = qi.selectionStart; drawClass(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
+      app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const id = b.dataset.id; S.out.has(id) ? S.out.delete(id) : S.out.add(id); const o = S.out.has(id); b.className = o ? 'out' : ''; b.querySelector('i').textContent = o ? '!' : '✓'; b.querySelector('small').textContent = o ? 'غير موجود' : 'موجود'; $('n-in').textContent = S.studs.length - S.out.size; $('n-out').textContent = S.out.size; lbl(); });
+      send.onclick = async () => {
+        send.disabled = true; send.textContent = 'جارٍ الإرسال...';
+        const { data, error } = await sb.rpc('evac_submit', { p_token: T, p_emp: S.emp, p_grade: g, p_section: s, p_missing: [...S.out] });
+        send.disabled = false;
+        if (error || !data || !data.ok) { if (data && data.err === 'closed') return closed(); alert('تعذّر الإرسال، أعد المحاولة'); lbl(); return; }
+        document.querySelector('.dock')?.remove();
+        app.innerHTML = `<div class="ok-banner"><b>تم إرسال تحضير ${esc(gl(g))} ${s}</b>${S.out.size ? `أُبلغت الإدارة بـ${S.out.size} طالب غير موجود` : 'جميع الطلاب موجودون'}</div><button class="btn ghost" id="more">تحضير فصل آخر</button>`;
+        $('more').onclick = classes;
+      };
+    };
+    (async () => { if (!(await loadInit())) return closed(); S.emp ? classes() : login(); })();
+    return;
+  }
+
+  /* ================= الإدارة ================= */
+  if (A) {
+    let lastMiss = -1;
+    const draw = d => {
+      started = d.started_at; ended = d.ended_at; head(d.school, d.kind);
+      const cls = d.classes, rep = cls.filter(c => c.done), wait = cls.filter(c => !c.done);
+      const miss = rep.flatMap(c => c.missing.map(m => ({ ...m, c })));
+      const safe = rep.reduce((a, c) => a + c.expected - c.missing.length, 0);
+      const unk = wait.reduce((a, c) => a + c.expected, 0);
+      document.title = (miss.length ? `(${miss.length}) ` : '') + 'لوحة الإخلاء';
+      if (lastMiss >= 0 && miss.length > lastMiss && navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      lastMiss = miss.length;
+      app.innerHTML = `${d.ended_at ? `<div class="end-banner">انتهى الإخلاء الساعة ${esc(clock(d.ended_at))}، وهذه الحالة النهائية.</div>` : ''}
+        ${!wait.length && !miss.length ? '<div class="ok-banner"><b>جميع الطلاب بأمان ✓</b>حُضّرت الفصول كلها ولا يوجد طالب مفقود</div>' : ''}
+        <div class="kpis">
+          <div class="kpi r"><b>${miss.length}</b><span>طالب مفقود</span></div>
+          <div class="kpi a"><b>${wait.length}</b><span>فصل لم يُحضَّر (${unk} طالبًا)</span></div>
+          <div class="kpi g"><b>${safe}</b><span>طالب موجود ومؤكد</span></div>
+          <div class="kpi"><b>${rep.length}/${cls.length}</b><span>فصول حُضّرت</span></div>
+        </div>
+        <div class="card"><div class="sec-h"><h2>الطلاب المفقودون</h2><span>تتحدث كل 5 ثوانٍ</span></div>
+          ${miss.length ? `<div class="miss-l">${miss.map(m => `<div class="miss-c"><b>${esc(m.name)}</b><span>${esc(gl(m.c.g))} ${m.c.s} · أبلغ ${esc(m.c.by || '')} الساعة ${esc(clock(m.c.at))}</span>${m.mobile ? `<a href="tel:+${esc(String(m.mobile).replace(/\D/g, ''))}">اتصال بولي الأمر</a>` : ''}</div>`).join('')}</div>` : '<p class="muted" style="margin:0">لا يوجد طلاب مفقودون حتى الآن.</p>'}
+        </div>
+        ${wait.length ? `<div class="card"><div class="sec-h"><h2>فصول لم تُحضَّر بعد</h2><span>${wait.length} فصلًا</span></div><div class="chips">${wait.map(c => `<span>${esc(gl(c.g))} ${c.s} · ${c.expected}</span>`).join('')}</div></div>` : ''}
+        <div class="card"><div class="sec-h"><h2>حالة الفصول</h2><span>الموجود / المتوقع</span></div><div class="grid-st">${cls.map(c => `<div class="${c.done ? (c.missing.length ? 'miss' : 'done') : 'wait'}"><b>${esc(gl(c.g))} ${c.s}</b>${c.done ? `${c.expected - c.missing.length} / ${c.expected}${c.missing.length ? ` · ${c.missing.length} مفقود` : ' ✓'}<br><span class="muted">${esc(c.by || '')} ${esc(clock(c.at))}</span>` : `لم يُحضَّر · ${c.expected} طالبًا`}</div>`).join('')}</div></div>`;
+    };
+    const tick = async () => { const { data, error } = await sb.rpc('evac_admin_state', { p_token: A }); if (error) return; if (!data || !data.ok) return closed('الرابط غير صالح أو منتهي'); draw(data); if (data.ended_at) clearInterval(iv); };
+    const iv = setInterval(tick, 5000); tick();
+    return;
+  }
+  closed('الرابط غير صالح');
+})();
+</script>
+</body>
+</html>
