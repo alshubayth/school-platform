@@ -59,7 +59,12 @@ export function reasonTxt(r, kind, early = (rules || {}).early || DEFAULT_EARLY)
     const e = r.abs.filter(p => p <= early);
     return `غاب ${e.length === 1 ? 'الحصة ' + ORD[e[0]] : 'الحصص ' + listAr(e.map(String))}${r.abs.length > e.length ? ` (ومجموع ${pers(r.abs.length)})` : ''}`;
   }
-  if (kind === 'part') return `لم يغب في الحصص الأولى وغاب ${r.abs.length === 1 ? 'الحصة ' + ORD[r.abs[0]] : 'الحصص ' + listAr(r.abs.map(String))} — قد يكون مستأذنًا`;
+  if (kind === 'part') {
+    const ab = `غاب ${r.abs.length === 1 ? 'الحصة ' + ORD[r.abs[0]] : 'الحصص ' + listAr(r.abs.map(String))}`;
+    const eT = (r.taken || []).filter(p => p <= early);
+    if (!eT.length) return `لم تُحضَّر الحصص الأولى لفصله، و${ab} — لا يُحسم غياب اليوم`;
+    return `حضر ${eT.length === 1 ? 'الحصة ' + ORD[eT[0]] : 'الحصص ' + listAr(eT.map(String))} و${ab} — قد يكون مستأذنًا`;
+  }
   if (kind === 'late') return `متأخر ${r.late.length === 1 ? 'الحصة ' + ORD[r.late[0]] : 'الحصص ' + listAr(r.late.map(String))}`;
   return '';
 }
