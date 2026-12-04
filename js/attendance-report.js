@@ -3,7 +3,7 @@ import { sb, currentSchoolId, isAdminOrDeputy, readScopedBySchool, writeWithScho
 /* =========================================================================
  * تقارير الغياب وسجل غياب الطالب
  * - التصنيف اليومي لكل طالب (من التحضير بالحصص):
- *   غياب يوم: غاب إحدى الحصص الأولى (1 .. early) أو غاب كل الحصص المحضّرة لفصله (حصتان فأكثر).
+ *   غياب يوم: غاب إحدى الحصص الأولى (1 .. early) فقط؛ ولا يُحتسب غياب الحصص اللاحقة غيابَ يوم ولو غاب كل المحضّر منها.
  *   غياب جزئي: حضر الحصص الأولى ثم غاب حصة لاحقة أو أكثر (قد يكون مستأذنًا أو خرج مبكرًا).
  *   تأخر: لا غياب وله حصة «متأخر».
  * - عدد «الحصص الأولى» إعداد للمدرسة: school_settings (attendance_rules.early)، الافتراضي 2.
@@ -47,21 +47,19 @@ export async function saveAttRules(early) {
 }
 // r: { abs:[], late:[], taken:[] }
 export function classify(r, early = (rules || {}).early || DEFAULT_EARLY) {
-  const ab = r.abs || [], tk = r.taken || [];
+  const ab = r.abs || [];
   if (!ab.length) return (r.late || []).length ? 'late' : null;
   if (ab.some(p => p <= early)) return 'full';
-  if (tk.length >= 2 && ab.length >= tk.length) return 'full';
   return 'part';
 }
 export const attEarly = () => (rules || {}).early || DEFAULT_EARLY;
 export const earlyTxt = e => (e === 1 ? 'الحصة الأولى' : `إحدى الحصص ${listAr(PERIODS.slice(0, e).map(String))}`);
 export function reasonTxt(r, kind, early = (rules || {}).early || DEFAULT_EARLY) {
   if (kind === 'full') {
-    if (r.taken.length >= 2 && r.abs.length >= r.taken.length) return 'غاب كل الحصص المحضّرة';
     const e = r.abs.filter(p => p <= early);
     return `غاب ${e.length === 1 ? 'الحصة ' + ORD[e[0]] : 'الحصص ' + listAr(e.map(String))}${r.abs.length > e.length ? ` (ومجموع ${pers(r.abs.length)})` : ''}`;
   }
-  if (kind === 'part') return `حضر الحصص الأولى وغاب ${r.abs.length === 1 ? 'الحصة ' + ORD[r.abs[0]] : 'الحصص ' + listAr(r.abs.map(String))} — قد يكون مستأذنًا`;
+  if (kind === 'part') return `لم يغب في الحصص الأولى وغاب ${r.abs.length === 1 ? 'الحصة ' + ORD[r.abs[0]] : 'الحصص ' + listAr(r.abs.map(String))} — قد يكون مستأذنًا`;
   if (kind === 'late') return `متأخر ${r.late.length === 1 ? 'الحصة ' + ORD[r.late[0]] : 'الحصص ' + listAr(r.late.map(String))}`;
   return '';
 }
@@ -176,7 +174,7 @@ function draw(box) {
       ${R.grade ? `<select id="ar-sec" aria-label="الفصل"><option value="">كل الفصول</option>${secs.map(n => `<option value="${n}" ${String(R.section) === String(n) ? 'selected' : ''}>فصل ${n}</option>`).join('')}</select>` : ''}
     </div>
     <div class="ar-rule">
-      <span>يُحتسب <b>غياب يوم</b> إذا غاب الطالب ${esc(earlyTxt(rules.early))}، أو غاب كل الحصص المحضّرة لفصله. ومن حضر الحصص الأولى ثم غاب لاحقًا يُصنَّف <b>غيابًا جزئيًّا</b> (قد يكون مستأذنًا).</span>
+      <span>يُحتسب <b>غياب يوم</b> إذا غاب الطالب ${esc(earlyTxt(rules.early))}. ومن لم يغب في الحصص الأولى ثم غاب لاحقًا يُصنَّف <b>غيابًا جزئيًّا</b> (قد يكون مستأذنًا).</span>
       ${admin ? `<label>الحصص الأولى: <select id="ar-early">${[1, 2, 3, 4].map(n => `<option value="${n}" ${rules.early === n ? 'selected' : ''}>${n === 1 ? 'الأولى فقط' : `1 – ${n}`}</option>`).join('')}</select></label>` : ''}
     </div>
   </div>
@@ -255,7 +253,7 @@ function printReport(C, stu, dayList, clsList) {
   <h1>تقرير غياب الطلاب (${esc(VT)})</h1>
   <div class="sub">الفترة: من ${esc(dLong(R.from))} إلى ${esc(dLong(R.to))} · النطاق: ${esc(scopeTxt())}</div>
   <div class="kp"><div><b>${tot('full')}</b>يوم غياب</div><div><b>${[...C.byStu.values()].filter(o => o.full).length}</b>طالبًا غاب يومًا فأكثر</div><div><b>${tot('part')}</b>غياب جزئي (مستأذن)</div><div><b>${tot('late')}</b>حالة تأخر</div></div>
-  <div class="rule">يُحتسب غياب يوم إذا غاب الطالب ${esc(earlyTxt(rules.early))} أو غاب كل الحصص المحضّرة لفصله، ويُصنَّف غيابًا جزئيًّا إذا حضر الحصص الأولى ثم غاب لاحقًا.</div>
+  <div class="rule">يُحتسب غياب يوم إذا غاب الطالب ${esc(earlyTxt(rules.early))}، ويُصنَّف غيابًا جزئيًّا إذا لم يغب في الحصص الأولى ثم غاب لاحقًا.</div>
   <table><thead><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map((v, i) => `<td class="${(R.view === 'stu' && (i === 1 || i === 8)) || (R.view !== 'stu' && i === 0) ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   <div class="sig"><div><b>وكيل شؤون الطلاب</b>الاسم: ....................<br><br>التوقيع: ....................</div><div><b>اعتماد مدير المدرسة</b>الاسم: ....................<br><br>التوقيع: ....................</div></div>
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);

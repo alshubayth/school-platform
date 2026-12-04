@@ -401,7 +401,7 @@ async function renderDay() {
 }
 
 function renderSub() { if (st.tab === 'track') renderTrack(); else if (st.tab === 'log') renderLog(); else if (dv.sub === 'round') renderRound(); else renderAbsent(); }
-// التحديد التلقائي: غياب اليوم ← غائبو كل الحصص المحضّرة (حصتان فأكثر) بلا رسالة؛ غياب حصة ← غائبو تلك الحصة بلا رسالة حصة
+// التحديد التلقائي: غياب اليوم ← من صُنّف «غياب يوم» (غاب إحدى الحصص الأولى) بلا رسالة؛ غياب حصة ← غائبو تلك الحصة بلا رسالة حصة
 function defaultSel() {
   if (!dayData) return new Set();
   if (dv.mode === 'period') return new Set(dayData.rows.filter(r => r.mp.get(dv.mp) === 'absent' && inScope(r) && !r.msg && r.mobile).map(r => r.id));
@@ -440,7 +440,7 @@ function renderAbsent() {
       <div class="av-mode-r"><span class="av-lbl">صيغة الرسالة</span>
         <div class="av-seg"><button type="button" data-wording="day" class="${WP ? '' : 'on'}">غائب اليوم</button><button type="button" data-wording="period" class="${WP ? 'on' : ''}">تغيّب عن الحصة ${ORDINAL[P]}</button></div></div>
       <div class="av-ref-sum"><b>${all.length}</b><span>عدد الغائبين في الحصة ${ORDINAL[P]} ${scopeTxt}</span></div>`
-      : '<p class="av-mode-hint">يُحدَّد تلقائيًا من صُنّف «غياب يوم» (غاب ' + earlyTxt(attEarly()) + ' أو كل الحصص المحضّرة). وإذا اتُّفق على أن يُحضِّر الجميع حصة بعينها، فاختر «من حصة مرجعية» لتُرسل الرسائل بناءً عليها.</p>'}
+      : '<p class="av-mode-hint">يُحدَّد تلقائيًا من صُنّف «غياب يوم» (غاب ' + earlyTxt(attEarly()) + '). وإذا اتُّفق على أن يُحضِّر الجميع حصة بعينها، فاختر «من حصة مرجعية» لتُرسل الرسائل بناءً عليها.</p>'}
     </div>`;
   box.innerHTML = `
     ${anyAbs ? modeBar : ''}
