@@ -401,7 +401,7 @@ async function renderDay() {
 }
 
 function renderSub() { if (st.tab === 'track') renderTrack(); else if (st.tab === 'log') renderLog(); else if (dv.sub === 'round') renderRound(); else renderAbsent(); }
-// التحديد التلقائي: غياب اليوم ← من صُنّف «غياب يوم» (غاب إحدى الحصص الأولى) بلا رسالة؛ غياب حصة ← غائبو تلك الحصة بلا رسالة حصة
+// التحديد التلقائي: غياب اليوم ← من صُنّف «غياب يوم» (غاب جميع الحصص الأولى المحددة) بلا رسالة؛ غياب حصة ← غائبو تلك الحصة بلا رسالة حصة
 function defaultSel() {
   if (!dayData) return new Set();
   if (dv.mode === 'period') return new Set(dayData.rows.filter(r => r.mp.get(dv.mp) === 'absent' && inScope(r) && !r.msg && r.mobile).map(r => r.id));
