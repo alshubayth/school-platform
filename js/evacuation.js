@@ -2,7 +2,7 @@ import { sb, currentSchoolId, isAdminOrDeputy, readScopedBySchool, writeWithScho
 
 /* =========================================================================
  * الإخلاء الطارئ: تبدأ الإدارة جلسة إخلاء فيتولّد رابطان بلا تسجيل دخول:
- *  - رابط المعلمين (evac.html?t=...): يدخل المعلم رقمه الوظيفي، ويختار فصله، ويحدد غير الموجودين.
+ *  - رابط المعلمين (evac.html?t=...): يدخل المعلم رقمه الوظيفي، ويختار فصله، ويحدد المفقودين.
  *    قائمة الفصل تستبعد تلقائيًّا من سُجّل غائبًا في آخر حصة حُضّرت اليوم.
  *  - رابط الإدارة (evac.html?a=...): لوحة حية بالمفقودين والفصول التي لم تُحضَّر.
  * الروابط تعمل ما دامت الجلسة قائمة (حد أقصى 12 ساعة للمعلمين، و24 ساعة للوحة).
@@ -45,7 +45,7 @@ async function draw(ov) {
     ${cur ? `<div class="ev-live"><span class="ev-dot"></span><div><b>${cur.kind === 'real' ? 'إخلاء فعلي جارٍ' : 'فرضية إخلاء جارية'}</b><span>بدأ ${esc(when(cur.started_at))}${cur.note ? ' · ' + esc(cur.note) : ''}</span></div></div>`
       : '<p class="ev-p">الروابط أدناه <b>دائمة</b>؛ ثبّتها في قروب الواتساب. عند حدوث إخلاء يبدؤه أي معلم من رابط المعلمين أو الإدارة من لوحتها دون الدخول إلى المنصة، وينتهي تلقائيًّا بعد 3 ساعات إن لم يُنهَ.</p>'}
     ${L ? `
-      <div class="ev-link"><div><b>رابط المعلمين (دائم)</b><span>يدخل المعلم رقمه الوظيفي، ويبدأ الإخلاء إن لم يكن بدأ، ثم يختار الفصل الذي معه ويحدد الطلاب غير الموجودين. الغائبون اليوم مستبعدون تلقائيًّا.</span></div>
+      <div class="ev-link"><div><b>رابط المعلمين (دائم)</b><span>يدخل المعلم رقمه الوظيفي، ويبدأ الإخلاء إن لم يكن بدأ، ثم يختار الفصل الذي معه ويحدد الطلاب المفقودين. الغائبون اليوم مستبعدون تلقائيًّا.</span></div>
         <div class="ev-acts"><button type="button" class="tx-btn sm" data-wa>إرسال لقروب المعلمين</button><button type="button" class="tx-btn ghost sm" data-copy="${esc(tl)}">نسخ الرابط</button><a class="tx-btn ghost sm" href="${esc(tl)}" target="_blank" rel="noopener">فتح</a></div></div>
       <div class="ev-link adm"><div><b>رابط لوحة الإدارة (دائم)</b><span>يعرض الطلاب المفقودين والفصول التي لم تُحضَّر لحظيًّا، ومنه يُبدأ الإخلاء ويُنهى. شاركه مع الإدارة فقط.</span></div>
         <div class="ev-acts"><a class="tx-btn sm danger" href="${esc(al)}" target="_blank" rel="noopener">فتح لوحة المفقودين</a><button type="button" class="tx-btn ghost sm" data-copy="${esc(al)}">نسخ الرابط</button></div></div>` : '<p class="ev-p">تعذّر تحميل الروابط.</p>'}
@@ -57,7 +57,7 @@ async function draw(ov) {
   ov.querySelector('[data-x]').onclick = () => ov.classList.add('hidden');
   ov.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'تم النسخ ✓'; } catch { prompt('انسخ الرابط:', b.dataset.copy); } });
   const wa = ov.querySelector('[data-wa]');
-  if (wa) wa.onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`🚨 رابط تحضير الطلاب عند الإخلاء\nعند حدوث إخلاء أو فرضية: افتح الرابط، وأدخل رقمك الوظيفي، واختر الفصل الذي معك في نقطة التجمع، وحدد الطلاب غير الموجودين ثم أرسل.\n${tl}`)}`, '_blank');
+  if (wa) wa.onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`🚨 رابط تحضير الطلاب عند الإخلاء\nعند حدوث إخلاء أو فرضية: افتح الرابط، وأدخل رقمك الوظيفي، واختر الفصل الذي معك في نقطة التجمع، وحدد الطلاب المفقودين ثم أرسل.\n${tl}`)}`, '_blank');
   ov.querySelectorAll('[data-start]').forEach(b => b.onclick = async () => {
     const real = b.dataset.start === 'real';
     if (!confirm(real ? 'بدء إخلاء فعلي الآن؟' : 'بدء فرضية إخلاء الآن؟')) return;

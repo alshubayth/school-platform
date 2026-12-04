@@ -150,7 +150,7 @@
       });
     };
     const login = () => {
-      app.innerHTML = `<div class="card center"><h2 style="margin:4px 0 6px">تحضير الطلاب عند الإخلاء</h2><p class="muted">أدخل رقمك الوظيفي للبدء، ثم اختر الفصل وحدّد الطلاب غير الموجودين.</p>
+      app.innerHTML = `<div class="card center"><h2 style="margin:4px 0 6px">تحضير الطلاب عند الإخلاء</h2><p class="muted">أدخل رقمك الوظيفي للبدء، ثم اختر الفصل وحدّد الطلاب المفقودين.</p>
         <input class="big-in" id="emp" inputmode="numeric" autocomplete="off" placeholder="الرقم الوظيفي" value="${esc(S.emp)}"><div class="err" id="err"></div><button class="btn" id="go">دخول</button></div>`;
       const go = async () => { const v = $('emp').value.trim(); if (!v) return; $('go').disabled = true; const { data } = await sb.rpc('evac_teacher_login', { p_token: T, p_emp: v });
         $('go').disabled = false; if (!data || !data.ok) { if (data && data.err === 'closed') return closed(); $('err').textContent = 'الرقم الوظيفي غير موجود في المدرسة'; return; }
@@ -164,10 +164,10 @@
       const done = d.classes.filter(c => c.done).length;
       app.innerHTML = `<div class="who"><span>المعلم: <b>${esc(S.name)}</b></span><button id="out">تغيير</button></div>
         <div class="card"><h2 style="margin:0 0 2px;font-size:18px">اختر الفصل الذي معك</h2><p class="muted" style="margin:0">حُضّر ${done} من ${d.classes.length} فصلًا · تتحدث القائمة تلقائيًّا</p>
-        ${byGrade(d.classes).map(([g, cs]) => `<div class="grade">${esc(gl(g))}</div><div class="cls">${cs.map(c => `<button data-g="${esc(c.g)}" data-s="${c.s}" class="${c.done ? (c.miss ? 'miss' : 'done') : ''}"><b>${esc(shortG(c.g))} ${c.s}</b><span>${c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`}</span></button>`).join('')}</div>`).join('')}</div>`;
+        ${byGrade(d.classes).map(([g, cs]) => `<div class="grade">${esc(gl(g))}</div><div class="cls">${cs.map(c => `<button data-g="${esc(c.g)}" data-s="${c.s}" class="${c.done ? (c.miss ? 'miss' : 'done') : ''}"><b>${esc(shortG(c.g))} ${c.s}</b><span>${c.done ? (c.miss ? `${c.miss} مفقود` : 'حُضّر ✓') : `${c.n} طالبًا`}</span></button>`).join('')}</div>`).join('')}</div>`;
       $('out').onclick = () => { localStorage.removeItem(KEY); S.emp = ''; login(); };
       app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => openClass(b.dataset.g, +b.dataset.s));
-      S.timer = setInterval(async () => { if (S.cls) return; const n = await loadInit(); if (!n) return closed(); if (n.idle) return classes(); app.querySelectorAll('[data-g]').forEach(b => { const c = n.classes.find(x => x.g === b.dataset.g && x.s === +b.dataset.s); if (!c) return; b.className = c.done ? (c.miss ? 'miss' : 'done') : ''; b.querySelector('span').textContent = c.done ? (c.miss ? `${c.miss} غير موجود` : 'حُضّر ✓') : `${c.n} طالبًا`; }); }, 10000);
+      S.timer = setInterval(async () => { if (S.cls) return; const n = await loadInit(); if (!n) return closed(); if (n.idle) return classes(); app.querySelectorAll('[data-g]').forEach(b => { const c = n.classes.find(x => x.g === b.dataset.g && x.s === +b.dataset.s); if (!c) return; b.className = c.done ? (c.miss ? 'miss' : 'done') : ''; b.querySelector('span').textContent = c.done ? (c.miss ? `${c.miss} مفقود` : 'حُضّر ✓') : `${c.n} طالبًا`; }); }, 10000);
     };
     const openClass = async (g, s) => {
       clearInterval(S.timer); S.cls = { g, s }; S.q = '';
@@ -183,24 +183,24 @@
       const list = S.studs.filter(x => !q || x.name.includes(q));
       app.innerHTML = `<div class="who"><span>الفصل: <b>${esc(gl(g))} ${s}</b></span><button id="back">رجوع للفصول</button></div>
         ${d.by ? `<div class="note">سبق تحضير هذا الفصل بواسطة ${esc(d.by)} الساعة ${esc(clock(d.at))}، ويمكنك تحديثه.</div>` : ''}
-        <div class="sbar"><div class="g"><b id="n-in">${S.studs.length - S.out.size}</b><span>موجود</span></div><div class="r"><b id="n-out">${S.out.size}</b><span>غير موجود</span></div><div><b>${d.absent_today}</b><span>غائبون اليوم (مستبعدون)</span></div></div>
-        <div class="card"><p class="muted" style="margin:0 0 10px">اضغط على اسم الطالب <b>غير الموجود</b> ليتحول إلى الأحمر.</p>
+        <div class="sbar"><div class="g"><b id="n-in">${S.studs.length - S.out.size}</b><span>موجود</span></div><div class="r"><b id="n-out">${S.out.size}</b><span>مفقود</span></div><div><b>${d.absent_today}</b><span>غائبون اليوم (مستبعدون)</span></div></div>
+        <div class="card"><p class="muted" style="margin:0 0 10px">اضغط على اسم الطالب <b>المفقود</b> ليتحول إلى الأحمر.</p>
         ${S.studs.length > 12 ? `<input class="search" id="q" placeholder="بحث بالاسم" value="${esc(S.q)}">` : ''}
-        <ul class="stu">${list.map(x => `<li><button data-id="${x.id}" class="${S.out.has(x.id) ? 'out' : ''}"><i>${S.out.has(x.id) ? '!' : '✓'}</i>${esc(x.name)}<small>${S.out.has(x.id) ? 'غير موجود' : 'موجود'}</small></button></li>`).join('') || '<li class="muted">لا يوجد طلاب</li>'}</ul></div>`;
+        <ul class="stu">${list.map(x => `<li><button data-id="${x.id}" class="${S.out.has(x.id) ? 'out' : ''}"><i>${S.out.has(x.id) ? '!' : '✓'}</i>${esc(x.name)}<small>${S.out.has(x.id) ? 'مفقود' : 'موجود'}</small></button></li>`).join('') || '<li class="muted">لا يوجد طلاب</li>'}</ul></div>`;
       if (!document.querySelector('.dock')) document.body.insertAdjacentHTML('beforeend', '<div class="dock"><div class="dock-in"><button class="btn green" id="send"></button></div></div>');
       const send = $('send');
-      const lbl = () => { send.textContent = S.out.size ? `إرسال التحضير (${S.out.size} غير موجود)` : 'إرسال: جميع الطلاب موجودون'; send.className = 'btn ' + (S.out.size ? '' : 'green'); };
+      const lbl = () => { send.textContent = S.out.size ? `إرسال التحضير (${S.out.size} مفقود)` : 'إرسال: جميع الطلاب موجودون'; send.className = 'btn ' + (S.out.size ? '' : 'green'); };
       lbl();
       $('back').onclick = classes;
       const qi = $('q'); if (qi) qi.oninput = () => { S.q = qi.value; const p = qi.selectionStart; drawClass(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
-      app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const id = b.dataset.id; S.out.has(id) ? S.out.delete(id) : S.out.add(id); const o = S.out.has(id); b.className = o ? 'out' : ''; b.querySelector('i').textContent = o ? '!' : '✓'; b.querySelector('small').textContent = o ? 'غير موجود' : 'موجود'; $('n-in').textContent = S.studs.length - S.out.size; $('n-out').textContent = S.out.size; lbl(); });
+      app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const id = b.dataset.id; S.out.has(id) ? S.out.delete(id) : S.out.add(id); const o = S.out.has(id); b.className = o ? 'out' : ''; b.querySelector('i').textContent = o ? '!' : '✓'; b.querySelector('small').textContent = o ? 'مفقود' : 'موجود'; $('n-in').textContent = S.studs.length - S.out.size; $('n-out').textContent = S.out.size; lbl(); });
       send.onclick = async () => {
         send.disabled = true; send.textContent = 'جارٍ الإرسال...';
         const { data, error } = await sb.rpc('evac_submit', { p_token: T, p_emp: S.emp, p_grade: g, p_section: s, p_missing: [...S.out] });
         send.disabled = false;
         if (error || !data || !data.ok) { if (data && data.err === 'closed') { alert('انتهى الإخلاء ولم يُرسَل التحضير'); return classes(); } alert('تعذّر الإرسال، أعد المحاولة'); lbl(); return; }
         document.querySelector('.dock')?.remove();
-        app.innerHTML = `<div class="ok-banner"><b>تم إرسال تحضير ${esc(gl(g))} ${s}</b>${S.out.size ? `أُبلغت الإدارة بـ${S.out.size} طالب غير موجود` : 'جميع الطلاب موجودون'}</div><button class="btn ghost" id="more">تحضير فصل آخر</button>`;
+        app.innerHTML = `<div class="ok-banner"><b>تم إرسال تحضير ${esc(gl(g))} ${s}</b>${S.out.size ? `أُبلغت الإدارة بـ${S.out.size} طالب مفقود` : 'جميع الطلاب موجودون'}</div><button class="btn ghost" id="more">تحضير فصل آخر</button>`;
         $('more').onclick = classes;
       };
     };
