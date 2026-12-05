@@ -9,7 +9,7 @@
  * الجاهزية بالمراحل: مرسل ربع، معتمد من القائد نصف، معتمد نهائيًا كامل.
  * محتوى البطاقات من حقيبة التميّز (acc-booklet.js) ما لم تُحفظ بطاقة مخصصة في acc_indicators.card.
  * ========================================================================= */
-import { sb, currentSchoolId, currentUserId, currentProfile, readScopedBySchool, writeWithSchool, isOwnerAccount } from './core.js';
+import { sb, currentSchoolId, currentUserId, currentProfile, readScopedBySchool, writeWithSchool, isOwnerAccount, schoolBrand } from './core.js';
 import { BOOKLET_CARDS, LEVELS, EVIDENCE_TEST, FORMS } from './acc-booklet.js';
 import { ACC_GUIDE } from './acc-guide.js';
 import { initForms, libraryHtml, bindLibrary, openFormEditor, printForm, downloadPdf, uploadSigned, FORM_DEFS } from './acc-forms.js';
@@ -164,7 +164,8 @@ function hero() {
     <div class="acx-hero-t"><span class="acx-kicker">التقويم المدرسي · الدورة الثانية</span><h2>الاعتماد المدرسي</h2>
       <p>${V.tab === 'overview' ? `${applicable().length} مؤشرًا · ${D.evs.length} شاهدًا مرفوعًا` : V.tab === 'domain' ? `المجال ${DORD[V.dom || myLeadDomains()[0]]}: ${DOMAINS[V.dom || myLeadDomains()[0]]}` : `${scope.length} ${scope.length === 1 ? 'مؤشر مسند إليك' : 'مؤشرات مسندة إليك'}`}</p>
       <div class="acx-lv"><span style="--c:${LVCOL[lv.t]}">مستوى ${lv.t}</span><em>المستهدف: التميّز 90% فأعلى</em></div>
-      ${isPrincipal() ? `<button type="button" class="acx-coord-btn" id="acx-coords">👥 منسقو الاعتماد <b>${(D.roles && D.roles.coordinator || []).length}</b></button>` : ''}
+      <div class="acx-hero-acts">${isPrincipal() ? `<button type="button" class="acx-coord-btn" id="acx-coords">👥 منسقو الاعتماد <b>${(D.roles && D.roles.coordinator || []).length}</b></button>` : ''}
+      ${isPrincipal() || isCoord() ? `<button type="button" class="acx-coord-btn" id="acx-dlall" title="تنزيل جميع الشواهد في ملف مضغوط مقسّم بالمجالات والمعايير والمؤشرات">⬇ تحميل كل الشواهد <b>${D.evs.filter(e => e.storage_path).length}</b></button>` : ''}</div>
     </div>
     ${ring(p, 116, '#7CE0B5', 'rgba(255,255,255,.16)', label)}
     <div class="acx-visit ${days != null && days <= 14 && days >= 0 ? 'soon' : ''}">
@@ -238,6 +239,7 @@ function bindList(box) {
   box.querySelectorAll('[data-assign]').forEach(b => b.onclick = e => { e.stopPropagation(); openAssign(D.inds.find(i => i.id === b.dataset.assign)); });
   const ve = $('acx-visit-edit'); if (ve) ve.onclick = editVisit;
   const co = $('acx-coords'); if (co) co.onclick = openCoords;
+  const dl = $('acx-dlall'); if (dl) dl.onclick = async () => { const m = await import('./acc-download.js'); m.downloadAllEvidence({ inds: D.inds, evs: D.evs, schoolName: schoolBrand.short || schoolBrand.name || 'المدرسة' }); };
 }
 const rerender = () => (V.domFromOverview && !V.ind ? renderDomainFromOverview() : render());
 // المدير يفتح صفحة مجال من بطاقته دون مغادرة تبويب المتابعة
