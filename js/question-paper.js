@@ -977,9 +977,128 @@ async function loadSupportMap() {
 export async function openQuestionPapers() {
   const root = $('qp-root');
   if (!root) return;
+  let manage = false; try { manage = sessionStorage.getItem('qp-manage') === '1'; sessionStorage.removeItem('qp-manage'); } catch (e) { /* التخزين ممنوع */ }
+  if (manage && isManager()) { cur = null; await renderManage(); return; }
   if (cur) { renderEditor(); return; }
   await renderList();
 }
+
+/* ================= تحرير الاختبارات (الإدارة) =================
+ * مساحة لكل ورقة: نموذجها العام ونموذج الصعوبات، مع التبديل بينهما والدمج والفصل. */
+const MG = { q: '', grade: '', drafts: false, open: null, add: {} };
+const cnt = (qs, es) => `${(qs || []).length} سؤالًا${(es || []).length ? ` + ${(es || []).length} مقالي` : ''}`;
+const ldQ = p => (hasLdModel(p) ? p.settings.ld : null);
+function qPreview(qs) {
+  const list = (qs || []).slice(0, 4).map(q => `<li>${esc(String(q.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || '—')}</li>`).join('');
+  return list ? `<ol class="qm-prev">${list}</ol>${(qs || []).length > 4 ? `<small class="qm-more">و${(qs || []).length - 4} أسئلة أخرى</small>` : ''}` : '<p class="qm-none">لا توجد أسئلة</p>';
+}
+async function swapModels(p) {
+  const ld = ldQ(p);
+  const printed = Object.keys(p.perms || {}).length;
+  const msg = ld ? 'تبديل النموذجين: تصبح أسئلة الصعوبات هي العامة، والعامة نموذجًا للصعوبات؟' : (kindOf(p) === 'ld' ? 'تحويل الورقة كاملة إلى ورقة عامة؟' : 'تحويل الورقة كاملة إلى ورقة صعوبات تعلم؟');
+  if (!confirm(msg + (printed ? '\nتنبيه: طُبعت الورقة من قبل، ويلزم طباعتها من جديد.' : ''))) return false;
+  if (!ld) { await setKind(p, kindOf(p) === 'ld' ? 'gen' : 'ld'); return true; }
+  const st = { ...p.settings, essays: ld.essays || [], ld: { ...ld, questions: p.questions || [], essays: essaysOf(p) } };
+  delete st.permSig; delete st.ldSig;
+  const nq = ld.questions || [];
+  st.pubSig = p.published_at ? contentSig({ ...p, questions: nq, settings: st }) : st.pubSig;
+  const { error } = await sb.from('exam_papers').update({ questions: nq, settings: st, perms: printed ? {} : p.perms, updated_at: new Date().toISOString() }).eq('id', p.id);
+  if (error) { alert('تعذّر الحفظ: ' + error.message); return false; }
+  return true;
+}
+async function renderManage() {
+  const root = $('qp-root');
+  root.innerHTML = '<div class="tr-loading">جارٍ التحميل...</div>';
+  const { data, error } = await fetchPapers();
+  if (error) { root.innerHTML = `<div class="error-msg" style="display:block;">تعذر التحميل: ${esc(error.message)}</div>`; return; }
+  papers = data;
+  const ids = [...new Set(papers.map(p => p.created_by).filter(id => id && !authors[id]))];
+  if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name').in('id', ids); (ps || []).forEach(x => { authors[x.id] = x.full_name; }); }
+  drawManage();
+}
+function drawManage() {
+  const root = $('qp-root');
+  const q = MG.q.trim();
+  const live = papers.filter(p => !mergedInto(p));
+  const list = live.filter(p => (MG.drafts || p.published_at) && (!MG.grade || p.grade_level === MG.grade)
+    && (!q || [p.title, p.subject, authors[p.created_by]].some(x => String(x || '').includes(q))))
+    .sort((a, b) => GRADES.indexOf(a.grade_level) - GRADES.indexOf(b.grade_level) || String(a.subject || '').localeCompare(String(b.subject || ''), 'ar'));
+  const P = MG.open && papers.find(p => p.id === MG.open);
+  const card = p => { const ld = ldQ(p), k = kindOf(p);
+    return `<button type="button" class="qm-card${MG.open === p.id ? ' on' : ''}" data-open="${esc(p.id)}">
+      <b>${esc(p.title || 'بدون عنوان')}</b>
+      <small>${esc([authors[p.created_by], p.subject, gradeLabels[p.grade_level]].filter(Boolean).join(' · '))}</small>
+      <span class="qm-models"><i class="${k === 'ld' && !ld ? 'ld' : 'gen'}">${k === 'ld' && !ld ? 'صعوبات' : 'عام'} ${(p.questions || []).length}</i>${ld ? `<i class="ld">صعوبات ${(ld.questions || []).length}</i>` : ''}${p.published_at ? '' : '<i class="dr">مسودة</i>'}</span>
+    </button>`; };
+  let work = '<div class="qm-empty"><b>اختر ورقة من القائمة</b><span>تظهر هنا نماذجها: العام والصعوبات، ومنها تبدّل بينهما أو تدمج معها أوراقًا أخرى.</span></div>';
+  if (P) {
+    const ld = ldQ(P), k = kindOf(P), printed = Object.keys(P.perms || {}).length;
+    const genTitle = !ld && k === 'ld' ? 'الورقة كاملة: صعوبات تعلم' : 'النموذج العام';
+    const cands = live.filter(x => x.id !== P.id && (!P.grade_level || !x.grade_level || x.grade_level === P.grade_level))
+      .sort((a, b) => (String(b.subject || '') === String(P.subject || '')) - (String(a.subject || '') === String(P.subject || '')) || String(b.published_at || '').localeCompare(String(a.published_at || '')));
+    const sel = cands.filter(x => MG.add[x.id]);
+    work = `<div class="qm-work">
+      <div class="qm-wh"><div><b>${esc(P.title || 'بدون عنوان')}</b><small>${esc([authors[P.created_by] ? 'المعلم: ' + authors[P.created_by] : '', P.subject, gradeLabels[P.grade_level]].filter(Boolean).join(' · '))}${printed ? ` · مطبوعة لـ ${printed} طالب` : ''}</small></div>
+        <button type="button" class="btn-secondary" id="qm-edit" style="width:auto;padding:8px 14px">فتح في المحرر</button></div>
+      <div class="qm-pair">
+        <section class="qm-model ${!ld && k === 'ld' ? 'ld' : 'gen'}"><header><b>${genTitle}</b><span>${cnt(P.questions, essaysOf(P))}</span></header>${qPreview(P.questions)}</section>
+        <button type="button" class="qm-swap" id="qm-swap" title="${ld ? 'تبديل النموذجين' : (k === 'ld' ? 'تحويل الورقة إلى عامة' : 'تحويل الورقة إلى صعوبات')}"><span>⇄</span>${ld ? 'تبديل' : 'تحويل'}</button>
+        <section class="qm-model ld ${ld ? '' : 'empty'}"><header><b>نموذج صعوبات التعلم</b><span>${ld ? cnt(ld.questions, ld.essays) : 'لا يوجد'}</span></header>${ld ? qPreview(ld.questions) : '<p class="qm-none">أضف أسئلة ورقة صعوبات من «دمج ورقة أخرى» بالأسفل، فتُطبع تلقائيًّا لطلاب الصعوبات.</p>'}
+          ${ld ? '<button type="button" class="text-action-btn" id="qm-split">فصله في ورقة مستقلة</button>' : ''}</section>
+      </div>
+      <div class="qm-merge">
+        <header><b>دمج ورقة أخرى في هذه الورقة</b><span>اختر لكل ورقة أين تُضاف أسئلتها</span></header>
+        ${cands.length ? `<div class="qm-cands">${cands.map(x => { const xl = ldQ(x); return `<div class="qm-cand${MG.add[x.id] ? ' on' : ''}">
+          <div><b>${esc(x.title || 'بدون عنوان')}</b><small>${esc([authors[x.created_by], x.subject, gradeLabels[x.grade_level], cnt(x.questions, essaysOf(x)) + (xl ? ' ومعها نموذج صعوبات' : ''), x.published_at ? '' : 'مسودة'].filter(Boolean).join(' · '))}</small></div>
+          <div class="qp-mg-seg">${[['', 'لا'], ['gen', 'إلى العام'], ['ld', 'إلى الصعوبات']].map(([v, t]) => `<button type="button" data-add="${esc(x.id)}" data-v="${v}" class="${(MG.add[x.id] || '') === v ? 'on ' + (v || 'no') : ''}">${t}</button>`).join('')}</div></div>`; }).join('')}</div>`
+          : '<p class="qm-none">لا توجد أوراق أخرى لهذا الصف.</p>'}
+        ${sel.length ? (() => { const roles = { [P.id]: !ld && k === 'ld' ? 'ld' : 'gen' }; sel.forEach(x => { roles[x.id] = MG.add[x.id]; }); const m = buildMerge([P, ...sel], roles, P.id);
+          const langs = new Set([P, ...sel].map(x => (isEn(x) ? 'en' : 'ar'))), cap = capOf(m.base);
+          return `<div class="qm-res"><span>بعد الدمج</span><b>العام: ${cnt(m.main.q, m.main.e)}</b><b>الصعوبات: ${m.ld.q.length || m.ld.e.length ? cnt(m.ld.q, m.ld.e) : '—'}</b></div>
+            ${langs.size > 1 ? '<div class="qp-mg-warn bad">لا يمكن دمج ورقة عربية مع ورقة إنجليزية.</div>' : ''}
+            ${m.main.q.length > cap || m.ld.q.length > cap ? `<div class="qp-mg-warn">عدد الأسئلة الموضوعية يتجاوز سعة شبكة التظليل (${cap}).</div>` : ''}
+            ${[P, ...sel].some(x => Object.keys(x.perms || {}).length) ? '<div class="qp-mg-warn">طُبعت إحدى الأوراق من قبل؛ يلزم طباعة الورقة بعد الدمج.</div>' : ''}
+            <div class="qm-go"><span>تبقى الورقة باسم ${esc(authors[P.created_by] || 'معلمها')}، وتُخفى الأوراق المدموجة دون حذف.</span><button type="button" class="btn-primary" id="qm-merge" style="width:auto;padding:10px 20px" ${langs.size > 1 ? 'disabled' : ''}>دمج ${sel.length === 1 ? 'الورقة' : sel.length + ' أوراق'}</button></div>`; })() : ''}
+      </div>
+      ${(P.settings || {}).mergedFrom && P.settings.mergedFrom.length ? `<div class="qm-from"><b>أوراق مدموجة في هذه الورقة:</b> ${P.settings.mergedFrom.map(id => papers.find(x => x.id === id)).filter(Boolean).map(x => `<span>${esc(x.title || 'بدون عنوان')} <button type="button" class="text-action-btn" data-unmerge="${esc(x.id)}">إظهارها</button></span>`).join('') || '—'}</div>` : ''}
+    </div>`;
+  }
+  root.innerHTML = `<div class="qm">
+    <div class="qm-top"><div><h3>تحرير الاختبارات</h3><span>افتح أي ورقة لتبديل نموذجيها (العام والصعوبات) أو دمج أوراق أخرى معها.</span></div>
+      <button type="button" class="btn-secondary" id="qm-list" style="width:auto;padding:9px 16px">→ قائمة أوراق الأسئلة</button></div>
+    <div class="qm-grid">
+      <aside class="qm-side">
+        <input type="search" id="qm-q" placeholder="بحث بالعنوان أو المادة أو المعلم" value="${esc(MG.q)}">
+        <div class="qm-flt"><select id="qm-g"><option value="">كل الصفوف</option>${GRADES.map(g => `<option value="${g}" ${MG.grade === g ? 'selected' : ''}>${gradeLabels[g]}</option>`).join('')}</select>
+          <label><input type="checkbox" id="qm-dr" ${MG.drafts ? 'checked' : ''}> المسودات</label></div>
+        <div class="qm-list">${list.map(card).join('') || '<p class="qm-none">لا توجد أوراق</p>'}</div>
+      </aside>
+      <div class="qm-main">${work}</div>
+    </div></div>`;
+  $('qm-list').onclick = () => { MG.open = null; renderList(); };
+  const qi = $('qm-q'); qi.oninput = () => { MG.q = qi.value; const pos = qi.selectionStart; drawManage(); const n = $('qm-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('qm-g').onchange = e => { MG.grade = e.target.value; drawManage(); };
+  $('qm-dr').onchange = e => { MG.drafts = e.target.checked; drawManage(); };
+  root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { MG.open = b.dataset.open; MG.add = {}; drawManage(); });
+  if (!P) return;
+  $('qm-edit').onclick = () => { cur = JSON.parse(JSON.stringify(P)); cur.settings = { shuffleQ: true, shuffleOpts: true, order: 'mcq', ...(cur.settings || {}) }; cur.perms = cur.perms || {}; dirty = false; renderEditor(); };
+  $('qm-swap').onclick = async () => { if (await swapModels(P)) renderManage(); };
+  const sp = $('qm-split'); if (sp) sp.onclick = async () => { await splitLd(P); renderManage(); };
+  root.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { if (b.dataset.v) MG.add[b.dataset.add] = b.dataset.v; else delete MG.add[b.dataset.add]; drawManage(); });
+  const mb = $('qm-merge'); if (mb) mb.onclick = async () => {
+    const ld = ldQ(P), k = kindOf(P);
+    const sel = papers.filter(x => MG.add[x.id]);
+    if (!confirm(`دمج ${sel.length === 1 ? 'الورقة المحددة' : sel.length + ' أوراق'} في «${P.title || 'بدون عنوان'}»؟`)) return;
+    mb.disabled = true; mb.textContent = 'جارٍ الدمج...';
+    const roles = { [P.id]: !ld && k === 'ld' ? 'ld' : 'gen' }; sel.forEach(x => { roles[x.id] = MG.add[x.id]; });
+    const r = buildMerge([P, ...sel], roles, P.id);
+    const err = await saveMerged(r.base, sel);
+    if (err) { alert('تعذّر الدمج: ' + err.message); mb.disabled = false; return; }
+    MG.add = {}; renderManage();
+  };
+  root.querySelectorAll('[data-unmerge]').forEach(b => b.onclick = async () => { const x = papers.find(y => y.id === b.dataset.unmerge); if (!x) return; const { mergedInto: _m, mergedAt: _a, ...st } = x.settings || {}; const { error } = await sb.from('exam_papers').update({ settings: st }).eq('id', x.id); if (error) alert('تعذّر الحفظ: ' + error.message); renderManage(); });
+}
+export function openPaperManager() { try { sessionStorage.setItem('qp-manage', '1'); } catch (e) { /* التخزين ممنوع */ } }
 
 async function renderList() {
   const root = $('qp-root');
@@ -1003,27 +1122,18 @@ async function renderList() {
       <button type="button" class="btn-primary" id="qp-new" style="width:auto; padding:10px 18px;">+ ورقة أسئلة جديدة</button>
     </div>
     ${mgr && papers.length ? `<div class="qp-filt" role="tablist">${[['pub', 'جاهزة من المعلمين', pubCount], ['draft', 'مسودات', live.length - pubCount], ['all', 'كل الأوراق', live.length]].map(([k, t, n]) => `<button type="button" data-f="${k}" class="${listFilter === k ? 'on' : ''}">${t} <b>${n}</b></button>`).join('')}</div>` : ''}
-    ${mgr && papers.length ? `<div class="qp-mgbar${picked.size ? ' on' : ''}" id="qp-mgbar"><span>${picked.size ? `حُدّدت ${picked.size} ${picked.size === 1 ? 'ورقة' : 'أوراق'}` : 'حدّد ورقتين أو أكثر من نفس المادة لدمجها في ورقة واحدة (عام + صعوبات، أو جمع الأسئلة).'}</span>${picked.size ? `<button type="button" class="btn-primary" id="qp-mg-open" style="width:auto;padding:8px 16px" ${picked.size < 2 ? 'disabled' : ''}>دمج المحدد</button><button type="button" class="text-action-btn" id="qp-mg-clear">إلغاء التحديد</button>` : ''}${listFilter === 'all' && mergedN ? `<label class="qp-mg-show"><input type="checkbox" id="qp-mg-showm" ${showMerged ? 'checked' : ''}> إظهار المدموجة (${mergedN})</label>` : ''}</div>` : ''}
     ${papers.length && !shown.length ? `<div class="ex-empty"><b>${listFilter === 'pub' ? 'لم ينشر المعلمون أسئلة بعد' : 'لا توجد مسودات'}</b><span>${listFilter === 'pub' ? 'تظهر هنا أوراق الأسئلة التي يضغط معلّموها «نشر الأسئلة للإدارة»، ويصلك تنبيه بها.' : ''}</span></div>` : ''}
     ${papers.length ? `<div class="qp-list">${shown.map(p => {
       const printed = Object.keys(p.perms || {}).length;
       const mcq = (p.questions || []).filter(q => q.type === 'mcq').length, tf = (p.questions || []).length - mcq;
-      const kd = kindOf(p), mi = mergedInto(p), into = mi && papers.find(x => x.id === mi);
-      return `<div class="qp-item${picked.has(p.id) ? ' picked' : ''}${mi ? ' merged' : ''}" data-id="${esc(p.id)}">
-        ${mgr && !mi ? `<label class="qpi-pick" title="تحديد للدمج"><input type="checkbox" data-pick="${esc(p.id)}" ${picked.has(p.id) ? 'checked' : ''}></label>` : ''}
+      const mi = mergedInto(p), into = mi && papers.find(x => x.id === mi);
+      return `<div class="qp-item${mi ? ' merged' : ''}" data-id="${esc(p.id)}">
         <div class="qpi-main"><b>${esc(p.title || 'بدون عنوان')}</b><span>${esc([mgr && p.created_by !== currentUserId && authors[p.created_by] ? 'المعلم: ' + authors[p.created_by] : '', p.subject, gradeLabels[p.grade_level]].filter(Boolean).join(' · '))}</span>${p.published_at ? `<span class="qpi-when">نُشرت ${esc(fmtWhen(p.published_at))}</span>` : ''}</div>
-        <div class="qpi-tags">${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${mgr && !mi ? `<button type="button" class="qpi-kind ${kd}" data-kind="${esc(p.id)}" title="اضغط للتبديل بين عام وصعوبات">${kd === 'ld' ? 'صعوبات تعلم' : 'عام'}</button>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
-        <div class="qpi-act"><button type="button" class="btn-secondary qp-open" data-id="${esc(p.id)}" style="width:auto; padding:8px 14px;">فتح</button>${mgr && hasLdModel(p) && !mi ? `<button type="button" class="text-action-btn" data-split="${esc(p.id)}">فصل نموذج الصعوبات</button>` : ''}${mgr && mi ? `<button type="button" class="text-action-btn" data-unmerge="${esc(p.id)}">إظهارها مجددًا</button>` : ''}${canEdit(p) ? `<button type="button" class="text-action-btn qp-del" data-id="${esc(p.id)}" style="color:var(--danger) !important;">حذف</button>` : ''}</div>
+        <div class="qpi-tags">${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
+        <div class="qpi-act"><button type="button" class="btn-secondary qp-open" data-id="${esc(p.id)}" style="width:auto; padding:8px 14px;">فتح</button>${canEdit(p) ? `<button type="button" class="text-action-btn qp-del" data-id="${esc(p.id)}" style="color:var(--danger) !important;">حذف</button>` : ''}</div>
       </div>`;
     }).join('')}</div>` : '<div class="ex-empty"><b>لا توجد أوراق أسئلة بعد</b><span>اضغط «+ ورقة أسئلة جديدة» واكتب أسئلتك أو الصقها جاهزة.</span></div>'}`;
   root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { listFilter = b.dataset.f; renderList(); });
-  root.querySelectorAll('[data-pick]').forEach(c => c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); renderList(); });
-  const mgo = $('qp-mg-open'); if (mgo) mgo.onclick = () => openMergeDialog(papers.filter(p => picked.has(p.id)), id => { picked.clear(); renderList(); });
-  const mcl = $('qp-mg-clear'); if (mcl) mcl.onclick = () => { picked.clear(); renderList(); };
-  const msh = $('qp-mg-showm'); if (msh) msh.onchange = () => { showMerged = msh.checked; renderList(); };
-  root.querySelectorAll('[data-kind]').forEach(b => b.onclick = async () => { const p = papers.find(x => x.id === b.dataset.kind); if (!p) return; b.disabled = true; await setKind(p, kindOf(p) === 'ld' ? 'gen' : 'ld'); renderList(); });
-  root.querySelectorAll('[data-split]').forEach(b => b.onclick = async () => { const p = papers.find(x => x.id === b.dataset.split); if (!p) return; await splitLd(p); renderList(); });
-  root.querySelectorAll('[data-unmerge]').forEach(b => b.onclick = async () => { const p = papers.find(x => x.id === b.dataset.unmerge); if (!p) return; const { mergedInto: _m, mergedAt: _a, ...st } = p.settings || {}; const { error } = await sb.from('exam_papers').update({ settings: st }).eq('id', p.id); if (error) alert('تعذّر الحفظ: ' + error.message); renderList(); });
   // فتح ورقة مباشرة (من «أسئلة جاهزة من المعلمين» في مركز الاختبارات)
   let want = null; try { want = sessionStorage.getItem('qp-open'); sessionStorage.removeItem('qp-open'); } catch (e) { /* التخزين ممنوع */ }
   if (want && papers.some(p => p.id === want)) { setTimeout(() => { const b = root.querySelector(`.qp-open[data-id="${want}"]`); if (b) b.click(); else { listFilter = 'all'; renderList().then(() => { const c = $('qp-root').querySelector(`.qp-open[data-id="${want}"]`); if (c) c.click(); }); } }, 0); }

@@ -133,6 +133,7 @@ function draw(view, D) {
         <p>${teacher ? 'أعدّ اختبارك وصحّحه واطّلع على نتائج طلابك وتحليلها من مكان واحد.' : 'إعداد الاختبارات وتصحيحها وتحليل نتائجها ونشرها لأولياء الأمور، مع إدارة الاختبارات النهائية.'}</p>
         <div class="xh-cta">
           ${allowed('exam-prep') ? `<button type="button" class="xh-btn pri" data-act="prep">${I.plus}<span>اختبار جديد</span></button>` : ''}
+          ${!teacher && allowed('exam-prep') ? `<button type="button" class="xh-btn" data-act="edit-papers">${I.pen}<span>تحرير الاختبارات</span></button>` : ''}
           ${allowed('exam-grading') ? `<button type="button" class="xh-btn" data-act="grade">${I.phone}<span>تصحيح الأوراق</span></button>` : ''}
           ${allowed('exam-reports') ? `<button type="button" class="xh-btn" data-act="results">${I.list}<span>نتائج الاختبارات</span></button>` : ''}
         </div>
@@ -151,6 +152,7 @@ function draw(view, D) {
         ${allowed('exam-prep') ? `<article class="xh-stage s1">
           <div class="xh-stage-h"><i>1</i><div><h3>إعداد الاختبار</h3><p>نموذج الإجابة والمهارات وطباعة الأوراق</p></div></div>
           ${link('prep', I.sheet, 'ورقة إجابة ونموذج إجابة', 'ورقة تظليل لكل طالب برقمه')}
+          ${teacher ? '' : link('edit-papers', I.pen, 'تحرير الاختبارات', 'تبديل نموذجي العام والصعوبات ودمج الأوراق')}
           ${link('prep-paper', I.paper, 'ورقة أسئلة مع التظليل', D.ready && D.ready.count ? `${num(D.ready.count)} ورقة أسئلة جاهزة من المعلمين` : 'الأسئلة والتظليل في ورقة واحدة')}
         </article>` : ''}
         ${allowed('exam-grading') ? `<article class="xh-stage s2">
@@ -231,6 +233,7 @@ function draw(view, D) {
 
   const ACT = {
     prep: () => go('exam-prep'), 'prep-paper': () => go('exam-prep', 'paper'),
+    'edit-papers': () => { try { sessionStorage.setItem('qp-manage', '1'); } catch (e) { /* التخزين ممنوع */ } go('exam-prep', 'paper'); },
     grade: () => go('exam-grading'), 'grade-upload': () => go('exam-grading', 'upload'), 'grade-manual': () => go('exam-grading', 'manual'),
     results: () => go('exam-reports'),
     publish: () => go('exam-reports', null, { act: 'publish' }),
