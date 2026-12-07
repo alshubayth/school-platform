@@ -5722,7 +5722,7 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .qm-more,.qm-none{ font-size:12px; color:#8A95A8; margin:0; }
 .qm-swap{ align-self:center; width:64px; height:64px; border-radius:50%; border:0; cursor:pointer; font:inherit; font-size:11px; font-weight:800; color:#fff;
   background:conic-gradient(from 200deg,#2455A4,#D39A2C,#2455A4); box-shadow:0 8px 20px -10px #1B3F7A; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:transform .35s cubic-bezier(.3,1.6,.5,1); }
-.qm-swap span{ font-size:22px; line-height:1; } .qm-swap:hover{ transform:rotate(180deg) scale(1.05); } .qm-swap:hover span,.qm-swap:hover{ }
+.qm-swap span{ font-size:22px; line-height:1; transition:transform .45s cubic-bezier(.3,1.6,.5,1); } .qm-swap:hover{ transform:scale(1.06); } .qm-swap:hover span{ transform:rotate(180deg); }
 .qm-merge{ background:#fff; border:1px solid var(--border); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:10px; }
 .qm-merge header{ display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; } .qm-merge header b{ color:#13254A; } .qm-merge header span{ font-size:12px; color:#6B7890; }
 .qm-cands{ display:flex; flex-direction:column; gap:6px; max-height:320px; overflow:auto; }
