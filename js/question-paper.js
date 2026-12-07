@@ -1116,6 +1116,16 @@ async function renderList() {
   if (listFilter == null) listFilter = mgr && pubCount ? 'pub' : 'all';
   const shown = papers.filter(p => (listFilter === 'all' ? (showMerged || !mergedInto(p)) : !mergedInto(p)) && (listFilter === 'all' || (listFilter === 'pub' ? !!p.published_at : !p.published_at)))
     .sort((a, b) => (listFilter === 'pub' ? String(b.published_at).localeCompare(String(a.published_at)) : 0));
+  const item = p => {
+      const printed = Object.keys(p.perms || {}).length;
+      const mcq = (p.questions || []).filter(q => q.type === 'mcq').length, tf = (p.questions || []).length - mcq;
+      const mi = mergedInto(p), into = mi && papers.find(x => x.id === mi);
+      return `<div class="qp-item${mi ? ' merged' : ''}" data-id="${esc(p.id)}">
+        <div class="qpi-main">${mgr ? `<span class="qpi-gr g${GRADES.indexOf(p.grade_level) + 1}">${esc(GSHORT[p.grade_level] || 'بلا صف')}</span>` : ''}<b>${esc(p.title || 'بدون عنوان')}${canEdit(p) ? `<button type="button" class="qpi-ren" data-ren="${esc(p.id)}" title="تعديل العنوان والمادة والصف">${PEN}</button>` : ''}</b><span>${esc([mgr && p.created_by !== currentUserId && authors[p.created_by] ? 'المعلم: ' + authors[p.created_by] : '', mgr ? '' : p.subject, mgr ? '' : gradeLabels[p.grade_level]].filter(Boolean).join(' · '))}</span>${p.published_at ? `<span class="qpi-when">نُشرت ${esc(fmtWhen(p.published_at))}</span>` : ''}</div>
+        <div class="qpi-tags">${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
+        <div class="qpi-act"><button type="button" class="btn-secondary qp-open" data-id="${esc(p.id)}" style="width:auto; padding:8px 14px;">فتح</button>${canEdit(p) ? `<button type="button" class="text-action-btn qp-del" data-id="${esc(p.id)}" style="color:var(--danger) !important;">حذف</button>` : ''}</div>
+      </div>`;
+  };
   root.innerHTML = `
     <div class="qp-intro">
       <div><b>ورقة أسئلة مع التظليل</b><span>اكتب الأسئلة مرة واحدة، فتُطبع لكل طالب ورقة بترتيب مختلف للأسئلة والخيارات مرتبطة بهويته. وعند رفع ملف Remark في التقارير يُصحَّح كل طالب وفق نموذجه تلقائيًا.</span></div>
@@ -1123,16 +1133,7 @@ async function renderList() {
     </div>
     ${mgr && papers.length ? `<div class="qp-filt" role="tablist">${[['pub', 'جاهزة من المعلمين', pubCount], ['draft', 'مسودات', live.length - pubCount], ['all', 'كل الأوراق', live.length]].map(([k, t, n]) => `<button type="button" data-f="${k}" class="${listFilter === k ? 'on' : ''}">${t} <b>${n}</b></button>`).join('')}</div>` : ''}
     ${papers.length && !shown.length ? `<div class="ex-empty"><b>${listFilter === 'pub' ? 'لم ينشر المعلمون أسئلة بعد' : 'لا توجد مسودات'}</b><span>${listFilter === 'pub' ? 'تظهر هنا أوراق الأسئلة التي يضغط معلّموها «نشر الأسئلة للإدارة»، ويصلك تنبيه بها.' : ''}</span></div>` : ''}
-    ${papers.length ? `<div class="qp-list">${shown.map(p => {
-      const printed = Object.keys(p.perms || {}).length;
-      const mcq = (p.questions || []).filter(q => q.type === 'mcq').length, tf = (p.questions || []).length - mcq;
-      const mi = mergedInto(p), into = mi && papers.find(x => x.id === mi);
-      return `<div class="qp-item${mi ? ' merged' : ''}" data-id="${esc(p.id)}">
-        <div class="qpi-main"><b>${esc(p.title || 'بدون عنوان')}</b><span>${esc([mgr && p.created_by !== currentUserId && authors[p.created_by] ? 'المعلم: ' + authors[p.created_by] : '', p.subject, gradeLabels[p.grade_level]].filter(Boolean).join(' · '))}</span>${p.published_at ? `<span class="qpi-when">نُشرت ${esc(fmtWhen(p.published_at))}</span>` : ''}</div>
-        <div class="qpi-tags">${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
-        <div class="qpi-act"><button type="button" class="btn-secondary qp-open" data-id="${esc(p.id)}" style="width:auto; padding:8px 14px;">فتح</button>${canEdit(p) ? `<button type="button" class="text-action-btn qp-del" data-id="${esc(p.id)}" style="color:var(--danger) !important;">حذف</button>` : ''}</div>
-      </div>`;
-    }).join('')}</div>` : '<div class="ex-empty"><b>لا توجد أوراق أسئلة بعد</b><span>اضغط «+ ورقة أسئلة جديدة» واكتب أسئلتك أو الصقها جاهزة.</span></div>'}`;
+    ${papers.length ? (mgr ? groupedList(shown, item) : `<div class="qp-list">${shown.map(item).join('')}</div>`) : '<div class="ex-empty"><b>لا توجد أوراق أسئلة بعد</b><span>اضغط «+ ورقة أسئلة جديدة» واكتب أسئلتك أو الصقها جاهزة.</span></div>'}`;
   root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { listFilter = b.dataset.f; renderList(); });
   // فتح ورقة مباشرة (من «أسئلة جاهزة من المعلمين» في مركز الاختبارات)
   let want = null; try { want = sessionStorage.getItem('qp-open'); sessionStorage.removeItem('qp-open'); } catch (e) { /* التخزين ممنوع */ }
@@ -1146,6 +1147,61 @@ async function renderList() {
     if (error) { alert('تعذر الحذف: ' + error.message); return; }
     renderList();
   });
+  root.querySelectorAll('[data-ren]').forEach(b => b.onclick = e => { e.stopPropagation(); openRename(papers.find(x => x.id === b.dataset.ren)); });
+}
+
+/* تجميع أوراق الإدارة: كل مادة وتحتها اختباراتها مرتبة حسب الصف */
+const GSHORT = { first_intermediate: 'أول متوسط', second_intermediate: 'ثاني متوسط', third_intermediate: 'ثالث متوسط' };
+const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+const subjKey = p => String(p.subject || '').trim() || 'بدون مادة';
+function groupedList(list, item) {
+  const groups = new Map();
+  list.forEach(p => { const k = subjKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  const gi = p => { const i = GRADES.indexOf(p.grade_level); return i < 0 ? 9 : i; };
+  return [...groups.entries()].sort((a, b) => (a[0] === 'بدون مادة') - (b[0] === 'بدون مادة') || a[0].localeCompare(b[0], 'ar')).map(([k, ps]) => {
+    ps.sort((a, b) => gi(a) - gi(b) || String(a.title || '').localeCompare(String(b.title || ''), 'ar'));
+    const per = GRADES.map(g => [g, ps.filter(p => p.grade_level === g).length]).filter(x => x[1]);
+    return `<section class="qp-subj"><header><b>${esc(k)}</b><span>${ps.length} ${ps.length === 1 ? 'اختبار' : ps.length === 2 ? 'اختباران' : 'اختبارات'}</span><div class="qp-subj-g">${per.map(([g, n]) => `<i class="g${GRADES.indexOf(g) + 1}">${GSHORT[g]} ${n}</i>`).join('')}</div></header>
+      <div class="qp-list">${ps.map(item).join('')}</div></section>`;
+  }).join('');
+}
+const TITLE_SUGG = ['اختبار الفترة الأولى', 'اختبار الفترة الثانية', 'الاختبار النهائي', 'الاختبار التشخيصي', 'اختبار قصير'];
+function openRename(p) {
+  if (!p) return;
+  const subs = [...new Set(papers.map(x => String(x.subject || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
+  const ov = document.createElement('div');
+  ov.className = 'qp-ren-ov';
+  ov.innerHTML = `<div class="qp-ren" role="dialog" aria-label="تعديل بيانات الاختبار">
+    <h4>تعديل بيانات الاختبار</h4>
+    <label class="as-f">عنوان الاختبار<input type="text" id="rn-t" value="${esc(p.title || '')}"></label>
+    <div class="qp-ren-sg">${TITLE_SUGG.map(t => `<button type="button" data-t="${esc(t)}">${t}</button>`).join('')}<button type="button" data-suf="1">+ لطلاب الصعوبات</button></div>
+    <div class="qp-ren-row">
+      <label class="as-f">المادة<input type="text" id="rn-s" list="rn-sl" value="${esc(p.subject || '')}"><datalist id="rn-sl">${subs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      <label class="as-f">الصف<select id="rn-g"><option value="">—</option>${GRADES.map(g => `<option value="${g}"${p.grade_level === g ? ' selected' : ''}>${gradeLabels[g]}</option>`).join('')}</select></label>
+    </div>
+    <p class="qp-note">اختر المادة من القائمة نفسها في كل الأوراق حتى تُجمع تحت عنوان واحد.</p>
+    <div class="qp-ren-act"><button type="button" class="btn-secondary" id="rn-x" style="width:auto;padding:9px 16px">إلغاء</button><button type="button" class="btn-primary" id="rn-ok" style="width:auto;padding:9px 22px">حفظ</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.onclick = e => { if (e.target === ov) close(); };
+  const ti = ov.querySelector('#rn-t'); ti.focus(); ti.select();
+  ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const ld = /صعوبات/.test(ti.value); ti.value = b.dataset.t + (ld ? ' لطلاب الصعوبات' : ''); ti.focus(); });
+  ov.querySelector('[data-suf]').onclick = () => { if (!/صعوبات/.test(ti.value)) ti.value = ti.value.trim() + ' لطلاب الصعوبات'; ti.focus(); };
+  ov.querySelector('#rn-x').onclick = close;
+  ov.querySelector('#rn-ok').onclick = async () => {
+    const title = ti.value.trim(), subject = ov.querySelector('#rn-s').value.trim(), grade_level = ov.querySelector('#rn-g').value || null;
+    if (!title) { ti.focus(); return; }
+    const wasPub = pubState(p) === 'published';
+    const np = { ...p, title, subject, grade_level };
+    const patch = { title, subject, grade_level, updated_at: new Date().toISOString() };
+    if (wasPub) patch.settings = { ...(p.settings || {}), pubSig: contentSig(np) };
+    const btn = ov.querySelector('#rn-ok'); btn.disabled = true; btn.textContent = 'جارٍ الحفظ...';
+    const { error } = await sb.from('exam_papers').update(patch).eq('id', p.id);
+    if (error) { alert('تعذّر الحفظ: ' + error.message); btn.disabled = false; btn.textContent = 'حفظ'; return; }
+    close(); renderList();
+  };
+  ov.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && e.target.tagName === 'INPUT') ov.querySelector('#rn-ok').click(); });
 }
 
 /* ---------- المحرر ---------- */
