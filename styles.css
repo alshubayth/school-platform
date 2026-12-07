@@ -5646,3 +5646,12 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .acx-dl b{ font-size:16px; } .acx-dl span{ font-size:13px; color:var(--slate); }
 .acx-dl-bar{ height:10px; border-radius:99px; background:#EDF1F6; overflow:hidden; } .acx-dl-bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,#2E9C8C,#3B76B0); transition:width .2s; }
 .acx-dl button{ align-self:flex-start; border:1px solid var(--border); background:#fff; border-radius:10px; padding:7px 16px; font:inherit; font-size:13px; cursor:pointer; }
+
+/* طباعة الخطة الأسبوعية من الإدارة */
+.wp-print{ position:relative; display:inline-block; }
+.wp-print-menu{ position:absolute; top:calc(100% + 6px); inset-inline-start:0; z-index:50; min-width:220px; background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:0 14px 34px rgba(15,36,71,.16); padding:6px; display:flex; flex-direction:column; gap:2px; }
+.wp-print-menu.hidden{ display:none; }
+.wp-print-menu > b{ font-size:12px; color:var(--slate); padding:6px 10px 4px; font-weight:700; }
+.wp-print-menu button{ text-align:right; background:none; border:0; border-radius:9px; padding:9px 10px; font:inherit; font-size:13.5px; cursor:pointer; color:var(--ink); }
+.wp-print-menu button:hover{ background:#F2F5FA; }
+.wp-print-menu button.all{ border-top:1px solid var(--border); border-radius:0 0 9px 9px; margin-top:2px; font-weight:700; color:#2455A4; }

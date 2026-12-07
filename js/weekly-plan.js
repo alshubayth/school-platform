@@ -323,6 +323,7 @@ export async function loadWeeklyModule() {
   if (!isAdminOrDeputy()) document.getElementById('weekly-admin-note-card').classList.add('hidden');
   document.getElementById('weekly-publish-card').classList.toggle('hidden', !isAdminOrDeputy());
   document.getElementById('weekly-parent-link-card').classList.toggle('hidden', !isAdminOrDeputy());
+  document.getElementById('wp-print-wrap').classList.toggle('hidden', !isAdminOrDeputy());
   document.getElementById('week-label').textContent = weekLabel(currentWeek);
 
   if (currentProfile.role === 'teacher') {
@@ -702,3 +703,25 @@ function renderPlanEditMode(card, p) {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+/* طباعة الخطة لأي أسبوع من جهة الإدارة دون الحاجة إلى نشره */
+(() => {
+  const btn = document.getElementById('wp-print-btn'), menu = document.getElementById('wp-print-menu');
+  if (!btn || !menu) return;
+  const close = () => menu.classList.add('hidden');
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const sel = document.getElementById('weekly-grade');
+    const opts = [...sel.options];
+    menu.innerHTML = `<b>${esc(weekLabel(currentWeek, false))}</b>`
+      + opts.map(o => `<button type="button" role="menuitem" data-g="${o.value}">${esc(o.textContent)}</button>`).join('')
+      + (opts.length > 1 ? `<button type="button" role="menuitem" data-g="*" class="all">جميع الصفوف (صفحة لكل صف)</button>` : '');
+    menu.classList.toggle('hidden');
+    menu.querySelectorAll('[data-g]').forEach(b => b.onclick = async () => {
+      close();
+      const m = await import('./weekly-print.js');
+      m.printWeeklyPlan(currentWeek, b.dataset.g === '*' ? opts.map(o => o.value) : [b.dataset.g]);
+    });
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#wp-print-wrap')) close(); });
+})();
