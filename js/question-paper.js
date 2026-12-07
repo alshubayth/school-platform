@@ -1108,6 +1108,7 @@ async function renderList() {
   papers = data;
   const mgr = isManager();
   if (mgr) {
+    await normalizeSubjects(papers);
     const ids = [...new Set(papers.map(p => p.created_by).filter(id => id && !authors[id]))];
     if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name').in('id', ids); (ps || []).forEach(x => { authors[x.id] = x.full_name; }); }
   }
@@ -1153,7 +1154,37 @@ async function renderList() {
 /* تجميع أوراق الإدارة: كل مادة وتحتها اختباراتها مرتبة حسب الصف */
 const GSHORT = { first_intermediate: 'أول متوسط', second_intermediate: 'ثاني متوسط', third_intermediate: 'ثالث متوسط' };
 const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
-const subjKey = p => String(p.subject || '').trim() || 'بدون مادة';
+/* أسماء المواد الرسمية: يُوحَّد ما يكتبه المعلم («علوم»، «English»...) على الاسم الرسمي، ويُستنتج من العنوان إن تُرك فارغًا */
+const SUBJECTS = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'الدراسات الإسلامية', 'الدراسات الاجتماعية', 'المهارات الرقمية', 'التفكير الناقد', 'المهارات الحياتية والأسرية', 'التربية الفنية', 'التربية البدنية'];
+const normAr = t => String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/(^|\s)ال/g, '$1').replace(/\s+/g, ' ').trim();
+const SUBJ_HINTS = [
+  ['اللغة الإنجليزية', /english|انجليز|انقليز|إنجليز/i], ['اللغة العربية', /عربي|لغتي|نحو|قراءه|ادب/], ['الرياضيات', /رياضيات|math/i],
+  ['العلوم', /علوم|science/i], ['الدراسات الإسلامية', /اسلامي|دين|قران|توحيد|فقه|حديث|تفسير|تجويد/], ['الدراسات الاجتماعية', /اجتماعي|تاريخ|جغرافيا|وطني/],
+  ['المهارات الرقمية', /رقمي|حاسب|computer/i], ['التفكير الناقد', /تفكير|ناقد/], ['المهارات الحياتية والأسرية', /حياتي|اسري/], ['التربية الفنية', /فني|رسم/], ['التربية البدنية', /بدني|رياضه بدنيه/]];
+export function canonSubject(subject, title = '') {
+  const n = normAr(subject);
+  if (n) {
+    const exact = SUBJECTS.find(x => normAr(x) === n);
+    if (exact) return exact;
+    const h = SUBJ_HINTS.find(([, re]) => re.test(n) || re.test(subject));
+    return h ? h[0] : String(subject).trim();
+  }
+  const t = normAr(title), h = SUBJ_HINTS.find(([, re]) => re.test(t) || re.test(title || ''));
+  return h ? h[0] : '';
+}
+const subjKey = p => canonSubject(p.subject, p.title) || 'بدون مادة';
+// توحيد أسماء المواد في أوراق المدرسة (للإدارة): يُحفظ الاسم الرسمي مع إبقاء حالة النشر كما هي
+async function normalizeSubjects(list) {
+  const todo = list.filter(p => { const c = canonSubject(p.subject, p.title); return c && c !== p.subject && SUBJECTS.includes(c); });
+  for (const p of todo) {
+    const c = canonSubject(p.subject, p.title), wasPub = pubState(p) === 'published';
+    const patch = { subject: c };
+    if (wasPub) patch.settings = { ...(p.settings || {}), pubSig: contentSig({ ...p, subject: c }) };
+    const { error } = await sb.from('exam_papers').update(patch).eq('id', p.id);
+    if (!error) { p.subject = c; if (patch.settings) p.settings = patch.settings; }
+  }
+}
+const subjOptions = cur => { const c = canonSubject(cur); const list = c && !SUBJECTS.includes(c) ? [...SUBJECTS, c] : SUBJECTS; return `<option value="">— اختر المادة —</option>${list.map(x => `<option value="${esc(x)}"${x === c ? ' selected' : ''}>${esc(x)}</option>`).join('')}`; };
 function groupedList(list, item) {
   const groups = new Map();
   list.forEach(p => { const k = subjKey(p); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
@@ -1168,7 +1199,6 @@ function groupedList(list, item) {
 const TITLE_SUGG = ['اختبار الفترة الأولى', 'اختبار الفترة الثانية', 'الاختبار النهائي', 'الاختبار التشخيصي', 'اختبار قصير'];
 function openRename(p) {
   if (!p) return;
-  const subs = [...new Set(papers.map(x => String(x.subject || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar'));
   const ov = document.createElement('div');
   ov.className = 'qp-ren-ov';
   ov.innerHTML = `<div class="qp-ren" role="dialog" aria-label="تعديل بيانات الاختبار">
@@ -1176,10 +1206,9 @@ function openRename(p) {
     <label class="as-f">عنوان الاختبار<input type="text" id="rn-t" value="${esc(p.title || '')}"></label>
     <div class="qp-ren-sg">${TITLE_SUGG.map(t => `<button type="button" data-t="${esc(t)}">${t}</button>`).join('')}<button type="button" data-suf="1">+ لطلاب الصعوبات</button></div>
     <div class="qp-ren-row">
-      <label class="as-f">المادة<input type="text" id="rn-s" list="rn-sl" value="${esc(p.subject || '')}"><datalist id="rn-sl">${subs.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+      <label class="as-f">المادة<select id="rn-s">${subjOptions(p.subject || canonSubject('', p.title))}</select></label>
       <label class="as-f">الصف<select id="rn-g"><option value="">—</option>${GRADES.map(g => `<option value="${g}"${p.grade_level === g ? ' selected' : ''}>${gradeLabels[g]}</option>`).join('')}</select></label>
     </div>
-    <p class="qp-note">اختر المادة من القائمة نفسها في كل الأوراق حتى تُجمع تحت عنوان واحد.</p>
     <div class="qp-ren-act"><button type="button" class="btn-secondary" id="rn-x" style="width:auto;padding:9px 16px">إلغاء</button><button type="button" class="btn-primary" id="rn-ok" style="width:auto;padding:9px 22px">حفظ</button></div>
   </div>`;
   document.body.appendChild(ov);
@@ -1224,7 +1253,7 @@ function renderEditor() {
         <div class="form-card">
           <h4>بيانات الاختبار</h4>
           <label class="as-f">عنوان الاختبار<input type="text" id="qp-title" value="${esc(p.title)}" placeholder="مثال: اختبار الفترة الأولى" ${ro ? 'disabled' : ''}/></label>
-          <label class="as-f">المادة<input type="text" id="qp-subject" value="${esc(p.subject || '')}" placeholder="مثال: العلوم" ${ro ? 'disabled' : ''}/></label>
+          <label class="as-f">المادة<select id="qp-subject" ${ro ? 'disabled' : ''}>${subjOptions(p.subject || canonSubject('', p.title))}</select></label>
           <label class="as-f">الصف<select id="qp-grade" ${ro ? 'disabled' : ''}><option value="">—</option>${GRADES.map(g => `<option value="${g}"${p.grade_level === g ? ' selected' : ''}>${gradeLabels[g]}</option>`).join('')}</select></label>
           <label class="as-f">لغة الورقة<select id="qp-lang" ${ro ? 'disabled' : ''}><option value="ar"${isEn(p) ? '' : ' selected'}>العربية (من اليمين إلى اليسار)</option><option value="en"${isEn(p) ? ' selected' : ''}>الإنجليزية (من اليسار إلى اليمين · A B C D)</option></select></label>
         </div>
@@ -1302,6 +1331,7 @@ function renderEditor() {
     const bind = (id, fn) => { const el = $(id); el.addEventListener('input', () => { fn(el); markDirty(); }); el.addEventListener('change', () => { fn(el); markDirty(); }); };
     bind('qp-title', el => { p.title = el.value; });
     bind('qp-subject', el => { p.subject = el.value; });
+    if (!p.published_at) { const c = canonSubject(p.subject, p.title); if (c && c !== (p.subject || '')) p.subject = c; }
     bind('qp-grade', el => { p.grade_level = el.value; if (!scope.grade) { scope.grade = el.value; renderPrint(); } });
     bind('qp-lang', el => { s.lang = el.value === 'en' ? 'en' : 'ar'; renderQuestions(); });
     bind('qp-shq', el => { s.shuffleQ = el.checked; });
