@@ -80,12 +80,12 @@ async function loadData() {
     }).then(r => { if (!r.error) out.pubs = (r.data || []).filter(p => p.published).length; }).catch(() => {}));
     // أوراق الأسئلة التي نشرها المعلمون للإدارة
     jobs.push(readScopedBySchool(scoped => {
-      let q = sb.from('exam_papers').select('id, title, subject, grade_level, created_by, published_at').not('published_at', 'is', null);
+      let q = sb.from('exam_papers').select('id, title, subject, grade_level, created_by, published_at, settings').not('published_at', 'is', null);
       if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
       return q.order('published_at', { ascending: false }).limit(50);
     }).then(async r => {
       if (r.error) return;
-      const list = r.data || [];
+      const list = (r.data || []).filter(x => !(x.settings || {}).mergedInto);
       const ids = [...new Set(list.slice(0, 6).map(x => x.created_by).filter(Boolean))];
       const names = {};
       if (ids.length) { const { data } = await sb.from('profiles').select('id, full_name').in('id', ids); (data || []).forEach(x => { names[x.id] = x.full_name; }); }
