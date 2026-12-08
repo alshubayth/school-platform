@@ -306,30 +306,58 @@ document.getElementById('exam-edit-save').addEventListener('click', async () => 
 });
 
 /* ---------- مقرات اللجان ---------- */
+let locStudentTotal = 0;
 async function refreshCommitteeLocations() {
   const container = document.getElementById('exam-locations-list');
   container.innerHTML = '';
   if (!currentPeriodId || !currentPeriodRow) return;
 
-  const { data } = await readScopedBySchool(scoped => {
-    let q = sb.from('exam_committee_locations').select('committee_number, location').eq('period_id', currentPeriodId);
-    if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
-    return q;
-  });
+  const [{ data }, { count: stuCount }, { count: spCount }] = await Promise.all([
+    readScopedBySchool(scoped => {
+      let q = sb.from('exam_committee_locations').select('committee_number, location, capacity, cols').eq('period_id', currentPeriodId);
+      if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
+      return q;
+    }),
+    readScopedBySchool(scoped => { let q = sb.from('students').select('id', { count: 'exact', head: true }); if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+    readScopedBySchool(scoped => { let q = sb.from('exam_special_members').select('id', { count: 'exact', head: true }).eq('period_id', currentPeriodId); if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+  ]);
+  locStudentTotal = Math.max(0, (stuCount || 0) - (spCount || 0));
   const existing = {};
-  (data || []).forEach(row => { existing[row.committee_number] = row.location || ''; });
+  (data || []).forEach(row => { existing[row.committee_number] = row; });
 
-  for (let i = 1; i <= currentPeriodRow.committee_count; i++) {
-    const row = document.createElement('label');
-    row.className = 'ex-loc';
-    row.innerHTML = `<span>لجنة ${i}</span><input type="text" class="exam-location-input" data-committee="${i}" placeholder="مثال: الفصل 101" value="${escHtml(existing[i] || '')}" />`;
-    container.appendChild(row);
-  }
+  container.className = 'ex-loc-table';
+  container.innerHTML = `<div class="exl-head"><span>اللجنة</span><span>المقر</span><span>السعة</span><span>أعمدة المقاعد</span></div>` +
+    Array.from({ length: currentPeriodRow.committee_count }, (_, k) => k + 1).map(i => { const r = existing[i] || {};
+      return `<div class="exl-row"><b>لجنة ${i}</b>
+        <input type="text" class="exam-location-input" data-committee="${i}" placeholder="مثال: الفصل 101" value="${escHtml(r.location || '')}" />
+        <input type="number" class="exam-cap-input" data-committee="${i}" min="1" max="200" placeholder="تلقائي" value="${r.capacity ?? ''}" />
+        <input type="number" class="exam-cols-input" data-committee="${i}" min="1" max="12" placeholder="5" value="${r.cols ?? ''}" /></div>`; }).join('') +
+    `<div class="exl-tools"><label>تعبئة سعة كل اللجان: <input type="number" id="exl-fill-cap" min="1" max="200" placeholder="مثال: 34"></label><label>أعمدة كل اللجان: <input type="number" id="exl-fill-cols" min="1" max="12" placeholder="5"></label><button type="button" class="text-action-btn" id="exl-fill">تطبيق على الكل</button></div>
+    <div class="exl-sum" id="exl-sum"></div>`;
+  const sum = () => {
+    const caps = [...container.querySelectorAll('.exam-cap-input')].map(i => parseInt(i.value)).filter(n => n > 0);
+    const all = caps.length === currentPeriodRow.committee_count, tot = caps.reduce((a, b) => a + b, 0);
+    const el = $('exl-sum');
+    if (!caps.length) { el.className = 'exl-sum'; el.innerHTML = `${locStudentTotal} طالب يتوزعون بالتساوي على ${currentPeriodRow.committee_count} لجنة (نحو ${Math.ceil(locStudentTotal / currentPeriodRow.committee_count)} في كل لجنة). حدد السعة إذا اختلفت أحجام القاعات.`; return; }
+    const short = all && tot < locStudentTotal;
+    el.className = 'exl-sum ' + (short ? 'bad' : 'ok');
+    el.innerHTML = all ? `السعة الإجمالية <b>${tot}</b> مقعدًا لعدد <b>${locStudentTotal}</b> طالب${short ? ` · ينقص ${locStudentTotal - tot} مقعدًا: زِد السعة أو عدد اللجان` : ` · يتوزع الطلاب على اللجان بنسبة سعتها`}`
+      : `حُددت سعة ${caps.length} من ${currentPeriodRow.committee_count} لجنة. اللجان بلا سعة تأخذ نصيبًا متوسطًا.`;
+  };
+  container.addEventListener('input', sum);
+  $('exl-fill').onclick = () => {
+    const c = $('exl-fill-cap').value, k = $('exl-fill-cols').value;
+    if (c) container.querySelectorAll('.exam-cap-input').forEach(i => { i.value = c; });
+    if (k) container.querySelectorAll('.exam-cols-input').forEach(i => { i.value = k; });
+    sum();
+  };
+  sum();
   const pr = progressByPeriod.get(currentPeriodId) || { located: 0, special: 0 };
-  pr.located = Object.entries(existing).filter(([n, v]) => +n <= currentPeriodRow.committee_count && String(v).trim()).length;
+  pr.located = Object.entries(existing).filter(([n, v]) => +n <= currentPeriodRow.committee_count && String(v.location || '').trim()).length;
   progressByPeriod.set(currentPeriodId, pr);
   renderSteps();
 }
+const $ = id => document.getElementById(id);
 
 document.getElementById('exam-locations-save').addEventListener('click', async () => {
   const errEl = document.getElementById('exam-locations-error');
@@ -337,12 +365,14 @@ document.getElementById('exam-locations-save').addEventListener('click', async (
   errEl.style.display = 'none';
   successEl.style.display = 'none';
   if (!currentPeriodId) return;
-
-  const rows = Array.from(document.querySelectorAll('.exam-location-input')).map(input => ({
+  const val = (sel, i, lo, hi) => { const v = parseInt((document.querySelector(`${sel}[data-committee="${i}"]`) || {}).value); return v >= lo && v <= hi ? v : null; };
+  const rows = Array.from(document.querySelectorAll('.exam-location-input')).map(input => { const i = parseInt(input.dataset.committee); return {
     period_id: currentPeriodId,
-    committee_number: parseInt(input.dataset.committee),
+    committee_number: i,
     location: input.value.trim(),
-  }));
+    capacity: val('.exam-cap-input', i, 1, 200),
+    cols: val('.exam-cols-input', i, 1, 12),
+  }; });
 
   const { error } = await writeWithSchool(extra => sb.from('exam_committee_locations').upsert(rows.map(r => ({ ...r, ...extra })), { onConflict: 'period_id,committee_number' }));
   if (error) { errEl.textContent = 'تعذر الحفظ: ' + error.message; errEl.style.display = 'block'; return; }
@@ -453,6 +483,34 @@ async function refreshSpecialList() {
 }
 
 /* ---------- توليد التوزيع ---------- */
+/* عدد طلاب كل صف في كل لجنة: نصيب كل لجنة من الإجمالي بنسبة سعتها (أو بالتساوي إن لم تُحدد)،
+ * ثم يتوزع كل صف داخل الأنصبة بالنسبة نفسها حتى تبقى الصفوف مختلطة في كل لجنة */
+export function planCommittees(caps, gradeCounts) {
+  const n = caps.length, N = gradeCounts.reduce((a, b) => a + b, 0);
+  const set = caps.filter(c => c), avg = set.length ? set.reduce((a, b) => a + b, 0) / set.length : 1;
+  const w = caps.map(c => c || avg), W = w.reduce((a, b) => a + b, 0);
+  if (set.length === n && set.reduce((a, b) => a + b, 0) < N) return { error: `السعة الإجمالية للجان (${set.reduce((a, b) => a + b, 0)}) أقل من عدد الطلاب (${N}). عدّل السعة من الخطوة 1.` };
+  const lr = (total, weights, limits) => {
+    const ws = weights.reduce((a, b) => a + b, 0) || 1;
+    const raw = weights.map(x => total * x / ws), out = raw.map((x, i) => Math.min(Math.floor(x), limits ? limits[i] : Infinity));
+    let left = total - out.reduce((a, b) => a + b, 0);
+    const order = raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    for (let pass = 0; left > 0 && pass < 3; pass++) for (const i of order) { if (left <= 0) break; if (!limits || out[i] < limits[i]) { out[i]++; left--; } }
+    return out;
+  };
+  let quota = lr(N, w, caps.map(c => c || Infinity));
+  // اللجان بلا سعة تمتص ما زاد عن سعة غيرها
+  const over = N - quota.reduce((a, b) => a + b, 0);
+  if (over > 0) { const free = caps.map((c, i) => (c ? 0 : 1)); const add = lr(over, free.some(Boolean) ? free : w); quota = quota.map((q, i) => q + add[i]); }
+  const alloc = quota.map(() => gradeCounts.map(() => 0)), room = quota.slice();
+  gradeCounts.forEach((cnt, gi) => {
+    const last = gi === gradeCounts.length - 1;
+    const share = last ? room.slice() : lr(cnt, quota, room);
+    share.forEach((v, i) => { alloc[i][gi] = v; room[i] -= v; });
+  });
+  return { alloc, quota };
+}
+
 function arabicSort(a, b) {
   return a.full_name.localeCompare(b.full_name, 'ar');
 }
@@ -487,29 +545,21 @@ document.getElementById('exam-generate-btn').addEventListener('click', async () 
     second_intermediate: currentPeriodRow.seat_start_second,
     third_intermediate: currentPeriodRow.seat_start_third,
   };
+  const { data: capRows } = await readScopedBySchool(scoped => { let q = sb.from('exam_committee_locations').select('committee_number, capacity').eq('period_id', currentPeriodId); if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; });
+  const caps = Array.from({ length: n }, (_, i) => { const r = (capRows || []).find(x => x.committee_number === i + 1); return r && r.capacity > 0 ? r.capacity : null; });
+  const lists = Object.fromEntries(gradeKeys.map(g => [g, mainStudents.filter(s => s.grade_level === g).sort(arabicSort)]));
+  const plan = planCommittees(caps, gradeKeys.map(g => lists[g].length));
+  if (plan.error) { errEl.textContent = plan.error; errEl.style.display = 'block'; return; }
 
   const assignments = [];
-
-  gradeKeys.forEach(grade => {
-    const list = mainStudents.filter(s => s.grade_level === grade).sort(arabicSort);
-    const total = list.length;
-    if (total === 0) return;
-    const base = Math.floor(total / n);
-    const remainder = total % n;
-
+  gradeKeys.forEach((grade, gi) => {
+    const list = lists[grade];
     let cursor = 0;
     for (let committee = 1; committee <= n; committee++) {
-      const chunkSize = committee <= remainder ? base + 1 : base;
-      for (let k = 0; k < chunkSize; k++) {
+      for (let k = 0; k < plan.alloc[committee - 1][gi]; k++) {
         const student = list[cursor];
         if (!student) break;
-        assignments.push({
-          period_id: currentPeriodId,
-          student_id: student.id,
-          committee_number: committee,
-          is_special: false,
-          seat_number: seatStarts[grade] + cursor,
-        });
+        assignments.push({ period_id: currentPeriodId, student_id: student.id, committee_number: committee, is_special: false, seat_number: seatStarts[grade] + cursor });
         cursor++;
       }
     }
@@ -556,11 +606,12 @@ async function refreshResults() {
     return;
   }
   const { data: locs } = await readScopedBySchool(scoped => {
-    let q = sb.from('exam_committee_locations').select('committee_number, location').eq('period_id', currentPeriodId);
+    let q = sb.from('exam_committee_locations').select('committee_number, location, cols').eq('period_id', currentPeriodId);
     if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
     return q;
   });
   resultLocations = new Map((locs || []).map(l => [l.committee_number, l.location]));
+  resultCols = new Map((locs || []).map(l => [l.committee_number, l.cols]));
   container.className = 'ex-results-grid';
   const head = document.createElement('div');
   head.className = 'ex-results-head';
@@ -590,7 +641,12 @@ async function refreshResults() {
   }
 }
 
-let resultLocations = new Map();
+let resultLocations = new Map(), resultCols = new Map();
+const seating = () => import('./exam-seating.js?v=' + ASSET_VERSION);
+async function seatPage(num, rows) {
+  const m = await seating();
+  return m.seatMapInner({ title: num === 'خاصة' ? 'اللجنة الخاصة' : 'لجنة رقم ' + num, location: num === 'خاصة' ? '' : resultLocations.get(+num), rows, cols: num === 'خاصة' ? 5 : resultCols.get(+num), year: currentPeriodRow ? currentPeriodRow.academic_year : '', semester: currentPeriodRow ? currentPeriodRow.semester : '' });
+}
 function buildCommitteeCard(title, rows) {
   const card = document.createElement('div');
   card.className = 'ex-com-card';
@@ -613,10 +669,12 @@ function buildCommitteeCard(title, rows) {
     <div class="ecc-actions">
       <button type="button" class="text-action-btn ecc-toggle">الأسماء</button>
       <button type="button" class="text-action-btn print-btn">طباعة</button>
+      <button type="button" class="text-action-btn seat-btn">خريطة الجلوس</button>
     </div>
     <div class="ecc-table"><table><thead><tr><th>م</th><th>اسم الطالب</th><th>الصف</th><th>الهوية</th><th>الجلوس</th></tr></thead><tbody>${tableRows}</tbody></table></div>`;
   card.querySelector('.ecc-toggle').addEventListener('click', () => card.classList.toggle('open'));
   card.querySelector('.print-btn').addEventListener('click', () => printCommittee(title, rows));
+  card.querySelector('.seat-btn').addEventListener('click', async () => { const m = await seating(); m.printSeatMaps([await seatPage(committeeLabelFromTitle(title), rows)], 'خريطة جلوس ' + title); });
   return card;
 }
 
@@ -989,6 +1047,22 @@ async function printCommitteeRoster(win) {
   openPrintWindow(win, 'كشاف اللجان', committeeRosterInnerHtml(rows, totals));
 }
 
+document.getElementById('exam-seatmaps-btn').addEventListener('click', async () => {
+  if (!currentPeriodId) return;
+  const [{ data }, { data: locs }] = await Promise.all([
+    readScopedBySchool(scoped => { let q = sb.from('exam_committee_assignments').select('committee_number, is_special, seat_number, students(full_name, national_id, grade_level)').eq('period_id', currentPeriodId); if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q.order('committee_number').order('seat_number'); }),
+    readScopedBySchool(scoped => { let q = sb.from('exam_committee_locations').select('committee_number, location, cols').eq('period_id', currentPeriodId); if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+  ]);
+  if (!data || !data.length) { alert('لا يوجد توزيع مولّد لهذه الفترة بعد'); return; }
+  resultLocations = new Map((locs || []).map(l => [l.committee_number, l.location]));
+  resultCols = new Map((locs || []).map(l => [l.committee_number, l.cols]));
+  const groups = new Map(); const special = [];
+  data.forEach(r => { if (r.is_special) { special.push(r); return; } if (!groups.has(r.committee_number)) groups.set(r.committee_number, []); groups.get(r.committee_number).push(r); });
+  const pages = [];
+  for (const num of [...groups.keys()].sort((a, b) => a - b)) pages.push(await seatPage(num, groups.get(num)));
+  if (special.length) pages.push(await seatPage('خاصة', special));
+  (await seating()).printSeatMaps(pages);
+});
 document.getElementById('exam-print-all-btn').addEventListener('click', () => {
   const win = window.open('', '_blank');
   printAllCommittees(win);

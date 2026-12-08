@@ -1099,7 +1099,7 @@
           <div class="form-card">
             <h5 class="ex-sub" id="exam-locations-toggle">مقرات اللجان <span id="exam-locations-count" class="ex-pill"></span><svg id="exam-locations-chevron" width="0" height="0" style="display:none"></svg></h5>
             <div id="exam-locations-body">
-              <p style="font-size:12.5px; color:var(--slate); margin:0 0 10px;">حدد الفصل أو القاعة لكل لجنة. يظهر المقر في رسائل أولياء الأمور وفي بعض الكشوف.</p>
+              <p style="font-size:12.5px; color:var(--slate); margin:0 0 10px;">حدد لكل لجنة مقرها وسعتها وعدد أعمدة المقاعد فيها. السعة تحدد عدد الطلاب في اللجنة، والأعمدة ترسم خريطة الجلوس. اترك السعة فارغة للتوزيع بالتساوي.</p>
               <div id="exam-locations-list" class="ex-loc-grid"></div>
               <button class="btn-primary" id="exam-locations-save" style="width:auto; padding:10px 18px; margin-top:10px;">حفظ المقرات</button>
               <div class="error-msg" id="exam-locations-error"></div>
@@ -1125,7 +1125,7 @@
         </section>
 
         <section class="ex-step" data-step="3">
-          <div class="ex-step-head"><h4>التوزيع والترقيم</h4><p>يوزّع الطلاب على اللجان بالتساوي لكل مرحلة (مرتبين أبجديًا) ويعطي كل طالب رقم جلوس.</p></div>
+          <div class="ex-step-head"><h4>التوزيع والترقيم</h4><p>يوزّع الطلاب على اللجان بنسبة سعة كل لجنة (أو بالتساوي إن لم تُحدد السعة) مع خلط المراحل، ويعطي كل طالب رقم جلوس.</p></div>
           <div class="form-card ex-generate-card">
             <div id="exam-generate-state" class="ex-gen-state"></div>
             <button class="btn-primary" id="exam-generate-btn" style="width:auto; padding:11px 20px;">توليد التوزيع والترقيم</button>
@@ -1141,6 +1141,7 @@
           <h5 class="ex-sub">الكشوف</h5>
           <div class="ex-print-grid">
             <button type="button" class="ex-print-tile" id="exam-print-all-btn"><span class="ept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="ept-main"><b>كشوف المناداة</b><span>كشف لكل لجنة بأسماء طلابها وأرقام جلوسهم</span></span></button>
+            <button type="button" class="ex-print-tile" id="exam-seatmaps-btn"><span class="ept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="4" rx="1"/><rect x="4" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16" y="10" width="4" height="4" rx="1"/><rect x="4" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="16" y="17" width="4" height="4" rx="1"/></svg></span><span class="ept-main"><b>خرائط الجلوس</b><span>مخطط مقاعد كل لجنة لتعليقه على الباب، مع تناوب الصفوف</span></span></button>
             <button type="button" class="ex-print-tile" id="exam-roster-print-btn"><span class="ept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="ept-main"><b>كشاف اللجان</b><span>جدول اللجان ومقراتها وعدد الطلاب من كل مرحلة</span></span></button>
             <button type="button" class="ex-print-tile" id="exam-class-sheets-btn"><span class="ept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 012-2h12a2 2 0 012 2v16"/><path d="M2 21h20"/><path d="M15 12h.01"/></svg></span><span class="ept-main"><b>كشوف الفصول (القاعات)</b><span>لكل فصل: طلابه ولجانهم وأرقام جلوسهم</span></span></button>
             <button type="button" class="ex-print-tile" id="exam-conditions-print-btn"><span class="ept-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12h6M12 9v6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg></span><span class="ept-main"><b>كشف الحالات</b><span>طلاب اللجنة الخاصة وحالاتهم</span></span></button>

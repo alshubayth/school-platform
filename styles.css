@@ -5779,3 +5779,15 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .op-perm-btn{ display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:999px; border:1.5px solid #C78A1E; background:#FDF8EC; color:#8A6210; font:inherit; font-size:13px; font-weight:800; cursor:pointer; transition:background .15s, color .15s; }
 .op-perm-btn:hover{ background:#C78A1E; color:#fff; }
 .op-ro .op-perm-btn{ display:none !important; }
+
+/* مقرات اللجان: المقر والسعة والأعمدة */
+.ex-loc-table{ display:flex; flex-direction:column; gap:6px; }
+.exl-head,.exl-row{ display:grid; grid-template-columns:80px 1fr 110px 110px; gap:8px; align-items:center; }
+.exl-head{ font-size:11.5px; font-weight:800; color:var(--slate); padding:0 2px; }
+.exl-row b{ font-size:13px; color:var(--ink); }
+.exl-row input{ margin:0 !important; padding:8px 10px; }
+.exl-tools{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:8px; padding:10px 12px; border-radius:12px; background:#F5F7FB; font-size:12.5px; color:var(--slate); }
+.exl-tools input{ width:80px; margin:0 6px 0 0 !important; padding:6px 8px; }
+.exl-sum{ margin-top:6px; padding:10px 14px; border-radius:12px; font-size:13px; background:#EEF3FC; color:#1B3F7A; }
+.exl-sum.ok{ background:#E3F4EC; color:#1C6B45; } .exl-sum.bad{ background:#FDECEC; color:#A02828; }
+@media (max-width:640px){ .exl-head{ display:none; } .exl-row{ grid-template-columns:1fr 1fr; } .exl-row b{ grid-column:1 / -1; } .exl-row .exam-location-input{ grid-column:1 / -1; } }
