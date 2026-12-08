@@ -63,7 +63,7 @@ function goalColorVar(goalTitle) {
 /* ---------- تبويبات لوحة المدير: المتابعة / الإعدادات / اعتماد المهام ---------- */
 const OPPLAN_TABS = ['dashboard', 'kpis', 'employees', 'approvals', 'settings'];
 function showOpPlanTab(tab) {
-  if (!OPPLAN_TABS.includes(tab)) tab = 'dashboard';
+  if (!OPPLAN_TABS.includes(tab) || (opPlanReadOnly && (tab === 'approvals' || tab === 'settings'))) tab = 'dashboard';
   OPPLAN_TABS.forEach(t => {
     const tabBtn = document.getElementById(`opplan-tab-${t}`);
     const panel = document.getElementById(`opplan-panel-${t}`);
@@ -74,10 +74,59 @@ function showOpPlanTab(tab) {
 }
 OPPLAN_TABS.forEach(t => onEl(`opplan-tab-${t}`, 'click', () => showOpPlanTab(t)));
 
+/* ---------- صلاحية الاطلاع للوكلاء: يحددهم المدير، فيرون لوحة الخطة للعرض فقط ---------- */
+export let opPlanReadOnly = false;
+async function loadOpViewers() {
+  const { data } = await readScopedBySchool(sc => { let q = sb.from('school_settings').select('value').eq('key', 'op_plan_viewers'); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q.maybeSingle(); });
+  return Array.isArray(data && data.value && data.value.ids) ? data.value.ids : [];
+}
+async function saveOpViewers(ids) {
+  return writeWithSchool(extra => sb.from('school_settings').upsert({ key: 'op_plan_viewers', value: { ids }, updated_at: new Date().toISOString(), ...extra }, { onConflict: 'school_id,key' }));
+}
+async function renderOpViewersCard() {
+  const box = document.getElementById('opplan-viewers');
+  if (!box) return;
+  const deps = opeStaff.filter(x => x.role === 'deputy');
+  const ids = new Set(await loadOpViewers());
+  box.innerHTML = `<div class="opv-h"><div><h4>صلاحية الاطلاع على الخطة</h4><p>الوكيل المحدد يرى لوحة المتابعة والمؤشرات ومتابعة الموظفين للعرض فقط، دون إضافة أو تعديل أو اعتماد.</p></div><span class="opv-st" id="opv-st"></span></div>
+    ${deps.length ? `<div class="opv-list">${deps.map(d => `<label class="opv-item${ids.has(d.id) ? ' on' : ''}"><input type="checkbox" data-dep="${d.id}" ${ids.has(d.id) ? 'checked' : ''}/><span class="opv-av">${esc(String(d.full_name || '').trim().charAt(0))}</span><b>${esc(d.full_name)}</b><i>${ids.has(d.id) ? 'مصرّح له' : 'غير مصرّح'}</i></label>`).join('')}</div>` : '<p class="ope-hint">لا يوجد وكلاء في المدرسة.</p>'}`;
+  box.querySelectorAll('[data-dep]').forEach(cb => cb.onchange = async () => {
+    const st = document.getElementById('opv-st');
+    if (cb.checked) ids.add(cb.dataset.dep); else ids.delete(cb.dataset.dep);
+    const lab = cb.closest('.opv-item'); lab.classList.toggle('on', cb.checked); lab.querySelector('i').textContent = cb.checked ? 'مصرّح له' : 'غير مصرّح';
+    st.textContent = 'جارٍ الحفظ...'; st.className = 'opv-st';
+    const { error } = await saveOpViewers([...ids]);
+    st.textContent = error ? 'تعذّر الحفظ: ' + error.message : 'تم الحفظ'; st.className = 'opv-st ' + (error ? 'bad' : 'ok');
+  });
+}
+
 export async function loadOpPlanModule() {
   document.getElementById('opplan-admin-view').classList.add('hidden');
   document.getElementById('opplan-employee-view').classList.add('hidden');
   document.getElementById('opplan-not-member').classList.add('hidden');
+  const adminView = document.getElementById('opplan-admin-view');
+  opPlanReadOnly = false;
+  adminView.classList.remove('op-ro');
+  document.getElementById('opplan-ro-bar')?.remove();
+
+  // وكيل مصرّح له بالاطلاع: لوحة الإدارة نفسها للعرض فقط
+  if (currentProfile.role === 'deputy' && (await loadOpViewers()).includes(currentUserId)) {
+    opPlanReadOnly = true;
+    adminView.classList.add('op-ro');
+    const { data: membership } = await sb.from('operational_plan_members').select('id').eq('profile_id', currentUserId).maybeSingle();
+    setOpPlanMember(!!membership);
+    const bar = document.createElement('div');
+    bar.id = 'opplan-ro-bar'; bar.className = 'op-ro-bar';
+    bar.innerHTML = `<span><b>عرض فقط</b> اطّلاع على الخطة بصلاحية من مدير المدرسة</span>${membership ? '<button type="button" class="ope-link strong" id="opplan-ro-mine">مهامي في الخطة ←</button>' : ''}`;
+    adminView.prepend(bar);
+    const mine = document.getElementById('opplan-ro-mine');
+    if (mine) mine.onclick = async () => { adminView.classList.add('hidden'); document.getElementById('opplan-employee-view').classList.remove('hidden'); document.getElementById('opplan-subtitle').textContent = 'مهامك ضمن الخطة التشغيلية'; await loadOpPlanEmployeeData(); };
+    document.getElementById('opplan-subtitle').textContent = 'متابعة الخطة التشغيلية (عرض فقط)';
+    adminView.classList.remove('hidden');
+    showOpPlanTab('dashboard');
+    await loadOpPlanAdminData();
+    return;
+  }
 
   // لوحة الإدارة (الأهداف/البرامج/الاعتمادات) للمدير فقط - الوكيل، مثل المعلم تمامًا، يدخل
   // بصفحته الشخصية كموظف مشارك لو انسندت له برامج بالخطة (وإلا يشوف رسالة "مو مشارك")
@@ -170,6 +219,7 @@ async function loadOpPlanAdminData() {
   renderProgramManageList();
 
   await refreshOpEmployees();
+  if (!opPlanReadOnly) renderOpViewersCard();
   await renderOpPlanGuide();
 }
 

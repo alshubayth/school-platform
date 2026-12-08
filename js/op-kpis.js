@@ -141,7 +141,9 @@ function renderList() {
   const groups = [['main', 'المؤشرات الرئيسة'], ['sub', 'المؤشرات الفرعية']].map(([lv, t]) => [t, list.filter(k => k.level === lv)]).filter(([, l]) => l.length);
   $('kp-list').innerHTML = groups.length ? groups.map(([t, l]) => `<h5 class="kp-group">${t} <small>${l.length}</small></h5><div class="kp-grid">${l.map(cardHtml).join('')}</div>`).join('')
     : '<p class="sp-none">لا توجد مؤشرات مطابقة</p>';
+  const ro = !!document.querySelector('#opplan-admin-view.op-ro');
   $('kp-list').querySelectorAll('.kp-ach').forEach(inp => {
+    if (ro) { inp.readOnly = true; return; }
     inp.addEventListener('change', () => saveAchieved(inp));
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   });

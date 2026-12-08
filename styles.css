@@ -5759,3 +5759,20 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .qp-ren-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .qp-ren-act{ display:flex; justify-content:flex-end; gap:8px; }
 @media (max-width:600px){ .qp-ren-row{ grid-template-columns:1fr; } .qp-subj-g{ margin-inline-start:0; } }
+
+/* الخطة التشغيلية: صلاحية الاطلاع للوكلاء */
+.opv-h{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; }
+.opv-h h4{ margin:0 0 4px; } .opv-h p{ margin:0; font-size:12.5px; color:var(--slate); line-height:1.7; }
+.opv-st{ font-size:12px; font-weight:700; color:var(--slate); white-space:nowrap; } .opv-st.ok{ color:#1C7A4E; } .opv-st.bad{ color:var(--danger); }
+.opv-list{ display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; }
+.opv-item{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1.5px solid var(--border); border-radius:14px; cursor:pointer; transition:border-color .15s, background .15s; }
+.opv-item input{ display:none; }
+.opv-av{ width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#EEF0F4; color:#4A5872; font-weight:800; flex-shrink:0; transition:background .15s, color .15s; }
+.opv-item b{ font-size:13px; flex:1; min-width:0; }
+.opv-item i{ font-style:normal; font-size:11px; font-weight:800; color:#8A95A8; padding:3px 9px; border-radius:999px; background:#F4F6F9; white-space:nowrap; }
+.opv-item.on{ border-color:#C78A1E; background:#FDF8EC; } .opv-item.on .opv-av{ background:#C78A1E; color:#fff; } .opv-item.on i{ background:#C78A1E; color:#fff; }
+.op-ro-bar{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; padding:10px 16px; border-radius:14px; background:#FDF8EC; border:1px solid #EED7A6; font-size:13px; color:#7A5A14; }
+.op-ro-bar b{ background:#C78A1E; color:#fff; padding:2px 10px; border-radius:999px; margin-inline-end:8px; font-size:12px; }
+.op-ro #opplan-tab-approvals, .op-ro #opplan-tab-settings, .op-ro .ope-add, .op-ro .ope-approve-all, .op-ro .ope-unassign, .op-ro .ope-assign,
+.op-ro #ope-assign-open, .op-ro #ope-remove-member, .op-ro #opplan-semester-link, .op-ro .ope-appr-btns, .op-ro #kp-add, .op-ro .kp-edit{ display:none !important; }
+.op-ro .kp-ach{ background:transparent; border-color:transparent; pointer-events:none; }
