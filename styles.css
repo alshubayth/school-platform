@@ -5776,3 +5776,6 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .op-ro #opplan-tab-approvals, .op-ro #opplan-tab-settings, .op-ro .ope-add, .op-ro .ope-approve-all, .op-ro .ope-unassign, .op-ro .ope-assign,
 .op-ro #ope-assign-open, .op-ro #ope-remove-member, .op-ro #opplan-semester-link, .op-ro .ope-appr-btns, .op-ro #kp-add, .op-ro .kp-edit{ display:none !important; }
 .op-ro .kp-ach{ background:transparent; border-color:transparent; pointer-events:none; }
+.op-perm-btn{ display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:999px; border:1.5px solid #C78A1E; background:#FDF8EC; color:#8A6210; font:inherit; font-size:13px; font-weight:800; cursor:pointer; transition:background .15s, color .15s; }
+.op-perm-btn:hover{ background:#C78A1E; color:#fff; }
+.op-ro .op-perm-btn{ display:none !important; }

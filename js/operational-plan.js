@@ -83,8 +83,7 @@ async function loadOpViewers() {
 async function saveOpViewers(ids) {
   return writeWithSchool(extra => sb.from('school_settings').upsert({ key: 'op_plan_viewers', value: { ids }, updated_at: new Date().toISOString(), ...extra }, { onConflict: 'school_id,key' }));
 }
-async function renderOpViewersCard() {
-  const box = document.getElementById('opplan-viewers');
+async function renderOpViewersCard(box = document.getElementById('opplan-viewers')) {
   if (!box) return;
   const deps = opeStaff.filter(x => x.role === 'deputy');
   const ids = new Set(await loadOpViewers());
@@ -132,6 +131,20 @@ export async function loadOpPlanModule() {
   // بصفحته الشخصية كموظف مشارك لو انسندت له برامج بالخطة (وإلا يشوف رسالة "مو مشارك")
   if (currentProfile.role === 'admin') {
     document.getElementById('opplan-subtitle').textContent = 'إدارة الأهداف والبرامج ومراجعة الاعتمادات';
+    if (!document.getElementById('opplan-perm-btn')) {
+      const pb = document.createElement('button');
+      pb.type = 'button'; pb.id = 'opplan-perm-btn'; pb.className = 'op-perm-btn';
+      pb.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>صلاحيات الاطلاع';
+      pb.onclick = () => {
+        const ov = document.createElement('div');
+        ov.className = 'qp-ren-ov';
+        ov.innerHTML = '<div class="qp-ren opv" style="width:min(640px,100%)"><div id="opv-modal"></div><div class="qp-ren-act"><button type="button" class="btn-primary" style="width:auto;padding:9px 22px">تم</button></div></div>';
+        document.body.appendChild(ov);
+        ov.onclick = e => { if (e.target === ov || e.target.closest('.qp-ren-act button')) { ov.remove(); renderOpViewersCard(); } };
+        renderOpViewersCard(ov.querySelector('#opv-modal'));
+      };
+      document.querySelector('#opplan-admin-view .bud-head-title')?.after(pb);
+    }
     document.getElementById('opplan-admin-view').classList.remove('hidden');
     showOpPlanTab('dashboard');
     await loadOpPlanAdminData();
