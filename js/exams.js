@@ -122,7 +122,7 @@ document.getElementById('exam-period-add').addEventListener('click', async () =>
 let periodsCache = [];
 let progressByPeriod = new Map(); // period_id -> { located, special, students }
 
-const STEP_TITLES = ['الإعداد', 'اللجنة الخاصة', 'التوزيع', 'الطباعة', 'الرسائل'];
+const STEP_TITLES = ['الإعداد', 'اللجنة الخاصة', 'التوزيع', 'الطباعة', 'الرسائل', 'الملاحظة', 'متابعة اللجان'];
 // الخطوة الحالية للفترة: 1 لو المقرات ناقصة، 3 لو ما تولّد التوزيع، 4 بعد التوليد
 function periodStage(p) {
   const pr = progressByPeriod.get(p.id) || {};
@@ -231,6 +231,8 @@ function renderSteps() {
     { done: !!p.generated_at, note: p.generated_at ? 'تم التوليد' : 'لم يُولَّد' },
     { done: false, note: p.generated_at ? 'جاهزة' : 'بعد التوليد' },
     { done: false, note: 'إكسل' },
+    { done: false, note: 'الجلسات والملاحظون' },
+    { done: false, note: 'التحضير والغياب' },
   ];
   const nav = document.getElementById('exam-steps');
   nav.innerHTML = STEP_TITLES.map((t, i) => {
@@ -254,8 +256,10 @@ function renderSteps() {
 }
 
 function goStep(n) {
-  currentStep = Math.max(1, Math.min(5, n));
+  currentStep = Math.max(1, Math.min(STEP_TITLES.length, n));
   document.querySelectorAll('#exam-period-detail .ex-step').forEach(sec => sec.classList.toggle('hidden', +sec.dataset.step !== currentStep));
+  if (currentStep === 6 && currentPeriodRow) import('./exam-proctors.js?v=' + ASSET_VERSION).then(m => m.renderProctorStep(document.getElementById('exam-proctors'), currentPeriodRow));
+  if (currentStep === 7 && currentPeriodRow) import('./exam-proctors.js?v=' + ASSET_VERSION).then(m => m.renderMonitorStep(document.getElementById('exam-monitor'), currentPeriodRow));
   renderSteps();
   const nav = document.getElementById('exam-steps'), cur = nav.querySelector('.ex-step-btn.cur');
   if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;

@@ -267,4 +267,5 @@ export async function renderExamsHub(view) {
   try { D = await loadData(); } catch (e) { console.error('exams hub', e); }
   if (!view.querySelector('.xh')) return; // انتقل المستخدم لصفحة أخرى
   draw(view, D);
+  import('./exam-checkin.js?v=' + ASSET_VERSION).then(m => m.mountMyCommittees(view.querySelector('.xh'))).catch(e => console.warn('my committees', e));
 }
