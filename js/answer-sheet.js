@@ -282,6 +282,17 @@ export function sheetGeometry(opts) {
   return g;
 }
 
+/* عناصر الإصدار الثاني (بالمليمتر من يسار الورقة): لا تمس مواقع الإصدار الأول فقالب Remark الحالي يقرؤها كما هي */
+export function sheetV2Extras(geo, P) {
+  const ys = [...new Set(geo.items.filter(Boolean).map(r => Math.round(r[0][1] * 100) / 100))].sort((a, b) => a - b);
+  const tw = 3.2, th = 1.1, inL = P.markInset + 1.2, inR = P.w - P.markInset - 1.2 - tw;
+  const ticks = ys.flatMap(y => [{ x: inL, y: y - th / 2, w: tw, h: th }, { x: inR, y: y - th / 2, w: tw, h: th }]);
+  // دائرتا المعايرة داخل شريط التعليمات عند طرفه الأيسر
+  const cy = P.instrTop + P.instrH / 2, x0 = P.side + 3 + P.bubble / 2;
+  const pts = [[x0, cy], [x0 + P.bubble * 1.6, cy]];
+  return { ticks, ticksY: ys, tickX: [inL + tw / 2, inR + tw / 2], cal: { pts, lbl: [x0 + P.bubble * 2.5, cy] } };
+}
+
 /* ---------- رسم الورقة ---------- */
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -316,6 +327,12 @@ export const SHEET_STYLES = `
   .as-essay-line { position:absolute; height:0; border-top:0.2mm dotted #9a9a9a; }
   .as-cut { position:absolute; top:0; bottom:0; width:0; border-left:0.3mm dashed #888; }
   .as-cut span { position:absolute; left:-2.2mm; font-size:9pt; color:#666; }
+  /* الإصدار الثاني: دوائر بحبر أخف حتى يتسع الفرق بين الفارغة والمظللة */
+  .as-page.v2 .as-bubble:not(.fill) { border-width:0.2mm; border-color:#8c8c8c; color:#cfcfcf; font-weight:400; }
+  .as-page.v2 .as-bubble.cal { border:0.2mm solid #8c8c8c; }
+  .as-page.v2 .as-bubble.cal.fill { border-color:#000; }
+  .as-tick { position:absolute; background:#000; }
+  .as-cal-lbl { position:absolute; display:flex; align-items:center; font-size:6pt; color:#555; white-space:nowrap; }
 `;
 
 /* يرسم ورقة طالب واحدة (بأبعاد قالب SHEET) مزاحة أفقيًا بـ ox داخل الصفحة. student اختياري */
@@ -402,7 +419,7 @@ function buildSheetBody(opts, student, logoSrc, ox) {
   const exStyle = `width:${mm(ex)}; height:${mm(ex)}; line-height:${mm(ex)}; font-size:${P.instrSize - 1.5}pt;`;
   h += `<div class="as-instr" style="left:${mm(ox + P.side)}; top:${mm(P.instrTop)}; width:${mm(innerW)}; height:${mm(P.instrH)}; font-size:${P.instrSize}pt;" dir="${rtl ? 'rtl' : 'ltr'}">
     ${rtl
-      ? `<span>ظلّل دائرة واحدة لكل سؤال تظليلًا كاملًا</span>
+      ? `<span>ظلّل دائرة واحدة لكل سؤال تظليلًا كاملًا${opts.v2 ? '، وامسح الخطأ مسحًا تامًا' : ''}</span>
          <span>صحيح <span class="as-ex fill" style="${exStyle}"></span></span>
          <span>خطأ <span class="as-ex" style="${exStyle}">✓</span> <span class="as-ex" style="${exStyle}">✗</span></span>`
       : `<span>Fill ONE circle completely per question</span>
@@ -480,6 +497,15 @@ function buildSheetBody(opts, student, logoSrc, ox) {
     }
   }
 
+  // الإصدار الثاني: علامات توقيت لكل سطر على الهامشين + دائرتا معايرة (سوداء وفارغة) بمقاس فقاعة السؤال
+  if (opts.v2) {
+    const geo = sheetGeometry(opts);
+    sheetV2Extras(geo, P).ticks.forEach(t => { h += `<div class="as-tick" style="left:${mm(ox + t.x)}; top:${mm(t.y)}; width:${mm(t.w)}; height:${mm(t.h)};"></div>`; });
+    const cal = sheetV2Extras(geo, P).cal;
+    cal.pts.forEach(([cx0, cy0], i) => { h += `<div class="as-bubble cal${i === 0 ? ' fill' : ''}" style="left:${mm(ox + cx0 - P.bubble / 2)}; top:${mm(cy0 - P.bubble / 2)}; width:${mm(P.bubble)}; height:${mm(P.bubble)}; background:${i === 0 ? '#000' : '#fff'};"></div>`; });
+    h += `<div class="as-cal-lbl" style="left:${mm(ox + cal.lbl[0])}; top:${mm(cal.lbl[1] - 2)}; height:4mm;">${rtl ? 'معايرة' : 'Calib.'}</div>`;
+  }
+
   // تذييل: إعدادات القالب (عشان تعرف أي قالب Remark يقرأ هذي الورقة)
   const cfgParts = [PAGE[size].sheet, `${questions} ${rtl ? 'سؤال' : 'Q'}`, `${choices} ${rtl ? 'خيارات' : 'choices'}`];
   if (opts.tf) cfgParts.push(`${rtl ? 'صح وخطأ' : 'T/F'} ${opts.tf}${opts.tfFirst === false ? (rtl ? ' (آخر)' : ' (last)') : ''}`);
@@ -495,7 +521,7 @@ export function buildPrintPage(opts, studentsOnPage, logoSrc) {
   const pg = PAGE[opts.size];
   const S = SHEET[pg.sheet];
   const rtl = opts.lang !== 'en';
-  let h = `<div class="as-page" style="width:${pg.w}mm; height:${pg.h}mm;">`;
+  let h = `<div class="as-page${opts.v2 ? ' v2' : ''}" style="width:${pg.w}mm; height:${pg.h}mm;">`;
   for (let i = 0; i < pg.perPage; i++) {
     // الورقة الأولى بجهة بداية القراءة (يمين للعربي)
     const slot = rtl ? pg.perPage - 1 - i : i;
