@@ -395,9 +395,7 @@ async function renderDay() {
     scoped('attendance_messages', 'student_id, status, error, sent_at, body, period', q => q.eq('att_date', date)),
     scoped('class_schedules', 'period_number, grade_level, class_section, teacher_name, subject_name', q => q.eq('day_of_week', day)),
   ]);
-  const changes = await loadChanges(q => q.eq('att_date', date).eq('period', p));
-  const chBy = new Map(); changes.forEach(c => { if (!chBy.has(c.session_id)) chBy.set(c.session_id, []); chBy.get(c.session_id).push(c); });
-  const ids = [...new Set((marks || []).map(m => m.student_id).concat(changes.map(c => c.student_id)))];
+  const ids = [...new Set((marks || []).map(m => m.student_id))];
   const studs = [];
   for (let i = 0; i < ids.length; i += 200) {
     const { data } = await sb.from('students').select('id, full_name, grade_level, class_section, mobile').in('id', ids.slice(i, i + 200));
