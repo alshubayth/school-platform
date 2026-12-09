@@ -5888,3 +5888,6 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .ck-foot span{ font-size:12.5px; font-weight:700; color:#1C7A4E; } .ck-foot .btn-primary{ width:auto; padding:12px 20px; }
 .ck-err{ padding:40px 20px; display:flex; flex-direction:column; gap:10px; align-items:center; text-align:center; }
 @media (max-width:760px){ .px-ses-h{ display:none; } .px-ses-r{ grid-template-columns:1fr 1fr 1fr; background:#F5F7FB; padding:8px; border-radius:12px; } .px-date{ grid-column:1 / -1; } .px-del{ grid-column:3; } }
+.av-rc-pick li.act{ background:#F2F6FD; border-color:#C7D6F0; }
+.av-rc-act{ margin-inline-start:auto; display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; color:#2455A4; white-space:nowrap; }
+.av-rc-act svg{ width:13px; height:13px; }

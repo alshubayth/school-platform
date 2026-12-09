@@ -693,8 +693,11 @@ async function openAddAbsence(card, key, sess, sched, already) {
   card.appendChild(wrap);
   const { data: studs } = await sb.rpc('attendance_class_students', { p_grade: g, p_section: Number(s), p_school: currentSchoolId || null });
   const list = (studs || []).filter(x => !already.has(x.id));
+  // طلاب في نشاط خلال هذه الحصة: يُحتسبون حاضرين ولا يُعرض لهم زر الغياب
+  let exc = new Map();
+  try { const m = await import('./student-activities.js'); exc = await m.loadExcusals(st.date, dv.rp, list.map(x => x.id)); } catch (e) { exc = new Map(); }
   wrap.innerHTML = `<label class="av-search">${IC.search}<input type="search" placeholder="ابحث عن الطالب" autocomplete="off" /></label>
-    <ul>${list.map(x => `<li data-n="${esc(x.full_name)}"><b>${esc(x.full_name)}</b><button type="button" class="av-rc-abs" data-sid="${x.id}" data-st="absent">غائب</button><button type="button" class="av-rc-late" data-sid="${x.id}" data-st="late">متأخر</button></li>`).join('') || '<li><span>كل طلاب الفصل مسجّلون</span></li>'}</ul>`;
+    <ul>${list.map(x => exc.has(x.id) ? `<li data-n="${esc(x.full_name)}" class="act"><b>${esc(x.full_name)}</b><span class="av-rc-act">${IC.grid}في نشاط «${esc(exc.get(x.id).title)}»</span></li>` : `<li data-n="${esc(x.full_name)}"><b>${esc(x.full_name)}</b><button type="button" class="av-rc-abs" data-sid="${x.id}" data-st="absent">غائب</button><button type="button" class="av-rc-late" data-sid="${x.id}" data-st="late">متأخر</button></li>`).join('') || '<li><span>كل طلاب الفصل مسجّلون</span></li>'}</ul>`;
   const inp = wrap.querySelector('input');
   inp.focus();
   inp.oninput = () => wrap.querySelectorAll('li[data-n]').forEach(li => li.classList.toggle('hidden', !!inp.value.trim() && !li.dataset.n.includes(inp.value.trim())));
