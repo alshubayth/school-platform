@@ -5891,3 +5891,26 @@ tr.ar-det > td{ background:#F7F9FC; padding:6px 10px 10px; }
 .av-rc-pick li.act{ background:#F2F6FD; border-color:#C7D6F0; }
 .av-rc-act{ margin-inline-start:auto; display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:700; color:#2455A4; white-space:nowrap; }
 .av-rc-act svg{ width:13px; height:13px; }
+
+/* سجل التحضير والتعديلات */
+.av-audit{ margin:4px 0 10px; }
+.av-aud{ background:#F5F7FB; border:1px solid var(--border); border-radius:12px; font-size:12.5px; }
+.av-aud summary{ list-style:none; cursor:pointer; display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:8px 12px; color:#4A5872; }
+.av-aud summary::-webkit-details-marker{ display:none; }
+.av-aud summary::after{ content:'سجل التعديلات ▾'; margin-inline-start:auto; font-size:11.5px; font-weight:700; color:#2455A4; }
+.av-aud[open] summary::after{ content:'إخفاء ▴'; }
+.av-aud b{ color:#13254A; }
+.av-aud-e{ color:#A2700F; font-weight:600; } .av-aud-e b{ color:#8A5A00; }
+.av-aud-n{ color:#1C7A4E; font-weight:600; }
+.av-aud-list{ list-style:none; margin:0; padding:4px 12px 10px; display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--border); }
+.av-aud-list > li{ position:relative; padding-inline-start:16px; }
+.av-aud-list > li::before{ content:''; position:absolute; inset-inline-start:2px; top:7px; width:8px; height:8px; border-radius:50%; background:#2455A4; }
+.av-aud-list > li.edit::before{ background:#C78A1E; }
+.av-aud-list > li:not(:last-child)::after{ content:''; position:absolute; inset-inline-start:5.5px; top:17px; bottom:-10px; width:1px; background:#CBD3E1; }
+.av-aud-h{ font-size:12.5px; color:#13254A; } .av-aud-h time{ color:#7A869A; font-size:11.5px; margin-inline-start:4px; }
+.av-aud-list ul{ list-style:none; margin:4px 0 0; padding:0; display:flex; flex-wrap:wrap; gap:4px; }
+.av-aud-list ul li{ display:inline-flex; align-items:center; gap:4px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:3px 8px; font-size:11.5px; }
+.av-aud-list ul li span{ color:#13254A; font-weight:600; }
+.av-aud-list i{ font-style:normal; font-weight:800; font-size:11px; padding:0 6px; border-radius:99px; }
+.av-aud-list i.absent{ background:#FDECEC; color:#B42318; } .av-aud-list i.late{ background:#FDF3E1; color:#A2700F; } .av-aud-list i.present{ background:#E3F4EC; color:#1C7A4E; }
+.av-rc .av-aud{ margin:0 12px 8px; }

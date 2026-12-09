@@ -209,7 +209,43 @@ async function openClass(p, g, s) {
     (mk || []).forEach(m => { if (st.exc.has(m.student_id)) return; st.marks.set(m.student_id, m.status); st.saved.set(m.student_id, m.status); });
   }
   renderClass();
+  if (st.session) fillAudit($('av-audit'), st.session, new Map(st.students.map(x => [x.id, x.full_name])));
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- سجل التحضير: من حضّر، ومن عدّل، وماذا تغيّر ---------- */
+const ST_TXT = v => (v === 'absent' ? 'غائب' : v === 'late' ? 'متأخر' : 'حاضر');
+const hhmm = t => { try { return new Date(t).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+export async function loadChanges(filter) {
+  const { data } = await readScopedBySchool(sc => { let q = filter(sb.from('attendance_changes').select('session_id, student_id, from_status, to_status, kind, actor_id, actor_name, at')); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q.order('at'); });
+  return data || [];
+}
+// تجميع التغييرات المتتالية لنفس الشخص (خلال دقيقتين) في حدث واحد
+function auditEvents(session, changes) {
+  const ev = [];
+  changes.forEach(c => {
+    const last = ev[ev.length - 1];
+    if (last && last.actor === (c.actor_id || '') && last.kind === c.kind && new Date(c.at) - new Date(last.end) < 120000) { last.items.push(c); last.end = c.at; return; }
+    ev.push({ actor: c.actor_id || '', name: c.actor_name, kind: c.kind, at: c.at, end: c.at, items: [c] });
+  });
+  if (!ev.length || ev[0].kind !== 'take') ev.unshift({ name: session.teacher_name || '—', kind: 'take', at: session.created_at, items: null });
+  return ev;
+}
+export function auditHtml(session, changes, names, open = false) {
+  const ev = auditEvents(session, changes), edits = ev.filter(e => e.kind === 'edit');
+  const take = ev[0], lastEd = edits[edits.length - 1];
+  const nm = id => esc(names.get(id) || 'طالب');
+  return `<details class="av-aud"${open ? ' open' : ''}><summary><span class="av-aud-t">حضّرها <b>${esc(take.name || '—')}</b>${take.at ? ' · ' + hhmm(take.at) : ''}</span>
+      ${edits.length ? `<span class="av-aud-e">عُدّلت ${edits.length === 1 ? 'مرة' : edits.length === 2 ? 'مرتين' : edits.length + ' مرات'} · آخرها <b>${esc(lastEd.name)}</b> ${hhmm(lastEd.end)}</span>` : '<span class="av-aud-n">بلا تعديل</span>'}</summary>
+    <ol class="av-aud-list">${ev.map(e => `<li class="${e.kind}"><div class="av-aud-h"><b>${e.kind === 'take' ? 'التحضير' : 'تعديل'}</b> ${esc(e.name || '—')} <time>${e.at ? hhmm(e.at) : ''}</time></div>
+      ${e.items ? `<ul>${e.items.filter(c => e.kind === 'edit' || c.to_status).map(c => `<li><span>${nm(c.student_id)}</span>${e.kind === 'edit' ? `<i class="${c.from_status || 'present'}">${ST_TXT(c.from_status)}</i>←` : ''}<i class="${c.to_status || 'present'}">${ST_TXT(c.to_status)}</i></li>`).join('') || '<li><span>لا غياب</span></li>'}</ul>` : '<ul><li><span>قبل تفعيل السجل</span></li></ul>'}</li>`).join('')}</ol></details>`;
+}
+async function fillAudit(el, session, names) {
+  if (!el) return;
+  const ch = await loadChanges(q => q.eq('session_id', session.id));
+  const miss = [...new Set(ch.map(c => c.student_id).filter(id => !names.has(id)))];
+  if (miss.length) { const { data } = await sb.from('students').select('id, full_name').in('id', miss); (data || []).forEach(x => names.set(x.id, x.full_name)); }
+  el.innerHTML = auditHtml(session, ch, names);
 }
 
 function counts() {
@@ -230,6 +266,7 @@ function renderClass() {
           <span>الحصة ${st.period}${slot && slot.subject ? ' · ' + esc(slot.subject) : ''}${timeTxt(st.grade, st.period) ? ' · ' + timeTxt(st.grade, st.period) : ''}</span></div>
         <span class="av-saved-badge${st.session ? ' on' : ''}" id="av-saved">${st.session ? `${IC.check} حُضّرت${st.session.teacher_name && st.session.teacher_id !== currentUserId ? ' بواسطة ' + esc(firstName(st.session.teacher_name)) : ''}` : 'لم تُحضَّر'}</span>
       </div>
+      ${st.session ? '<div class="av-audit" id="av-audit"></div>' : ''}
       <div class="av-stats">
         <span class="p"><b id="av-c-p">${c.p}</b>حاضر</span>
         <span class="a"><b id="av-c-a">${c.a}</b>غائب</span>
@@ -299,11 +336,17 @@ async function saveAttendance() {
       teacher_name: currentProfile.full_name || null, subject_name: slot ? slot.subject : (st.session && st.session.subject_name) || null,
       absent_count: c.a, late_count: c.l, updated_at: new Date().toISOString() };
     let sid = st.session && st.session.id;
+    const editing = !!sid;
     if (sid) {
-      const { error } = await sb.from('attendance_sessions').update(row).eq('id', sid);
+      // التعديل: صاحب التحضير الأصلي يبقى، ويُحفظ الفرق فقط حتى يُسجَّل في سجل التعديلات بدقة
+      const { teacher_id: _t, teacher_name: _n, ...upd } = row;
+      const { error } = await sb.from('attendance_sessions').update(upd).eq('id', sid);
       if (error) throw error;
-      const { error: e2 } = await sb.from('attendance_marks').delete().eq('session_id', sid);
-      if (e2) throw e2;
+      const prev = st.saved || new Map();
+      const removed = [...prev.keys()].filter(id => !st.marks.has(id));
+      if (removed.length) { const { error: e2 } = await sb.from('attendance_marks').delete().eq('session_id', sid).in('student_id', removed); if (e2) throw e2; }
+      const changed = [...st.marks.entries()].filter(([id, v]) => prev.get(id) !== v).map(([student_id, status]) => ({ session_id: sid, student_id, status, att_date: st.date, period: st.period }));
+      if (changed.length) { const { error: e3 } = await writeWithSchool(extra => sb.from('attendance_marks').upsert(changed.map(m => ({ ...m, ...extra })), { onConflict: 'session_id,student_id' })); if (e3) throw e3; }
     } else {
       const { data, error } = await writeWithSchool(extra => sb.from('attendance_sessions').insert({ ...row, ...extra }).select('*').single());
       if (error) {
@@ -312,7 +355,7 @@ async function saveAttendance() {
       }
       sid = data.id; st.session = data;
     }
-    const marks = [...st.marks.entries()].map(([student_id, status]) => ({ session_id: sid, student_id, status, att_date: st.date, period: st.period }));
+    const marks = editing ? [] : [...st.marks.entries()].map(([student_id, status]) => ({ session_id: sid, student_id, status, att_date: st.date, period: st.period }));
     if (marks.length) {
       const { error } = await writeWithSchool(extra => sb.from('attendance_marks').insert(marks.map(m => ({ ...m, ...extra }))));
       if (error) throw error;
@@ -321,6 +364,8 @@ async function saveAttendance() {
     st.saved = new Map(st.marks);
     st.done.set(`${st.period}|${st.grade}|${st.section}`, { ...row });
     const sb2 = $('av-saved'); if (sb2) { sb2.classList.add('on'); sb2.innerHTML = `${IC.check} حُضّرت`; }
+    let au = $('av-audit'); if (!au) { const h = document.querySelector('.av-class-h'); if (h) { h.insertAdjacentHTML('afterend', '<div class="av-audit" id="av-audit"></div>'); au = $('av-audit'); } }
+    if (au) { const { data: fresh } = await sb.from('attendance_sessions').select('*').eq('id', sid).single(); if (fresh) st.session = { ...st.session, ...fresh }; fillAudit(au, st.session, new Map(st.students.map(x => [x.id, x.full_name]))); }
     paintSaveBar();
     toast(`✓ حُفظ تحضير ${clsName(st.grade, st.section)} · ${c.a ? plural(c.a, 'غائب واحد', 'غائبان', 'غائبين', 'غائبًا') : 'لا يوجد غياب'}`);
   } catch (e) {
@@ -350,7 +395,9 @@ async function renderDay() {
     scoped('attendance_messages', 'student_id, status, error, sent_at, body, period', q => q.eq('att_date', date)),
     scoped('class_schedules', 'period_number, grade_level, class_section, teacher_name, subject_name', q => q.eq('day_of_week', day)),
   ]);
-  const ids = [...new Set((marks || []).map(m => m.student_id))];
+  const changes = await loadChanges(q => q.eq('att_date', date).eq('period', p));
+  const chBy = new Map(); changes.forEach(c => { if (!chBy.has(c.session_id)) chBy.set(c.session_id, []); chBy.get(c.session_id).push(c); });
+  const ids = [...new Set((marks || []).map(m => m.student_id).concat(changes.map(c => c.student_id)))];
   const studs = [];
   for (let i = 0; i < ids.length; i += 200) {
     const { data } = await sb.from('students').select('id, full_name, grade_level, class_section, mobile').in('id', ids.slice(i, i + 200));
@@ -629,7 +676,9 @@ async function renderRound() {
     scoped('attendance_marks', 'id, session_id, student_id, status', q => q.eq('att_date', date).eq('period', p)),
     scoped('class_schedules', 'grade_level, class_section, teacher_name, subject_name', q => q.eq('day_of_week', day).eq('period_number', p)),
   ]);
-  const ids = [...new Set((marks || []).map(m => m.student_id))];
+  const changes = await loadChanges(q => q.eq('att_date', date).eq('period', p));
+  const chBy = new Map(); changes.forEach(c => { if (!chBy.has(c.session_id)) chBy.set(c.session_id, []); chBy.get(c.session_id).push(c); });
+  const ids = [...new Set((marks || []).map(m => m.student_id).concat(changes.map(c => c.student_id)))];
   const names = new Map();
   for (let i = 0; i < ids.length; i += 200) {
     const { data } = await sb.from('students').select('id, full_name').in('id', ids.slice(i, i + 200));
@@ -662,6 +711,7 @@ async function renderRound() {
           ${m.status === 'absent' ? `<button type="button" class="av-rc-late" data-mark="${m.id}" data-to="late">متأخر</button>` : ''}
           <button type="button" class="av-rc-ok" data-mark="${m.id}" data-to="present">${IC.check}حاضر</button>
         </li>`).join('')}</ul>` : ''}
+        ${ss ? auditHtml(ss, (chBy.get(ss.id) || []), names) : ''}
         <div class="av-rc-add"><button type="button" class="av-rc-addbtn" data-add="${k}">＋ إضافة غائب</button></div>
       </div>`;
     }).join('')}</div>`;
