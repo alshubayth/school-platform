@@ -33,6 +33,7 @@ export let myBudgetAccess = null;
 export function setMyBudgetAccess(v) { myBudgetAccess = v; }
 // هل عند المعلم صلاحية ممنوحة من المدير/الوكيل لرؤية "متابعة الخطة الأسبوعية"؟ (المدير/الوكيل يشوفونه دائمًا بحكم دورهم)
 export let hasWeeklyTrackingAccess = false;
+export let hasConsentAccess = false;
 // صلاحية متابعة غياب الطلاب الممنوحة لمعلم (مثل المرشد): null | 'view' | 'send'
 export let attFollowLevel = null;
 export const isAdminOrDeputy = () => ['admin','deputy'].includes(currentProfile.role);
@@ -68,6 +69,7 @@ const icons = {
   schedule: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18"/><path d="M7.5 14.5h2M7.5 17.5h2M12 14.5h2M12 17.5h2M16.5 14.5h1M16.5 17.5h1"/></svg>',
   studentData: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="10" r="2.2"/><path d="M5.2 16.5c.7-1.8 2-2.7 3.3-2.7s2.6.9 3.3 2.7M14 9h4.5M14 12.5h4.5"/></svg>',
   accreditation: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.9 4.3-1.5 7.5-5.3 7.5-9.9V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.6"/></svg>',
+  consents: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 14.5c1-1.6 1.8-1.6 2.3-.2.5 1.3 1.2 1.3 2.4-.3"/><path d="M9.5 18h6"/></svg>',
   attendance: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="m8.5 12 2 2 4-4.5"/><path d="M8.5 17.5h7"/></svg>',
   studentProfile: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3 19.5c1-3.3 3.3-5 6-5 1.4 0 2.6.4 3.6 1.2"/><path d="M15 20v-4M18 20v-7M21 20v-9"/></svg>',
   followups: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="7" r="3.2"/><path d="M3.5 20c1.2-3.6 4-5.3 5.5-5.3s4.3 1.7 5.5 5.3"/><path d="M16 5h5M16 9h5M15 13.5h6M15 17.5h6"/></svg>',
@@ -89,7 +91,7 @@ const icons = {
 // مساحات العمل: كل قسم ينتمي لمساحة وحدة، وترتيب الأقسام داخلها بحسب keys (القائمة الجانبية،
 // بطاقات مساحات العمل بالرئيسية، ومسار التنقل أعلى كل قسم). "الرئيسية" مو منها - هي عنصر مستقل.
 export const GROUPS = [
-  { key: 'students', title: 'الطلاب', keys: ['attendance', 'student-data', 'student-profile', 'weekly', 'schedule', 'student-lists', 'followups'],
+  { key: 'students', title: 'الطلاب', keys: ['attendance', 'student-data', 'student-profile', 'weekly', 'schedule', 'student-lists', 'consents', 'followups'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>' },
   { key: 'teachers', title: 'المعلمين', keys: ['notes', 'visits', 'achievements', 'lesson-prep', 'weekly-tracking', 'duty', 'substitutes', 'teacher-absence', 'portal'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 3.9 1.6 4.5 4"/></svg>' },
@@ -106,6 +108,7 @@ export const tiles = [
   { key: 'accreditation', icon: icons.accreditation, title: 'الاعتماد المدرسي', desc: 'شواهد مؤشرات التقويم المدرسي وجاهزية الزيارة', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'admin' },
   { key: 'attendance', icon: icons.attendance, title: 'تحضير الطلاب', desc: 'تحضير الحصة وغياب الطلاب ورسائل أولياء الأمور', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'students' },
   { key: 'student-profile', icon: icons.studentProfile, title: 'ملف الطالب', desc: 'المستوى الدراسي لكل طالب ومقارنته بأقرانه ومواطن إخفاقه', roles: ['admin','deputy'], staff: ['counselor'], color: 'diamond-navy', group: 'students' },
+  { key: 'consents', icon: icons.consents, title: 'الموافقات الإلكترونية', desc: 'موافقة ولي الأمر على الرحلات والتدريب والظهور الإعلامي برسالة نصية وتوقيع', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
   { key: 'student-lists', icon: icons.followups, title: 'كشوف الطلاب', desc: 'صمّم كشف رصد أو حضور أو متابعة واطبعه', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'students' },
   { key: 'followups', icon: icons.followups, title: 'كشوف متابعة الطلاب', desc: 'ملاحظات وسلوك ودرجات مشاركة/اختبارات لكل فصل', roles: ['admin','deputy'], color: 'diamond-gold', group: 'students' },
   { key: 'weekly-tracking', icon: icons.weekly, title: 'متابعة الخطة الأسبوعية', desc: 'المواد الناقصة كل أسبوع',   roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'teachers' },
@@ -289,7 +292,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-09c';
+export const ASSET_VERSION = '2026-12-11a';
 
 /* ===== شريط «إغلاق / طباعة» لنوافذ الطباعة =====
  * التطبيق المثبّت على الجوال يفتح نافذة الطباعة بلا أزرار للمتصفح، فلا يستطيع المستخدم إغلاقها.
@@ -541,6 +544,9 @@ export async function loadProfileAndShowDashboard(userId) {
     const { data: wtPerm } = await sb.from('weekly_tracking_permissions').select('id').eq('profile_id', userId).maybeSingle();
     hasWeeklyTrackingAccess = !!wtPerm;
 
+    const { data: cnPerm } = await sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle();
+    hasConsentAccess = !!cnPerm;
+
     const { data: afLevel } = await sb.rpc('att_follow_level', { p_school: currentSchoolId });
     attFollowLevel = afLevel || null;
   }
@@ -724,6 +730,7 @@ export function isTileAllowed(t) {
   // «الاختبارات النهائية» يجمع اللجان والتسكين ومتابعة السير: يظهر إذا سُمح بأحدهما
   if (t.key === 'final-exams') return finalExamTabs().length > 0;
   if (t.key === 'weekly-tracking' && role === 'teacher' && !hasWeeklyTrackingAccess) return false;
+  if (t.key === 'consents' && role === 'teacher' && !hasConsentAccess) return false;
   // فلترة حسب الخدمات المفعّلة لهذي المدرسة (المرحلة الأولى من دعم تعدد المدارس) - لو ما فيه
   // قائمة خدمات محمّلة (توافق خلفي، أو قبل تنفيذ SQL الترقية) نسمح بعرض كل شي زي ما هو
   // الإعدادات أساسية لكل مدرسة، ما تنطفي من قائمة الخدمات
@@ -880,6 +887,7 @@ export function hideAllModules() {
   const dpm = document.getElementById('drop-module'); if (dpm) dpm.classList.add('hidden');
   const lpm = document.getElementById('lp-module'); if (lpm) lpm.classList.add('hidden');
   const slm = document.getElementById('sl-module'); if (slm) slm.classList.add('hidden');
+  const cnm = document.getElementById('cn-module'); if (cnm) cnm.classList.add('hidden');
   const sdm = document.getElementById('sd-module'); if (sdm) sdm.classList.add('hidden');
   document.getElementById('settings-open-btn').classList.remove('active');
   document.getElementById('placeholder-module').classList.add('hidden');
@@ -1017,6 +1025,10 @@ export async function openTile(key, title, sub = null) {
     document.getElementById('sd-module').classList.remove('hidden');
     const { loadStudentDataModule } = await import('./student-data.js?v=' + ASSET_VERSION);
     loadStudentDataModule();
+  } else if (key === 'consents') {
+    document.getElementById('cn-module').classList.remove('hidden');
+    const { loadConsentsModule } = await import('./consents.js?v=' + ASSET_VERSION);
+    loadConsentsModule();
   } else if (key === 'student-lists') {
     document.getElementById('sl-module').classList.remove('hidden');
     const { loadStudentListsModule } = await import('./student-lists.js?v=' + ASSET_VERSION);
@@ -1064,6 +1076,7 @@ document.getElementById('back-to-tiles-2').addEventListener('click', backToTiles
 document.getElementById('back-to-tiles-ta').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-sp').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-att').addEventListener('click', backToTiles);
+document.getElementById('back-to-tiles-cn').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-acc').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-3').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-4').addEventListener('click', backToTiles);
