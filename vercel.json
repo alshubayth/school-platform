@@ -2,15 +2,31 @@
   "redirects": [
     {
       "source": "/",
-      "has": [{ "type": "host", "value": "school-platform-theta-eight.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "school-platform-theta-eight.vercel.app"
+        }
+      ],
       "destination": "https://www.mudaar.online/",
       "permanent": false
     },
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "school-platform-theta-eight.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "school-platform-theta-eight.vercel.app"
+        }
+      ],
       "destination": "https://www.mudaar.online/:path*",
       "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/c/:k",
+      "destination": "/consent.html?k=:k"
     }
   ]
 }

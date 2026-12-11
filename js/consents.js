@@ -20,7 +20,7 @@ const ST = { approved: ['وافق', 'ok'], rejected: ['لم يوافق', 'no'], 
 const dateTxt = d => { if (!d) return ''; try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } };
 const stamp = t => { if (!t) return ''; try { return new Date(t).toLocaleString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
 const clsName = (g, s) => `${gradeLabels[g] || ''}${s ? ' / ' + s : ''}`;
-const linkOf = token => `https://www.mudaar.online/consent.html?k=${token}`;
+const linkOf = token => `https://mudaar.online/c/${token}`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function toast(msg, bad = false) {
   let t = $('cn-toast'); if (!t) { t = document.createElement('div'); t.id = 'cn-toast'; document.body.appendChild(t); }

@@ -6,7 +6,7 @@
 <title>طلب موافقة ولي الأمر</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#10264A">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -86,7 +86,7 @@
 </head>
 <body>
 <header class="hero"><div class="hero-in">
-  <div class="brand"><div class="logos"><img src="mark-white.svg" alt="مُدار"></div><div class="sch" id="sch"></div></div>
+  <div class="brand"><div class="logos"><img src="/mark-white.svg" alt="مُدار"></div><div class="sch" id="sch"></div></div>
   <span class="eyebrow"><i></i><span id="kind">طلب موافقة ولي الأمر</span></span>
   <h1 id="ttl">جارٍ التحميل...</h1>
   <p id="sub">تصل الموافقة إلى المدرسة مباشرة بعد إرسالها.</p>
@@ -98,7 +98,7 @@
 <script>
 (function () {
   const sb = supabase.createClient('https://sovfrlvcvcyjcyauurpl.supabase.co', 'sb_publishable_jWUr3tDZL-Bg_Qjr-iH5bg_xSEipTmA', { auth: { persistSession: false } });
-  const token = (new URLSearchParams(location.search).get('k') || '').trim();
+  const token = (new URLSearchParams(location.search).get('k') || (location.pathname.match(/\/c\/([0-9a-f]+)/i) || [])[1] || '').trim();
   const $ = id => document.getElementById(id);
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const KIND = { trip: 'رحلة مدرسية', training: 'تدريب خارج المدرسة', evening: 'تدريب مسائي', media: 'ظهور إعلامي', competition: 'مسابقة', other: 'طلب موافقة' };
