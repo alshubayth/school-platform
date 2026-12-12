@@ -1332,7 +1332,7 @@ function renderEditor() {
     bind('qp-title', el => { p.title = el.value; });
     bind('qp-subject', el => { p.subject = el.value; });
     if (!p.published_at) { const c = canonSubject(p.subject, p.title); if (c && c !== (p.subject || '')) p.subject = c; }
-    bind('qp-grade', el => { p.grade_level = el.value; if (!scope.grade) { scope.grade = el.value; renderPrint(); } });
+    bind('qp-grade', el => { p.grade_level = el.value; scope.grade = el.value; scope.sections = new Set(); renderPrint(); });
     bind('qp-lang', el => { s.lang = el.value === 'en' ? 'en' : 'ar'; renderQuestions(); });
     bind('qp-shq', el => { s.shuffleQ = el.checked; });
     bind('qp-sho', el => { s.shuffleOpts = el.checked; });
@@ -1439,7 +1439,8 @@ function renderEditor() {
       setStatus(`أُضيف ${res.length} سؤال${noKey ? ` — ${noKey} بدون إجابة صحيحة، حددها` : ''}`, !!noKey);
     };
   }
-  if (!scope.grade) scope.grade = p.grade_level || '';
+  // صف الطباعة يتبع الورقة المفتوحة: عند فتح ورقة أخرى يُعاد ضبطه على صفها
+  if (scope.paperId !== (p.id || 'new') || !scope.grade) { scope.grade = p.grade_level || ''; scope.sections = new Set(); scope.paperId = p.id || 'new'; }
   renderQuestions();
   renderPrint();
 }
@@ -1902,7 +1903,7 @@ async function renderPrint() {
     ? `<p class="qp-ldnote on">يشمل التحديد <b>${nLdSel}</b> ${nLdSel === 1 ? 'طالب' : 'طلاب'} صعوبات تعلم، تُطبع لهم ورقة نموذج الصعوبات في مكانهم من ترتيب الأوراق.</p>`
     : `<p class="qp-ldnote">يشمل التحديد <b>${nLdSel}</b> ${nLdSel === 1 ? 'طالب' : 'طلاب'} صعوبات تعلم. أضف «نموذج صعوبات التعلم» من أعلى الأسئلة لتُطبع لهم ورقة خاصة، وإلا تُطبع لهم ورقة النموذج الرئيسي.</p>`;
   box.innerHTML = `
-    <label class="as-f">الصف<select id="qp-pr-grade"><option value="">اختر الصف</option>${GRADES.map(x => `<option value="${x}"${g === x ? ' selected' : ''}>${gradeLabels[x]}</option>`).join('')}</select></label>
+    <label class="as-f">الصف<select id="qp-pr-grade"><option value="">اختر الصف</option>${GRADES.map(x => `<option value="${x}"${g === x ? ' selected' : ''}>${gradeLabels[x]}</option>`).join('')}</select></label>${cur.grade_level && g && g !== cur.grade_level ? `<div class="qp-pr-warn">⚠ الورقة لـ${esc(gradeLabels[cur.grade_level])}، والطلاب المختارون من ${esc(gradeLabels[g])}. <button type="button" class="text-action-btn" id="qp-pr-fix">طلاب ${esc(gradeLabels[cur.grade_level])}</button></div>` : ''}
     ${g ? `<div class="qp-secs">${secs.map(n => `<button type="button" class="sd-chip sm${scope.sections.has(n) ? ' on' : ''}" data-s="${n}">فصل ${n}</button>`).join('')}</div><p class="qp-note">${scope.sections.size ? '' : 'كل الفصول — '}اضغط على فصل لتحديده.</p>` : ''}
     <label class="as-f">حجم الطباعة<select id="qp-pr-layout"><option value="A3"${scope.layout === 'A3' ? ' selected' : ''}>تلقائي: A4، وA3 بالعرض إذا لم تكفِ صفحة واحدة</option><option value="A4"${scope.layout === 'A4' ? ' selected' : ''}>A4 بالطول دائمًا (التكملة على ظهر الورقة)</option><option value="A4L2"${scope.layout === 'A4L2' ? ' selected' : ''}>A4 بالعرض (طالبان + علامة قص)</option></select></label>
     ${scope.layout === 'A3' ? '<p class="qp-note">إذا تجاوزت الأسئلة صفحة واحدة تُطبع صفحتا الطالب متجاورتين على ورقة A3 بالعرض، وتُقص من المنتصف فتصبح ورقتين A4 (التظليل في الأولى بمقاسه نفسه).</p>' : ''}
@@ -1916,6 +1917,7 @@ async function renderPrint() {
     </div>
     <div id="qp-pr-msg" class="qp-status"></div>`;
   $('qp-pr-grade').onchange = e => { scope.grade = e.target.value; scope.sections = new Set(); renderPrint(); };
+  const fx = $('qp-pr-fix'); if (fx) fx.onclick = () => { scope.grade = cur.grade_level; scope.sections = new Set(); renderPrint(); };
   $('qp-pr-layout').onchange = e => { scope.layout = e.target.value; try { localStorage.setItem('qp-layout', scope.layout); } catch (_) { /* التخزين غير متاح */ } renderPrint(); };
   box.querySelectorAll('.qp-secs button').forEach(b => b.onclick = () => { const n = Number(b.dataset.s); if (scope.sections.has(n)) scope.sections.delete(n); else scope.sections.add(n); renderPrint(); });
   $('qp-print-st').onclick = () => printStudents(false);

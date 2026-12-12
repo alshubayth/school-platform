@@ -6125,3 +6125,4 @@ em.ok,.cn-pill.ok{ color:#13734B; } em.no,.cn-pill.no{ color:#A0261E; } em.wait,
 .ml-lb .rr-x{ position:absolute; top:-6px; left:-6px; background:rgba(255,255,255,.2); }
 .ml-err{ color:#B42318; font-size:12.5px; font-weight:700; margin-inline-end:auto; }
 @media (max-width:800px){ .ml-body{ grid-template-columns:1fr; } .ml-evs{ flex-direction:row; overflow-x:auto; border:0; } .ml-evs button{ white-space:nowrap; } .ml-lb-in{ grid-template-columns:1fr; } .ml-top input{ width:150px; } }
+.qp-pr-warn{ flex-basis:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#FDF1E1; border:1px solid #F0C98A; color:#7A4F05; border-radius:10px; padding:8px 12px; font-size:12.5px; font-weight:700; }
