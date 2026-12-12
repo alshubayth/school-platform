@@ -292,7 +292,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-12c';
+export const ASSET_VERSION = '2026-12-12d';
 
 /* ===== شريط «إغلاق / طباعة» لنوافذ الطباعة =====
  * التطبيق المثبّت على الجوال يفتح نافذة الطباعة بلا أزرار للمتصفح، فلا يستطيع المستخدم إغلاقها.
@@ -466,13 +466,12 @@ async function showSchoolPicker() {
 
 async function enterSchool(schoolId, school) {
   currentSchoolId = schoolId;
-  await loadSchoolModulesForCurrent();
   // المالك يشتغل داخل المدرسة اللي دخلها بكل صلاحيات "مدير" (isAdminOrDeputy/isStaff وكل الفحوصات
   // المشابهة بباقي الأقسام تتحقق من currentProfile.role مباشرة) - isOwnerAccount يبقى العلم الوحيد
   // اللي يميّزه كمالك حقيقي لتبويب "إدارة المدارس والخدمات" وزر "تبديل المدرسة" بس
   currentProfile = { ...currentProfile, role: 'admin' };
   document.getElementById('school-picker-screen').classList.add('hidden');
-  await Promise.all([loadAcademicCalendar(), loadSchoolBrand()]);
+  await Promise.all([loadSchoolModulesForCurrent(), loadAcademicCalendar(), loadSchoolBrand()]);
   finishShowingDashboard(school ? school.name : null);
   const { renderMyDutyBanner } = await import('./duty-board.js?v=' + ASSET_VERSION);
   renderMyDutyBanner();
@@ -524,39 +523,32 @@ export async function loadProfileAndShowDashboard(userId) {
   }
 
   currentSchoolId = profile.school_id || null;
-  await loadSchoolModulesForCurrent();
 
-  if (profile.role === 'teacher') {
-    const { data: membership } = await sb.from('operational_plan_members').select('id').eq('profile_id', userId).maybeSingle();
-    isOpPlanMember = !!membership;
-    try {
-      // مسند إليه مؤشر (شخصيًا أو ضمن فريق) أو قائد مجال/معيار
-      const { data: accHas } = await sb.rpc('acc_has_assignment');
-      hasAccAssignment = !!accHas;
-    } catch (e) { hasAccAssignment = false; }
-
-    const [{ data: subjectAssign }, { data: teamAssign }] = await Promise.all([
-      sb.from('exam_subject_assignments').select('id').eq('responsible_teacher_id', userId).limit(1),
-      sb.from('exam_period_teams').select('member_id').eq('member_id', userId).limit(1),
-    ]);
-    hasExamAssignment = !!(subjectAssign && subjectAssign.length) || !!(teamAssign && teamAssign.length);
-
-    const { data: wtPerm } = await sb.from('weekly_tracking_permissions').select('id').eq('profile_id', userId).maybeSingle();
-    hasWeeklyTrackingAccess = !!wtPerm;
-
-    const { data: cnPerm } = await sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle();
-    hasConsentAccess = !!cnPerm;
-
-    const { data: afLevel } = await sb.rpc('att_follow_level', { p_school: currentSchoolId });
-    attFollowLevel = afLevel || null;
+  // كل فحوصات الصلاحيات بالتوازي: الخادم بعيد، فكل طلب متتابع يضيف نحو نصف ثانية للدخول
+  const safe = (q, f = null) => Promise.resolve(q).then(r => r, () => ({ data: f }));
+  const isTeacher = profile.role === 'teacher';
+  const needBudget = profile.role !== 'admin' && profile.role !== 'parent';
+  const [, opM, accHas, subjA, teamA, wtP, cnP, afL, bud] = await Promise.all([
+    Promise.all([loadSchoolModulesForCurrent(), loadAcademicCalendar(), loadSchoolBrand()]),
+    isTeacher ? safe(sb.from('operational_plan_members').select('id').eq('profile_id', userId).maybeSingle()) : null,
+    isTeacher ? safe(sb.rpc('acc_has_assignment')) : null,
+    isTeacher ? safe(sb.from('exam_subject_assignments').select('id').eq('responsible_teacher_id', userId).limit(1)) : null,
+    isTeacher ? safe(sb.from('exam_period_teams').select('member_id').eq('member_id', userId).limit(1)) : null,
+    isTeacher ? safe(sb.from('weekly_tracking_permissions').select('id').eq('profile_id', userId).maybeSingle()) : null,
+    isTeacher ? safe(sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle()) : null,
+    isTeacher ? safe(sb.rpc('att_follow_level', { p_school: currentSchoolId })) : null,
+    needBudget ? safe(sb.from('budget_permissions').select('level').eq('profile_id', userId).maybeSingle()) : null,
+  ]);
+  if (isTeacher) {
+    isOpPlanMember = !!(opM && opM.data);
+    hasAccAssignment = !!(accHas && accHas.data);
+    hasExamAssignment = !!(subjA && subjA.data && subjA.data.length) || !!(teamA && teamA.data && teamA.data.length);
+    hasWeeklyTrackingAccess = !!(wtP && wtP.data);
+    hasConsentAccess = !!(cnP && cnP.data);
+    attFollowLevel = (afL && afL.data) || null;
   }
+  if (needBudget) myBudgetAccess = bud && bud.data ? bud.data.level : null;
 
-  if (profile.role !== 'admin' && profile.role !== 'parent') {
-    const { data: budgetPerm } = await sb.from('budget_permissions').select('level').eq('profile_id', userId).maybeSingle();
-    myBudgetAccess = budgetPerm ? budgetPerm.level : null;
-  }
-
-  await Promise.all([loadAcademicCalendar(), loadSchoolBrand()]);
   finishShowingDashboard(profile.schools ? profile.schools.name : null);
   const { renderMyDutyBanner } = await import('./duty-board.js?v=' + ASSET_VERSION);
   renderMyDutyBanner();
