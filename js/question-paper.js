@@ -697,7 +697,7 @@ const FLOW_SCRIPT = `(function(){
   }
   var mxP = 0; document.querySelectorAll('.qp-stu').forEach(function(stu){ mxP = Math.max(mxP, stu.querySelectorAll('.qp-page').length); });
   if (!window.QP_SINGLE && mxP > 2) { var w = document.getElementById('qp-warn'); if (w) w.textContent = 'تنبيه: الورقة ' + mxP + ' صفحات وتتجاوز ورقة A3 واحدة. قلّل سطور المقالي أو عدد الأسئلة، أو اختر خطًّا أصغر وتباعدًا مضغوطًا.'; }
-  var n = document.querySelectorAll('.qp-sheet2').length || document.querySelectorAll('.qp-a3').length || document.querySelectorAll('.qp-page').length; var c = document.getElementById('qp-count'); if (c) c.textContent = n;
+  var n = document.querySelectorAll('.qp-sheet2').length || document.querySelectorAll('.qp-a3').length || document.querySelectorAll('.qp-page').length; var c = document.getElementById('qp-count'); if (c) c.textContent = n; window.QP_READY = true; if (window.QP_AUTO === 'print') setTimeout(function(){ window.print(); }, 300); if (window.QP_AUTO === 'pdf') setTimeout(function(){ window.QP_PDF(); }, 300);
   };
   // المعادلات: ننتظر خطوطها قبل توزيع الأسئلة على الصفحات حتى لا تتغيّر المقاسات بعده
   if (window.QP_MATH && document.fonts && document.fonts.load) {
@@ -721,7 +721,38 @@ const TWO_UP_STYLES = `
   .qp-cut span { position:absolute; left:-2.4mm; font-size:10pt; color:#666; }
   @media screen { .qp-sheet2 { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } }
 `;
-function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10) {
+// تحميل PDF مباشر من نافذة الطباعة: كل صفحة كما تُطبع (A4 أو A3 أو A4 بالعرض) صورة عالية الدقة
+const PDF_SCRIPT = `window.QP_PDF = async function(){
+  if (window.QP_BUSY) return; window.QP_BUSY = true;
+  var bar = document.getElementById('qp-pdf'), old = bar ? bar.textContent : '';
+  var set = function(t){ if (bar) bar.textContent = t; };
+  var load = function(src){ return new Promise(function(ok, no){ var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); };
+  try {
+    set('جارٍ التجهيز...');
+    if (!window.html2canvas) await load('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if (!window.jspdf) await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    var pages = document.querySelectorAll('.qp-sheet2'); if (!pages.length) pages = document.querySelectorAll('.qp-a3'); if (!pages.length) pages = document.querySelectorAll('.qp-page');
+    var pdf = null;
+    for (var i = 0; i < pages.length; i++) {
+      set('PDF: صفحة ' + (i + 1) + ' من ' + pages.length);
+      var el = pages[i], a3 = el.classList.contains('qp-a3'), land = a3 || el.classList.contains('qp-sheet2');
+      var size = a3 ? [420, 297] : land ? [297, 210] : [210, 297];
+      var cv = await window.html2canvas(el, { scale: a3 ? 1.6 : 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      var img = cv.toDataURL('image/jpeg', 0.9);
+      if (!pdf) pdf = new window.jspdf.jsPDF({ unit: 'mm', format: size, orientation: land ? 'landscape' : 'portrait', compress: true });
+      else pdf.addPage(size, land ? 'landscape' : 'portrait');
+      pdf.addImage(img, 'JPEG', 0, 0, size[0], size[1], undefined, 'FAST');
+      cv.width = cv.height = 0;
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    if (pdf) pdf.save((document.title || 'أوراق') + '.pdf');
+    set('✓ تم التحميل');
+    setTimeout(function(){ set(old); }, 2500);
+  } catch (e) { console.error(e); set('تعذر إنشاء PDF'); setTimeout(function(){ set(old); }, 3000); }
+  window.QP_BUSY = false;
+};`;
+function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto = '') {
   const two = layout === 'A4L2';
   let body = bundles.join('');
   if (two) {
@@ -732,9 +763,9 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10) {
   }
   win.document.open();
   win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>${body.includes('ML__') && mlCss ? `<style>${mlCss}</style>` : ''}<style id="qp-pg">@page { size:${two ? 'A4 landscape' : 'A4 portrait'}; margin:0; }</style><style>${PAPER_STYLES}${two ? TWO_UP_STYLES : ''}</style></head><body>
-    <div class="qp-bar"><span>${esc(note)} · <span id="qp-count"></span> <span id="qp-unit">${two ? 'ورقة A4 بالعرض' : 'صفحة'}</span></span><b id="qp-warn" style="color:#ffd27a;"></b><span id="qp-hint" style="font-weight:400; font-size:12px; color:#cfe3ff;">في نافذة الطباعة: المقياس 100% (الحجم الفعلي) · الهوامش: بلا</span><button onclick="window.print()">🖨️ طباعة</button></div>
+    <div class="qp-bar"><span>${esc(note)} · <span id="qp-count"></span> <span id="qp-unit">${two ? 'ورقة A4 بالعرض' : 'صفحة'}</span></span><b id="qp-warn" style="color:#ffd27a;"></b><span id="qp-hint" style="font-weight:400; font-size:12px; color:#cfe3ff;">في نافذة الطباعة: المقياس 100% (الحجم الفعلي) · الهوامش: بلا</span><button onclick="window.print()">🖨️ طباعة</button><button id="qp-pdf" onclick="QP_PDF()">⬇ تحميل PDF</button></div>
     ${body}
-    <script>window.QP_HINDI = ${cur && fmtOf(cur).digits === 'hindi' && !isEn(cur) ? 'true' : 'false'};window.QP_MATH = ${body.includes('ML__') ? 'true' : 'false'};window.QP_SINGLE = ${two ? 'true' : 'false'};window.QP_A3 = ${layout === 'A3' ? 'true' : 'false'};window.QP_FS = ${Number(fs) || 10};${FLOW_SCRIPT}<\/script></body></html>`);
+    <script>${PDF_SCRIPT}window.QP_AUTO = '${auto}';window.QP_HINDI = ${cur && fmtOf(cur).digits === 'hindi' && !isEn(cur) ? 'true' : 'false'};window.QP_MATH = ${body.includes('ML__') ? 'true' : 'false'};window.QP_SINGLE = ${two ? 'true' : 'false'};window.QP_A3 = ${layout === 'A3' ? 'true' : 'false'};window.QP_FS = ${Number(fs) || 10};${FLOW_SCRIPT}<\/script></body></html>`);
   win.document.close();
   win.focus();
 }
@@ -1911,7 +1942,9 @@ async function renderPrint() {
     <div class="qp-pr-sum">${chosen.length ? (scope.layout === 'A4L2' ? `<b>${chosen.length}</b> طالب — <b>${Math.ceil(chosen.length / 2)}</b> ورقة A4 بالعرض` : `<b>${chosen.length}</b> طالب — ورقة لكل طالب`) : 'اختر الصف'}</div>
     <div class="qp-pr-btns">
       <button type="button" class="btn-primary" id="qp-print-st" style="width:auto; padding:10px 16px;" ${chosen.length ? '' : 'disabled'}>🖨️ أوراق الطلاب</button>
+      <button type="button" class="btn-secondary" id="qp-pdf-st" style="width:auto; padding:10px 16px;" ${chosen.length ? '' : 'disabled'}>⬇ أوراق الطلاب PDF</button>
       <button type="button" class="btn-secondary" id="qp-print-key" style="width:auto; padding:10px 14px;">نسخة المعلم</button>
+      <button type="button" class="btn-secondary" id="qp-pdf-key" style="width:auto; padding:10px 14px;">⬇ نسخة المعلم PDF</button>
       ${ldOn ? '<button type="button" class="btn-secondary" id="qp-print-key-ld" style="width:auto; padding:10px 14px;">نسخة المعلم (الصعوبات)</button>' : ''}
       <button type="button" class="text-action-btn" id="qp-preview">معاينة طالب</button>
     </div>
@@ -1920,9 +1953,11 @@ async function renderPrint() {
   const fx = $('qp-pr-fix'); if (fx) fx.onclick = () => { scope.grade = cur.grade_level; scope.sections = new Set(); renderPrint(); };
   $('qp-pr-layout').onchange = e => { scope.layout = e.target.value; try { localStorage.setItem('qp-layout', scope.layout); } catch (_) { /* التخزين غير متاح */ } renderPrint(); };
   box.querySelectorAll('.qp-secs button').forEach(b => b.onclick = () => { const n = Number(b.dataset.s); if (scope.sections.has(n)) scope.sections.delete(n); else scope.sections.add(n); renderPrint(); });
-  $('qp-print-st').onclick = () => printStudents(false);
+  $('qp-print-st').onclick = () => printStudents(false, 'print');
+  $('qp-pdf-st').onclick = () => printStudents(false, 'pdf');
   $('qp-preview').onclick = () => printStudents(true);
-  $('qp-print-key').onclick = () => printKey();
+  $('qp-print-key').onclick = () => printKey(false, 'print');
+  $('qp-pdf-key').onclick = () => printKey(false, 'pdf');
   const kl = $('qp-print-key-ld'); if (kl) kl.onclick = () => printKey(true);
 }
 
@@ -1950,7 +1985,7 @@ function ldProblems(ldp) {
   return bad ? `نموذج صعوبات التعلم: يوجد ${bad} ${bad === 1 ? 'سؤال ناقص' : 'أسئلة ناقصة'} - أكملها أو احذفها قبل الطباعة` : null;
 }
 
-async function printStudents(previewOnly) {
+async function printStudents(previewOnly, auto = '') {
   toMain();
   const msg = $('qp-pr-msg');
   const prob = readyProblems() || ldProblems(ldPaperOf(cur));
@@ -1989,10 +2024,10 @@ async function printStudents(previewOnly) {
     const perm = saved && (saved.m === 'ld') === ld ? saved : makePerm({ ...pp, id: p.id || 'preview' }, id);
     return studentBundle(pp, perm, st, {});
   });
-  openPrintWindow(win, `${p.title} — أوراق الطلاب`, bundles, previewOnly ? 'معاينة (غير محفوظة)' : `${targets.length} طالب`, scope.layout, FS[fmtOf(p).size]);
+  openPrintWindow(win, `${p.title} — أوراق الطلاب`, bundles, previewOnly ? 'معاينة (غير محفوظة)' : `${targets.length} طالب`, scope.layout, FS[fmtOf(p).size], auto);
 }
 
-async function printKey(ld = false) {
+async function printKey(ld = false, auto = '') {
   toMain();
   const msg = $('qp-pr-msg');
   const pp = ld ? ldPaperOf(cur) : cur;
@@ -2002,5 +2037,5 @@ async function printKey(ld = false) {
   const win = window.open('', '_blank');
   if (!win) return;
   await ensureMathPrint().catch(() => {});
-  openPrintWindow(win, `${cur.title} — نسخة المعلم${ld ? ' (نموذج صعوبات التعلم)' : ''}`, [studentBundle(pp, identityPerm(pp), null, { key: true })], `نسخة المعلم${ld ? ' لنموذج صعوبات التعلم' : ''} بالترتيب الأصلي والإجابات مظللة`, scope.layout, FS[fmtOf(cur).size]);
+  openPrintWindow(win, `${cur.title} — نسخة المعلم${ld ? ' (نموذج صعوبات التعلم)' : ''}`, [studentBundle(pp, identityPerm(pp), null, { key: true })], `نسخة المعلم${ld ? ' لنموذج صعوبات التعلم' : ''} بالترتيب الأصلي والإجابات مظللة`, scope.layout, FS[fmtOf(cur).size], auto);
 }
