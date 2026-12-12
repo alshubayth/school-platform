@@ -9,7 +9,7 @@
  * الجاهزية بالمراحل: مرسل ربع، معتمد من القائد نصف، معتمد نهائيًا كامل.
  * محتوى البطاقات من حقيبة التميّز (acc-booklet.js) ما لم تُحفظ بطاقة مخصصة في acc_indicators.card.
  * ========================================================================= */
-import { sb, currentSchoolId, currentUserId, currentProfile, readScopedBySchool, writeWithSchool, isOwnerAccount, schoolBrand } from './core.js';
+import { sb, currentSchoolId, currentUserId, currentProfile, readScopedBySchool, writeWithSchool, isOwnerAccount, schoolBrand, ASSET_VERSION } from './core.js';
 import { BOOKLET_CARDS, LEVELS, EVIDENCE_TEST, FORMS } from './acc-booklet.js';
 import { ACC_GUIDE } from './acc-guide.js';
 import { initForms, libraryHtml, bindLibrary, openFormEditor, printForm, downloadPdf, uploadSigned, FORM_DEFS } from './acc-forms.js';
@@ -60,7 +60,7 @@ const canAssign = i => isPrincipal() || isLeadOf(i.domain_no);
 const applicable = () => D.inds.filter(i => !i.not_applicable);
 const myInds = () => applicable().filter(isAssigned);
 const evOf = i => D.evs.filter(e => e.indicator_id === i.id || (e.linked_ids || []).includes(i.id));
-const canReview = (e, i = D.inds.find(x => x.id === e.indicator_id)) => !!i && ((e.status === 'submitted' && isLeadOf(i.domain_no)) || (['reviewed', 'verified'].includes(e.status) && isPrincipal()));
+const canReview = (e, i = D.inds.find(x => x.id === e.indicator_id)) => !!i && ((e.kind === 'drive' && ['submitted', 'returned'].includes(e.status) && isLeadOf(i.domain_no)) || (e.status === 'submitted' && isLeadOf(i.domain_no)) || (['reviewed', 'verified'].includes(e.status) && isPrincipal()));
 
 function statusOf(i) {
   if (i.not_applicable) return 'na';
@@ -107,13 +107,13 @@ export async function loadAccreditationModule() {
     R(() => sb.from('acc_indicators').select('*').order('sort')),
     R(() => sb.from('acc_evidence').select('*').order('created_at')),
     R(() => sb.from('profiles').select('id, full_name, role').in('role', ['admin', 'deputy', 'teacher']).order('full_name')),
-    R(() => sb.from('acc_settings').select('visit_date, roles')),
+    R(() => sb.from('acc_settings').select('visit_date, roles, drive_folder, drive_synced_at, drive_stats')),
     R(() => sb.from('acc_leads').select('*')),
     R(() => sb.from('acc_form_docs').select('*').order('updated_at', { ascending: false })),
   ]);
   if (inds.error) { box.innerHTML = `<div class="acx-empty">تعذر تحميل المؤشرات: ${esc(inds.error.message)}</div>`; return; }
   const st = (set.data || [])[0] || {};
-  D = { inds: inds.data || [], evs: evs.data || [], people: new Map((staff.data || []).filter(p => p.full_name).map(p => [p.id, p])), visit: st.visit_date || null, roles: st.roles || {}, leads: leads.data || [], formDocs: (fdocs && fdocs.data) || [] };
+  D = { inds: inds.data || [], evs: (evs.data || []).filter(e => e.status !== 'excluded'), excluded: (evs.data || []).filter(e => e.status === 'excluded'), driveSync: st.drive_synced_at || null, driveStats: st.drive_stats || null, driveFolder: st.drive_folder || '', people: new Map((staff.data || []).filter(p => p.full_name).map(p => [p.id, p])), visit: st.visit_date || null, roles: st.roles || {}, leads: leads.data || [], formDocs: (fdocs && fdocs.data) || [] };
   initForms(FX);
   const tabs = tabsFor();
   if (!V.tab || !tabs.some(t => t[0] === V.tab)) V.tab = tabs[0] ? tabs[0][0] : 'mine';
@@ -165,6 +165,9 @@ function hero() {
       <p>${V.tab === 'overview' ? `${applicable().length} مؤشرًا · ${D.evs.length} شاهدًا مرفوعًا` : V.tab === 'domain' ? `المجال ${DORD[V.dom || myLeadDomains()[0]]}: ${DOMAINS[V.dom || myLeadDomains()[0]]}` : `${scope.length} ${scope.length === 1 ? 'مؤشر مسند إليك' : 'مؤشرات مسندة إليك'}`}</p>
       <div class="acx-lv"><span style="--c:${LVCOL[lv.t]}">مستوى ${lv.t}</span><em>المستهدف: التميّز 90% فأعلى</em></div>
       <div class="acx-hero-acts">${isPrincipal() ? `<button type="button" class="acx-coord-btn" id="acx-coords">👥 منسقو الاعتماد <b>${(D.roles && D.roles.coordinator || []).length}</b></button>` : ''}
+      ${roomCount() ? `<button type="button" class="acx-coord-btn room" id="acx-room">🗂 غرفة المراجعة <b>${roomCount()}</b></button>` : ''}
+      <button type="button" class="acx-coord-btn" id="acx-media">🖼 مكتبة الصور</button>
+      ${isPrincipal() || isCoord() ? `<button type="button" class="acx-coord-btn" id="acx-drive" title="${D.driveSync ? 'آخر مزامنة: ' + new Date(D.driveSync).toLocaleString('ar-SA-u-nu-latn') : 'ربط مجلد الدرايف'}">⟳ مزامنة الدرايف</button>` : ''}
       ${isPrincipal() || isCoord() ? `<button type="button" class="acx-coord-btn" id="acx-dlall" title="تنزيل جميع الشواهد في ملف مضغوط مقسّم بالمجالات والمعايير والمؤشرات">⬇ تحميل كل الشواهد <b>${D.evs.filter(e => e.storage_path).length}</b></button>` : ''}</div>
     </div>
     ${ring(p, 116, '#7CE0B5', 'rgba(255,255,255,.16)', label)}
@@ -239,6 +242,9 @@ function bindList(box) {
   box.querySelectorAll('[data-assign]').forEach(b => b.onclick = e => { e.stopPropagation(); openAssign(D.inds.find(i => i.id === b.dataset.assign)); });
   const ve = $('acx-visit-edit'); if (ve) ve.onclick = editVisit;
   const co = $('acx-coords'); if (co) co.onclick = openCoords;
+  const rm = $('acx-room'); if (rm) rm.onclick = openRoom;
+  const md = $('acx-media'); if (md) md.onclick = openMedia;
+  const dv = $('acx-drive'); if (dv) dv.onclick = driveSync;
   const dl = $('acx-dlall'); if (dl) dl.onclick = async () => { const m = await import('./acc-download.js'); m.downloadAllEvidence({ inds: D.inds, evs: D.evs, schoolName: schoolBrand.short || schoolBrand.name || 'المدرسة' }); };
 }
 const rerender = () => (V.domFromOverview && !V.ind ? renderDomainFromOverview() : render());
@@ -301,7 +307,7 @@ function evItem(e, i) {
   const formBtns = e.form_no && e.form_doc ? `${pend || mine ? `<button type="button" class="fm" data-f-print="${e.id}" title="طباعة النموذج">🖨</button>` : ''}<button type="button" class="fm" data-f-edit="${e.id}" title="${mine ? 'تعديل النسخة الإلكترونية' : 'عرض النسخة الإلكترونية'}">${mine ? '✎' : '👁'}</button>${mine ? `<button type="button" class="fm sign ${pend ? 'need' : ''}" data-f-sign="${e.id}" title="رفع النسخة الموقعة">📷${pend ? ' رفع الموقّع' : ''}</button>` : ''}` : '';
   return `<div class="acx-ev ${EV[e.status] ? EV[e.status].c : ''}">
     <button type="button" class="acx-ev-i" data-open-ev="${e.id}" title="فتح">${esc(ext)}</button>
-    <div class="acx-ev-t"><b>${esc(e.ev_label || e.title)}</b><small>${esc(e.kind === 'link' ? 'رابط' : e.kind === 'form' ? 'نموذج إلكتروني' : e.file_name || '')}${e.form_no && e.sign_state === 'signed' ? ' · ✍ موقّع' : ''} · ${esc(sname(e.uploaded_by))} · ${new Date(e.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' })}${linked ? ` · <em>مشترك من المؤشر ${esc(src ? src.code : '')}</em>` : (e.linked_ids || []).length ? ` · <em>مشترك مع ${(e.linked_ids || []).map(id => esc((D.inds.find(x => x.id === id) || {}).code || '')).join('، ')}</em>` : ''}</small>
+    <div class="acx-ev-t"><b>${esc(e.ev_label || e.title)}</b><small>${e.kind === 'drive' ? `<i class="acx-drv${e.drive_missing ? ' gone' : ''}">${e.drive_missing ? 'حُذف من الدرايف' : 'الدرايف'}</i> ` : ''}${esc(e.kind === 'link' ? 'رابط' : e.kind === 'form' ? 'نموذج إلكتروني' : e.file_name || '')}${e.form_no && e.sign_state === 'signed' ? ' · ✍ موقّع' : ''} · ${esc(sname(e.uploaded_by))} · ${new Date(e.created_at).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short' })}${linked ? ` · <em>مشترك من المؤشر ${esc(src ? src.code : '')}</em>` : (e.linked_ids || []).length ? ` · <em>مشترك مع ${(e.linked_ids || []).map(id => esc((D.inds.find(x => x.id === id) || {}).code || '')).join('، ')}</em>` : ''}</small>
       ${e.status === 'returned' && e.review_note ? `<div class="acx-ev-note">↩ ${esc(e.review_note)}</div>` : ''}</div>
     ${pend && e.status === 'draft' ? '<span class="acx-st sign">بانتظار التوقيع</span>' : evChip(e)}
     <div class="acx-ev-a">${formBtns}${canReview(e, i) && !linked ? `<button type="button" class="ok" data-rev="${e.id}" data-act="advance">✓ ${['reviewed', 'verified'].includes(e.status) ? 'اعتماد نهائي' : 'اعتماد'}</button><button type="button" class="ret" data-rev="${e.id}" data-act="return">↩ إرجاع</button>` : ''}
@@ -430,6 +436,7 @@ async function delEvidence(e) {
 async function openEvidence(e) {
   if (!e) return;
   if (e.kind === 'link') { window.open(e.url, '_blank', 'noopener'); return; }
+  if (e.kind === 'drive') { drivePreview(e); return; }
   if (!e.storage_path && e.form_doc) { const d = await ensureDoc(e); if (d) openFormEditor({ no: d.form_no, doc: d, onClose: () => rerender() }); return; }
   const w = window.open('', '_blank');
   const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(e.storage_path, 900);
@@ -437,6 +444,7 @@ async function openEvidence(e) {
   if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
 }
 function reviewAction(e, act) {
+  if (e.kind === 'drive') return driveDecide(e, act === 'advance' ? 'approve' : 'return');
   if (act === 'advance') return doReview(e, 'advance');
   const m = modal(`<header><b>إرجاع الشاهد للتعديل</b><button type="button" class="acx-x" data-x>✕</button></header>
     <p class="acx-muted">«${esc(e.ev_label || e.title)}» — اكتب ما المطلوب تعديله بوضوح، وستظهر الملاحظة للمسؤول${['reviewed', 'verified'].includes(e.status) ? ' ولقائد المجال' : ''}.</p>
@@ -541,4 +549,55 @@ function editVisit() {
   };
   m.querySelector('#acx-vd-save').onclick = () => save(m.querySelector('#acx-vd').value || null);
   m.querySelector('#acx-vd-clear').onclick = () => save(null);
+}
+
+
+/* ---------- شواهد الدرايف: المعاينة والمراجعة والمزامنة ---------- */
+const driveFile = e => String(e.drive_id || '').split(':')[0];
+const roomInds = () => applicable().filter(i => isLeadOf(i.domain_no) || isPrincipal());
+const roomCount = () => { const ids = new Set(roomInds().map(i => i.id)); return D.evs.filter(e => e.kind === 'drive' && e.status === 'submitted' && ids.has(e.indicator_id)).length; };
+function drivePreview(e) {
+  const id = driveFile(e);
+  modal(`<header><b>${esc(e.ev_label || e.title)}</b><button type="button" class="acx-x" data-x>✕</button></header>
+    <iframe class="acx-drv-frame" src="https://drive.google.com/file/d/${encodeURIComponent(id)}/preview" allow="autoplay" loading="lazy"></iframe>
+    <footer><span class="acx-muted">${esc(e.drive_path || '')}</span><a class="acx-btn" href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener">فتح في الدرايف ↗</a></footer>`, 'drv');
+}
+async function driveDecide(e, act, note) {
+  if (act === 'return' && !note) {
+    const m = modal(`<header><b>إرجاع الشاهد للتعديل</b><button type="button" class="acx-x" data-x>✕</button></header>
+      <p class="acx-muted">«${esc(e.ev_label || e.title)}» — اكتب ما المطلوب تعديله.</p><textarea id="acx-note" rows="4"></textarea>
+      <footer><span class="acx-err"></span><button type="button" class="acx-btn ret" id="acx-note-ok">↩ إرجاع بالملاحظة</button></footer>`);
+    const ta = m.querySelector('#acx-note'); ta.focus();
+    m.querySelector('#acx-note-ok').onclick = () => { if (!ta.value.trim()) { m.querySelector('.acx-err').textContent = 'الملاحظة إلزامية'; return; } m.remove(); driveDecide(e, 'return', ta.value.trim()); };
+    return;
+  }
+  const { data, error } = await sb.rpc('acc_drive_decide', { p_ev: e.id, p_action: act, p_note: note || null });
+  if (error) { toast(error.message, true); return; }
+  Object.assign(e, data || {}); rerender();
+  toast(act === 'approve' ? 'اعتُمد الشاهد ✓' : 'أُعيد الشاهد للمسؤول');
+}
+async function openRoom() {
+  const m = await import('./acc-review-room.js?v=' + ASSET_VERSION);
+  m.openReviewRoom({ D, inds: roomInds(), cardOf, DCOL, DOMAINS, onClose: () => rerender() });
+}
+async function openMedia() {
+  const m = await import('./acc-media.js?v=' + ASSET_VERSION);
+  m.openMediaLibrary({ D, cardOf, DCOL, canUse: i => canUpload(i) || isLeadOf(i.domain_no) || isPrincipal(), onClose: () => loadAccreditationModule() });
+}
+async function driveSync() {
+  const st = D.driveStats;
+  const m = modal(`<header><b>مزامنة الشواهد من Google Drive</b><button type="button" class="acx-x" data-x>✕</button></header>
+    <p class="acx-muted">تقرأ المنصة المجلد المشارك (بصلاحية «أي شخص لديه الرابط»)، وتربط كل ملف بمؤشره حسب رمز المجلد مثل «1-1-1-1»، وتضيف صور «أرشيف الصور» إلى مكتبة الصور. لا يُرفع أي ملف إلى المنصة.</p>
+    <label class="acx-lbl">رابط مجلد الدرايف<input id="acx-drv-url" dir="ltr" value="${esc(D.driveFolder ? 'https://drive.google.com/drive/folders/' + D.driveFolder : '')}" placeholder="https://drive.google.com/drive/folders/..."></label>
+    ${st ? `<div class="acx-drv-st"><span>آخر مزامنة: <b>${esc(new Date(st.at).toLocaleString('ar-SA-u-nu-latn'))}</b></span><span>شواهد مرتبطة: <b>${st.evidence_total}</b></span><span>صور: <b>${st.media_total}</b></span>${st.evidence_missing ? `<span class="bad">حُذف من الدرايف: <b>${st.evidence_missing}</b></span>` : ''}${(st.unmatched || []).length ? `<span class="bad">رموز بلا مؤشر: ${esc(st.unmatched.join('، '))}</span>` : ''}</div>` : ''}
+    <footer><span class="acx-err"></span><button type="button" class="acx-btn" id="acx-drv-go">⟳ مزامنة الآن</button></footer>`);
+  m.querySelector('#acx-drv-go').onclick = async () => {
+    const btn = m.querySelector('#acx-drv-go'), err = m.querySelector('.acx-err');
+    btn.disabled = true; btn.textContent = 'جارٍ قراءة الدرايف... (قد تستغرق دقيقة)'; err.textContent = '';
+    const { data, error } = await sb.functions.invoke('acc-drive-sync', { body: { folder: m.querySelector('#acx-drv-url').value.trim(), school_id: currentSchoolId || null } });
+    if (error || !data || data.error) { err.textContent = (data && data.error) || (error && error.message) || 'تعذرت المزامنة'; btn.disabled = false; btn.textContent = '⟳ مزامنة الآن'; return; }
+    m.remove();
+    toast(`تمت المزامنة: ${data.evidence_added} شاهد جديد، ${data.media_added} صورة جديدة${data.evidence_missing ? `، ${data.evidence_missing} حُذف من الدرايف` : ''}`);
+    loadAccreditationModule();
+  };
 }

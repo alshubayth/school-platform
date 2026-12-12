@@ -69,7 +69,7 @@ export async function downloadAllEvidence({ inds, evs, schoolName = 'المدر�
     const lines = [];
     if (noFile.length) {
       lines.push('شواهد بلا ملف (نماذج إلكترونية غير موقّعة أو روابط):', '');
-      noFile.forEach(e => { const i = byId.get(e.indicator_id); lines.push(`- ${i ? i.code : ''} | ${e.ev_label || e.title || ''}${e.kind === 'link' && e.url ? ' | ' + e.url : e.kind === 'form' ? ' | نموذج إلكتروني (افتحه من المنصة وصدّره PDF)' : ''}`); });
+      noFile.forEach(e => { const i = byId.get(e.indicator_id); lines.push(`- ${i ? i.code : ''} | ${e.ev_label || e.title || ''}${e.kind === 'link' && e.url ? ' | ' + e.url : e.kind === 'drive' && e.drive_id ? ' | https://drive.google.com/file/d/' + String(e.drive_id).split(':')[0] + '/view' : e.kind === 'form' ? ' | نموذج إلكتروني (افتحه من المنصة وصدّره PDF)' : ''}`); });
       lines.push('');
     }
     if (failed.length) { lines.push('شواهد تعذّر تنزيلها:', '', ...failed.map(f => '- ' + f)); }
