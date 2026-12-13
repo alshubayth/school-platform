@@ -29,6 +29,43 @@ const LAB_LESSONS = [
   { path: '/lessons/python-logic.html', title: 'مختبر المعاملات المنطقية', subject: 'بايثون', grade: 'الثاني المتوسط', desc: 'شرح and وor وnot بمفاتيح ومصباح، مع جدول الحقيقة وترتيب الأولوية واختبار سريع.' },
 ];
 
+/* ---------- أوراق عمل المراجعة النظرية (صفحات ثابتة في مجلد lessons/) ---------- */
+const LAB_SHEETS = [
+  { grade: 'الثاني المتوسط', path: '/lessons/g2-u2-infographic.html', unit: 'الوحدة الثانية', title: 'مخطط المعلومات البياني', lessons: 'مقدمة إلى مخطط المعلومات البياني · تخصيص التصميم', pages: '68 – 107', count: 32 },
+  { grade: 'الثاني المتوسط', path: '/lessons/g2-u3-python.html', unit: 'الوحدة الثالثة', title: 'البرمجة مع بايثون', lessons: 'المعاملات الشرطية والمنطقية · الجمل الشرطية', pages: '108 – 128', count: 32 },
+  { grade: 'الثالث المتوسط', path: '/lessons/g3-u2-databases.html', unit: 'الوحدة الثانية', title: 'قواعد البيانات', lessons: 'إنشاء قواعد البيانات · الاستعلام · التقارير', pages: '44 – 97', count: 33 },
+  { grade: 'الثالث المتوسط', path: '/lessons/g3-u3-ecommerce.html', unit: 'الوحدة الثالثة', title: 'التجارة الإلكترونية', lessons: 'مقدمة في التجارة الإلكترونية · التعاملات عبر الإنترنت', pages: '98 – 129', count: 29 },
+];
+
+function renderSheets() {
+  const wrap = document.getElementById('lab-sheets-list');
+  if (!wrap) return;
+  const grades = [...new Set(LAB_SHEETS.map(s => s.grade))];
+  wrap.innerHTML = grades.map((g, gi) => `
+    <div class="lab-sheets-col g${gi}">
+      <div class="lab-sheets-head"><span>${esc(g)}</span><small>${(n => n === 1 ? 'ورقة واحدة' : n === 2 ? 'ورقتان' : n + ' أوراق')(LAB_SHEETS.filter(s => s.grade === g).length)}</small></div>
+      ${LAB_SHEETS.map((s, i) => s.grade !== g ? '' : `
+        <article class="lab-sheet">
+          <div class="lab-sheet-paper" aria-hidden="true"><i></i><i></i><i></i><b>${s.count}</b><em>سؤالًا</em></div>
+          <div class="lab-sheet-body">
+            <span class="lab-sheet-unit">${esc(s.unit)} · ص ${esc(s.pages)}</span>
+            <strong>${esc(s.title)}</strong>
+            <p>${esc(s.lessons)}</p>
+            <div class="lab-sheet-actions">
+              <a class="lab-sheet-open" href="${esc(s.path)}" target="_blank" rel="noopener">فتح الورقة</a>
+              <button type="button" class="lab-sheet-copy" data-i="${i}">نسخ الرابط</button>
+            </div>
+          </div>
+        </article>`).join('')}
+    </div>`).join('');
+  wrap.querySelectorAll('.lab-sheet-copy').forEach(btn => btn.addEventListener('click', async () => {
+    const url = location.origin + LAB_SHEETS[Number(btn.dataset.i)].path;
+    try { await navigator.clipboard.writeText(url); btn.textContent = 'تم النسخ'; }
+    catch { btn.textContent = 'تعذّر النسخ'; }
+    setTimeout(() => { btn.textContent = 'نسخ الرابط'; }, 1800);
+  }));
+}
+
 function renderLessons() {
   const wrap = document.getElementById('lab-lessons-list');
   if (!wrap) return;
@@ -55,6 +92,7 @@ function renderLessons() {
 }
 
 export async function loadComputerLabModule() {
+  renderSheets();
   renderLessons();
   renderGradeTabs();
   await refreshSectionOptions();
