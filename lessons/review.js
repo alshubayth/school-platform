@@ -26,9 +26,9 @@
       const pages = [...document.querySelectorAll('.page')].filter(p => getComputedStyle(p).display !== 'none');
       document.body.classList.add('pdf-mode');
       for (let i = 0; i < pages.length; i++) {
-        const c = await window.html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const c = await window.html2canvas(pages[i], { scale: 3, backgroundColor: '#ffffff', useCORS: true });
         if (i) pdf.addPage();
-        pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 210, Math.min(297, 210 * c.height / c.width));
+        pdf.addImage(c.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, Math.min(297, 210 * c.height / c.width));
       }
       pdf.save((document.title || 'ورقة عمل') + '.pdf');
     } catch (e) { alert('تعذّر إنشاء الملف. استخدم زر الطباعة واختر «حفظ بتنسيق PDF».'); }
