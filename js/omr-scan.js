@@ -21,7 +21,7 @@ const normAr = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, '�
 
 const S = {
   keys: [], key: null, geo: null, report: null, scans: new Map(), students: [], byId: new Map(),
-  queue: [], cam: null, opts: {}, busy: false,
+  queue: [], cam: null, opts: {}, busy: false, names: new Map(),
 };
 
 /* ---------- تحميل ---------- */
@@ -32,6 +32,9 @@ export async function openOmrPanel(opts = {}) {
   const [keysRes] = await Promise.all([fetchSavedKeys(), loadStudents()]);
   if (keysRes.error) { root.innerHTML = `<div class="omr-err">${esc(keysRes.error)}</div>`; return; }
   S.keys = keysRes.data.filter(k => k.questions > 0 || k.essay_total > 0).concat(await loadPaperKeys());
+  // اسم المعلم لكل اختبار حتى تتميّز الأوراق المتشابهة في العنوان
+  const ids = [...new Set(S.keys.map(k => k.created_by).filter(id => id && !S.names.has(id)))];
+  if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name').in('id', ids); (ps || []).forEach(x => S.names.set(x.id, x.full_name)); }
   renderPanel();
   const want = opts.keyId || (S.key && S.key.id);
   if (want && S.keys.some(k => k.id === want)) { $('omr-key').value = want; await selectKey(want); }
@@ -50,7 +53,7 @@ async function loadPaperKeys() {
       if (lp && Object.values(p.perms || {}).some(x => x && x.m === 'ld')) {
         const sp = qp.paperScanSpec(lp);
         out.push({ id: p.settings.ld.id, isPaper: true, isLd: true, paper: lp, spec: sp, alt: null, title: (p.title || 'ورقة أسئلة') + ' — نموذج صعوبات التعلم', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: sp.n, choices: sp.slots,
-          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by });
+          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, date: p.published_at || p.updated_at });
       }
     });
     return out;
@@ -60,7 +63,7 @@ async function loadPaperKeys() {
       const fits = spec.n <= 10 && p.questions.every(q => q.type === 'tf' || (q.options || []).length <= 3);
       const alt = spec.mode === 'fixed' ? qp.paperScanSpec(p, 'auto') : (fits ? qp.paperScanSpec(p, 'fixed') : null);
       return { id: p.id, isPaper: true, paper: p, spec, alt, title: p.title || 'ورقة أسئلة', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: spec.n, choices: spec.slots,
-        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by };
+        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, date: p.published_at || p.updated_at };
     }
   } catch (e) { return []; }
 }
@@ -112,9 +115,19 @@ function renderPanel() {
       </div>
       <label class="omr-lbl" for="omr-key">الاختبار (مفتاح محفوظ أو ورقة أسئلة مطبوعة)</label>
       <select id="omr-key"><option value="">اختر الاختبار...</option>${(() => {
-        const opt = k => `<option value="${k.id}">${esc(k.title)}${k.subject ? ' — ' + esc(k.subject) : ''} (${k.questions} سؤال${k.essay_total ? ' + مقالي' : ''})</option>`;
-        const keys = S.keys.filter(k => !k.isPaper), papers = S.keys.filter(k => k.isPaper);
-        return papers.length ? `<optgroup label="ورقة إجابة ومفتاح">${keys.map(opt).join('')}</optgroup><optgroup label="ورقة أسئلة مع التظليل">${papers.map(opt).join('')}</optgroup>` : keys.map(opt).join('');
+        // كل خيار: الصف · المادة · العنوان · المعلم · التاريخ، والقائمة مجمّعة حسب الصف والأحدث أولًا
+        const GS = { first_intermediate: 'أول', second_intermediate: 'ثاني', third_intermediate: 'ثالث' };
+        const tName = id => { const n = String(S.names.get(id) || '').trim().split(/\s+/); return n.length > 1 ? `${n[0]} ${n[n.length - 1]}` : n[0] || ''; };
+        const dTxt = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
+        const opt = k => `<option value="${k.id}">${k.isLd ? '【صعوبات التعلم】 ' : ''}${esc(k.subject || '')}${k.subject ? ' · ' : ''}${esc(String(k.title || '').replace(/ — نموذج صعوبات التعلم$/, ''))}${k.created_by && S.names.get(k.created_by) ? ' · ' + esc(tName(k.created_by)) : ''}${dTxt(k.date || k.updated_at) ? ' · ' + dTxt(k.date || k.updated_at) : ''} (${k.questions} سؤال${k.essay_total ? ' + مقالي' : ''})</option>`;
+        const when = k => new Date(k.date || k.updated_at || 0).getTime();
+        const groups = [['third_intermediate', 'ثالث متوسط'], ['second_intermediate', 'ثاني متوسط'], ['first_intermediate', 'أول متوسط'], ['', 'بلا صف محدد']];
+        const kindOf = k => (k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة');
+        return groups.map(([g, label]) => {
+          const ks = S.keys.filter(k => (k.grade_level || '') === g || (!g && !GS[k.grade_level])).sort((a, b) => (a.isPaper === b.isPaper ? 0 : a.isPaper ? -1 : 1) || when(b) - when(a));
+          if (!ks.length) return '';
+          return ['ورقة أسئلة', 'ورقة إجابة'].map(kd => { const xs = ks.filter(k => kindOf(k) === kd); return xs.length ? `<optgroup label="${label} — ${kd === 'ورقة أسئلة' ? 'أوراق الأسئلة مع التظليل' : 'أوراق الإجابة والمفاتيح'}">${xs.map(opt).join('')}</optgroup>` : ''; }).join('');
+        }).join('');
       })()}</select>
       <div id="omr-key-info" class="omr-key-info"></div>
       <div class="omr-actions hidden" id="omr-actions">
@@ -152,6 +165,8 @@ async function selectKey(id) {
   try { S.geo = k.isPaper ? k.spec.geo : sheetGeometry(o); } catch (e) { info.innerHTML = `<span class="omr-err">${esc(e.message)}</span>`; $('omr-actions').classList.add('hidden'); return; }
   const missing = k.isPaper ? k.paper.questions.filter(q => q.answer == null).length : (k.answers || []).slice(0, k.questions).filter(v => v == null).length + Math.max(0, k.questions - (k.answers || []).length);
   info.innerHTML = [
+    k.created_by && S.names.get(k.created_by) ? `<i>المعلم: ${esc(S.names.get(k.created_by))}</i>` : '',
+    k.date || k.updated_at ? `<i>${esc(new Date(k.date || k.updated_at).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }))}</i>` : '',
     k.isPaper ? `<i>${k.isLd ? 'نموذج صعوبات التعلم' : 'ورقة أسئلة مع التظليل'} · عدد الطلاب المطبوعة لهم: ${Object.values(k.paper.perms || {}).filter(x => x && (x.m === 'ld') === !!k.isLd).length}</i>` : `<i>${PAGE[o.size] ? esc(PAGE[o.size].label) : esc(o.size)}</i>`, `<i>${k.questions} سؤال × ${k.choices} خيارات</i>`,
     k.essay_total ? `<i>مقالي من ${k.essay_total}</i>` : '', o.modelsOn ? `<i>نموذجين (${o.modelBubble ? 'الطالب يظلّل نموذجه' : 'موزّعة من المنصة'})</i>` : '',
     (() => {
