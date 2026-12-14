@@ -6184,10 +6184,11 @@ body.omr-pk-lock{ overflow:hidden; }
 .omr-pk-x{ border:0; background:#F1F3F7; width:34px; height:34px; border-radius:50%; font-size:15px; cursor:pointer; color:#44546F; }
 .omr-pk-search{ width:100%; box-sizing:border-box; border:1.5px solid #D5DEEC; border-radius:12px; padding:11px 14px; font-family:inherit; font-size:15px; margin-bottom:10px; background:#F7F9FD; }
 .omr-pk-search:focus{ outline:none; border-color:#1B2F74; background:#fff; }
-.omr-pk-chips{ display:flex; gap:6px; overflow-x:auto; padding-bottom:10px; border-bottom:1px solid #EEF1F6; }
-.omr-pk-chips button{ flex:0 0 auto; font-family:inherit; font-size:12.5px; font-weight:700; border:1.5px solid #D5DEEC; background:#fff; color:#13233F; border-radius:20px; padding:6px 12px; cursor:pointer; }
+.omr-pk-chips{ display:flex; flex-wrap:wrap; gap:6px; padding-bottom:10px; border-bottom:1px solid #EEF1F6; flex-shrink:0; }
+.omr-pk-top,.omr-pk-search,.omr-pk-grip{ flex-shrink:0; }
+.omr-pk-chips button{ flex:0 0 auto; font-family:inherit; font-size:12.5px; font-weight:700; border:1.5px solid #D5DEEC; background:#fff; color:#13233F; border-radius:20px; padding:6px 12px; cursor:pointer; height:auto; min-height:34px; line-height:1.4; width:auto; margin:0; }
 .omr-pk-chips button.on{ background:#1B2F74; border-color:#1B2F74; color:#fff; }
-.omr-pk-list{ overflow-y:auto; padding:6px 0 18px; display:grid; gap:8px; -webkit-overflow-scrolling:touch; }
+.omr-pk-list{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:6px 0 18px; display:grid; gap:8px; -webkit-overflow-scrolling:touch; }
 .omr-pk-gh{ position:sticky; top:-6px; z-index:1; background:#fff; padding:10px 2px 4px; font-size:12.5px; font-weight:800; color:var(--slate); display:flex; align-items:center; gap:6px; }
 .omr-pk-gh span{ background:#F1F3F7; border-radius:10px; padding:0 8px; font-size:11px; }
 .omr-pk-card{ display:flex; align-items:center; gap:12px; width:100%; text-align:start; font-family:inherit; cursor:pointer; background:#fff; border:1.5px solid #E3E9F3; border-radius:14px; padding:10px 12px; transition:border-color .12s, background .12s; }
