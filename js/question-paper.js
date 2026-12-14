@@ -1471,7 +1471,7 @@ function renderEditor() {
     };
   }
   // صف الطباعة يتبع الورقة المفتوحة: عند فتح ورقة أخرى يُعاد ضبطه على صفها
-  if (scope.paperId !== (p.id || 'new') || !scope.grade) { scope.grade = p.grade_level || ''; scope.sections = new Set(); scope.paperId = p.id || 'new'; }
+  if (scope.paperId !== (p.id || 'new') || !scope.grade) { scope.grade = p.grade_level || ''; scope.sections = new Set(); scope.who = 'all'; scope.paperId = p.id || 'new'; }
   renderQuestions();
   renderPrint();
 }
@@ -1924,12 +1924,15 @@ async function renderPrint() {
   if (!$('qp-print')) return;
   const g = scope.grade;
   const secs = [...new Set(list.filter(s => s.grade_level === g).map(s => Number(s.class_section) || 0).filter(Boolean))].sort((a, b) => a - b);
-  const chosen = selectedStudents(list);
+  let chosen = selectedStudents(list);
   const [, , lq0] = canonParts(cur);
   const ldOn = !!(ldInfo(cur) && lq0.length);
   const sup = await loadSupportMap();
   if (!$('qp-print')) return;
-  const nLdSel = chosen.filter(s => sup.has(s.id)).length;
+  const inScope = chosen;
+  const nLdSel = inScope.filter(s => sup.has(s.id)).length;
+  if (!nLdSel) scope.who = 'all';
+  chosen = applyWho(inScope, sup);
   const ldNote = !nLdSel ? '' : ldOn
     ? `<p class="qp-ldnote on">يشمل التحديد <b>${nLdSel}</b> ${nLdSel === 1 ? 'طالب' : 'طلاب'} صعوبات تعلم، تُطبع لهم ورقة نموذج الصعوبات في مكانهم من ترتيب الأوراق.</p>`
     : `<p class="qp-ldnote">يشمل التحديد <b>${nLdSel}</b> ${nLdSel === 1 ? 'طالب' : 'طلاب'} صعوبات تعلم. أضف «نموذج صعوبات التعلم» من أعلى الأسئلة لتُطبع لهم ورقة خاصة، وإلا تُطبع لهم ورقة النموذج الرئيسي.</p>`;
@@ -1938,7 +1941,8 @@ async function renderPrint() {
     ${g ? `<div class="qp-secs">${secs.map(n => `<button type="button" class="sd-chip sm${scope.sections.has(n) ? ' on' : ''}" data-s="${n}">فصل ${n}</button>`).join('')}</div><p class="qp-note">${scope.sections.size ? '' : 'كل الفصول — '}اضغط على فصل لتحديده.</p>` : ''}
     <label class="as-f">حجم الطباعة<select id="qp-pr-layout"><option value="A3"${scope.layout === 'A3' ? ' selected' : ''}>تلقائي: A4، وA3 بالعرض إذا لم تكفِ صفحة واحدة</option><option value="A4"${scope.layout === 'A4' ? ' selected' : ''}>A4 بالطول دائمًا (التكملة على ظهر الورقة)</option><option value="A4L2"${scope.layout === 'A4L2' ? ' selected' : ''}>A4 بالعرض (طالبان + علامة قص)</option></select></label>
     ${scope.layout === 'A3' ? '<p class="qp-note">إذا تجاوزت الأسئلة صفحة واحدة تُطبع صفحتا الطالب متجاورتين على ورقة A3 بالعرض، وتُقص من المنتصف فتصبح ورقتين A4 (التظليل في الأولى بمقاسه نفسه).</p>' : ''}
-    ${ldNote}
+    ${nLdSel ? `<div class="as-f"><span>طلاب الطباعة</span><div class="qp-who">${[['all', `الكل (${inScope.length})`], ['ld', `صعوبات التعلم فقط (${nLdSel})`], ['reg', `بدون صعوبات التعلم (${inScope.length - nLdSel})`]].map(([v, t]) => `<button type="button" class="sd-chip sm${(scope.who || 'all') === v ? ' on' : ''}" data-who="${v}">${t}</button>`).join('')}</div></div>` : ''}
+    ${scope.who === 'reg' ? '' : ldNote}
     <div class="qp-pr-sum">${chosen.length ? (scope.layout === 'A4L2' ? `<b>${chosen.length}</b> طالب — <b>${Math.ceil(chosen.length / 2)}</b> ورقة A4 بالعرض` : `<b>${chosen.length}</b> طالب — ورقة لكل طالب`) : 'اختر الصف'}</div>
     <div class="qp-pr-btns">
       <button type="button" class="btn-primary" id="qp-print-st" style="width:auto; padding:10px 16px;" ${chosen.length ? '' : 'disabled'}>🖨️ أوراق الطلاب</button>
@@ -1952,6 +1956,7 @@ async function renderPrint() {
   $('qp-pr-grade').onchange = e => { scope.grade = e.target.value; scope.sections = new Set(); renderPrint(); };
   const fx = $('qp-pr-fix'); if (fx) fx.onclick = () => { scope.grade = cur.grade_level; scope.sections = new Set(); renderPrint(); };
   $('qp-pr-layout').onchange = e => { scope.layout = e.target.value; try { localStorage.setItem('qp-layout', scope.layout); } catch (_) { /* التخزين غير متاح */ } renderPrint(); };
+  box.querySelectorAll('.qp-who button').forEach(b => b.onclick = () => { scope.who = b.dataset.who; renderPrint(); });
   box.querySelectorAll('.qp-secs button').forEach(b => b.onclick = () => { const n = Number(b.dataset.s); if (scope.sections.has(n)) scope.sections.delete(n); else scope.sections.add(n); renderPrint(); });
   $('qp-print-st').onclick = () => printStudents(false, 'print');
   $('qp-pdf-st').onclick = () => printStudents(false, 'pdf');
@@ -1960,6 +1965,9 @@ async function renderPrint() {
   $('qp-pdf-key').onclick = () => printKey(false, 'pdf');
   const kl = $('qp-print-key-ld'); if (kl) kl.onclick = () => printKey(true);
 }
+
+// من تُطبع لهم الأوراق: الكل، أو طلاب صعوبات التعلم فقط، أو بقية الطلاب فقط
+const applyWho = (list, sup) => scope.who === 'ld' ? list.filter(s => sup.has(s.id)) : scope.who === 'reg' ? list.filter(s => !sup.has(s.id)) : list;
 
 function selectedStudents(list) {
   if (!scope.grade) return [];
@@ -1990,8 +1998,8 @@ async function printStudents(previewOnly, auto = '') {
   const msg = $('qp-pr-msg');
   const prob = readyProblems() || ldProblems(ldPaperOf(cur));
   if (prob) { msg.textContent = prob; msg.className = 'qp-status warn'; return; }
-  const list = selectedStudents(studentsList || []);
-  if (!list.length) { msg.textContent = 'اختر الصف'; msg.className = 'qp-status warn'; return; }
+  const list = applyWho(selectedStudents(studentsList || []), await loadSupportMap());
+  if (!list.length) { msg.textContent = scope.who === 'ld' ? 'لا يوجد طلاب صعوبات تعلم في التحديد' : 'اختر الصف'; msg.className = 'qp-status warn'; return; }
   const win = window.open('', '_blank');
   if (!win) { msg.textContent = 'اسمح بالنوافذ المنبثقة للطباعة'; msg.className = 'qp-status warn'; return; }
   win.document.write('<p style="font:16px Tahoma; padding:30px; text-align:center;" dir="rtl">جارٍ تجهيز الأوراق...</p>');
