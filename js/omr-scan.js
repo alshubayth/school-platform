@@ -50,7 +50,7 @@ export async function openOmrPanel(opts = {}) {
   }
   renderPanel();
   const want = opts.keyId || (S.key && S.key.id);
-  if (want && S.keys.some(k => k.id === want)) { $('omr-key').value = want; await selectKey(want); }
+  if (want && S.keys.some(k => k.id === want)) { $('omr-key').value = want; await selectKey(want); $('omr-pick').innerHTML = pickTriggerHtml(); }
 }
 
 // أوراق الأسئلة مع التظليل المطبوعة من المنصة: تُصحَّح بالكاميرا مثل ورقة الإجابة، وكل طالب بترتيب ورقته
@@ -126,22 +126,9 @@ function renderPanel() {
         <span class="omr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg></span>
         <div><b>التصحيح بكاميرا الجوال</b><span>خيار مساند للماسح الضوئي: صوّر ورقة الطالب لتقرأ المنصة الباركود والإجابات وتُظهر التقرير</span></div>
       </div>
-      <label class="omr-lbl" for="omr-key">الاختبار (مفتاح محفوظ أو ورقة أسئلة مطبوعة)</label>
-      <select id="omr-key"><option value="">اختر الاختبار...</option>${(() => {
-        // كل خيار: الصف · المادة · العنوان · المعلم · التاريخ، والقائمة مجمّعة حسب الصف والأحدث أولًا
-        const GS = { first_intermediate: 'أول', second_intermediate: 'ثاني', third_intermediate: 'ثالث' };
-        const tName = id => { const n = String(S.names.get(id) || '').trim().split(/\s+/); return n.length > 1 ? `${n[0]} ${n[n.length - 1]}` : n[0] || ''; };
-        const dTxt = d => { if (!d) return ''; try { return new Date(d).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'short' }); } catch (e) { return ''; } };
-        const opt = k => `<option value="${k.id}">${k.isLd ? '【صعوبات التعلم】 ' : ''}${esc(k.subject || '')}${k.subject ? ' · ' : ''}${esc(String(k.title || '').replace(/ — نموذج صعوبات التعلم$/, ''))}${k.created_by && S.names.get(k.created_by) ? ' · ' + esc(tName(k.created_by)) : ''}${dTxt(k.date || k.updated_at) ? ' · ' + dTxt(k.date || k.updated_at) : ''} (${k.questions} سؤال${k.essay_total ? ' + مقالي' : ''})</option>`;
-        const when = k => new Date(k.date || k.updated_at || 0).getTime();
-        const groups = [['third_intermediate', 'ثالث متوسط'], ['second_intermediate', 'ثاني متوسط'], ['first_intermediate', 'أول متوسط'], ['', 'بلا صف محدد']];
-        const kindOf = k => (k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة');
-        return groups.map(([g, label]) => {
-          const ks = S.keys.filter(k => (k.grade_level || '') === g || (!g && !GS[k.grade_level])).sort((a, b) => (a.isPaper === b.isPaper ? 0 : a.isPaper ? -1 : 1) || when(b) - when(a));
-          if (!ks.length) return '';
-          return ['ورقة أسئلة', 'ورقة إجابة'].map(kd => { const xs = ks.filter(k => kindOf(k) === kd); return xs.length ? `<optgroup label="${label} — ${kd === 'ورقة أسئلة' ? 'أوراق الأسئلة مع التظليل' : 'أوراق الإجابة والمفاتيح'}">${xs.map(opt).join('')}</optgroup>` : ''; }).join('');
-        }).join('');
-      })()}</select>
+      <span class="omr-lbl">الاختبار</span>
+      <input type="hidden" id="omr-key" value="">
+      <button type="button" id="omr-pick" class="omr-pick">${pickTriggerHtml()}</button>
       <div id="omr-key-info" class="omr-key-info"></div>
       <div class="omr-actions hidden" id="omr-actions">
         <button type="button" class="btn-primary" id="omr-start">📷 ابدأ التصحيح بالكاميرا</button>
@@ -157,7 +144,7 @@ function renderPanel() {
       </div>
     </div>
     <div id="omr-scans"></div>`;
-  $('omr-key').addEventListener('change', e => selectKey(e.target.value));
+  $('omr-pick').addEventListener('click', openPicker);
   $('omr-start').addEventListener('click', openCamera);
   $('omr-manual').addEventListener('click', () => {
     if (!S.key) return;
@@ -167,6 +154,73 @@ function renderPanel() {
   $('omr-files').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; processFiles(f); });
   $('omr-shot').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; processFiles(f); });
 }
+
+/* ---------- اختيار الاختبار: بطاقات بدل القائمة المنسدلة ---------- */
+const PK_GRADES = [['first_intermediate', 'أول', 'الأول المتوسط'], ['second_intermediate', 'ثاني', 'الثاني المتوسط'], ['third_intermediate', 'ثالث', 'الثالث المتوسط']];
+const pkGrade = g => PK_GRADES.find(x => x[0] === g) || null;
+const pkDate = (d, long) => { if (!d) return ''; try { return new Date(d).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', long ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
+const pkTitle = k => String(k.title || '').replace(/ — نموذج صعوبات التعلم$/, '');
+const pkWhen = k => new Date(k.date || k.updated_at || 0).getTime();
+const pkQ = k => { const n = k.questions || 0; const w = n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`; return w + (k.essay_total ? ' + مقالي' : ''); };
+function pkAvatar(k) { const g = pkGrade(k.grade_level); return `<span class="omr-pk-av ${g ? g[0].split('_')[0] : 'none'}">${g ? g[1] : '—'}<small>${g ? 'متوسط' : 'صف'}</small></span>`; }
+function pkBadges(k) {
+  return `<span class="omr-pk-b ${k.isPaper ? 'paper' : 'sheet'}">${k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة'}</span>${k.isLd ? '<span class="omr-pk-b ld">صعوبات التعلم</span>' : ''}<span class="omr-pk-b n">${pkQ(k)}</span>`;
+}
+function pickTriggerHtml() {
+  const k = S.key;
+  if (!k) return `<span class="omr-pk-empty"><b>اختر الاختبار للتصحيح</b><small>${S.keys.length} ${S.keys.length === 1 ? 'اختبار متاح' : 'اختبارات متاحة'} لك</small></span><span class="omr-pk-chev" aria-hidden="true">▾</span>`;
+  const g = pkGrade(k.grade_level), t = S.names.get(k.created_by);
+  return `${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[g ? g[2] : '', t || '', pkDate(k.date || k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span><span class="omr-pk-change">تغيير</span>`;
+}
+function openPicker() {
+  const ov = document.createElement('div');
+  ov.className = 'omr-pk-ov';
+  const present = PK_GRADES.filter(g => S.keys.some(k => k.grade_level === g[0]));
+  const st = { q: '', g: S.key && S.key.grade_level && present.some(x => x[0] === S.key.grade_level) ? 'all' : 'all' };
+  ov.innerHTML = `<div class="omr-pk-sheet" role="dialog" aria-modal="true" aria-label="اختيار الاختبار">
+    <div class="omr-pk-grip" aria-hidden="true"></div>
+    <div class="omr-pk-top"><b>اختر الاختبار</b><button type="button" class="omr-pk-x" aria-label="إغلاق">✕</button></div>
+    <input type="search" class="omr-pk-search" placeholder="ابحث بالمادة أو العنوان أو اسم المعلم">
+    <div class="omr-pk-chips"><button type="button" data-g="all" class="on">الكل</button>${present.map(g => `<button type="button" data-g="${g[0]}">${g[1]} متوسط</button>`).join('')}</div>
+    <div class="omr-pk-list"></div>
+  </div>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('omr-pk-lock');
+  const list = ov.querySelector('.omr-pk-list');
+  const draw = () => {
+    const q = normQ(st.q);
+    const match = k => (st.g === 'all' || k.grade_level === st.g) && (!q || normQ([k.subject, k.title, S.names.get(k.created_by)].join(' ')).includes(q));
+    const groups = [...PK_GRADES.slice().reverse().map(g => [g[0], g[2]]), ['', 'بلا صف محدد']];
+    const html = groups.map(([g, label]) => {
+      const ks = S.keys.filter(k => (g ? k.grade_level === g : !pkGrade(k.grade_level)) && match(k)).sort((a, b) => pkWhen(b) - pkWhen(a));
+      if (!ks.length) return '';
+      return `<div class="omr-pk-gh">${label}<span>${ks.length}</span></div>` + ks.map(k => {
+        const on = S.key && S.key.id === k.id, t = S.names.get(k.created_by);
+        return `<button type="button" class="omr-pk-card${on ? ' on' : ''}" data-id="${esc(k.id)}">${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[t || '', pkDate(k.date || k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span>${on ? '<span class="omr-pk-tick" aria-hidden="true">✓</span>' : ''}</button>`;
+      }).join('');
+    }).join('');
+    list.innerHTML = html || '<div class="omr-pk-none">لا توجد اختبارات مطابقة للبحث.</div>';
+  };
+  const close = () => { ov.remove(); document.body.classList.remove('omr-pk-lock'); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  ov.querySelector('.omr-pk-x').addEventListener('click', close);
+  ov.querySelector('.omr-pk-search').addEventListener('input', e => { st.q = e.target.value; draw(); });
+  ov.querySelectorAll('.omr-pk-chips button').forEach(b => b.addEventListener('click', () => {
+    st.g = b.dataset.g; ov.querySelectorAll('.omr-pk-chips button').forEach(x => x.classList.toggle('on', x === b)); draw();
+  }));
+  list.addEventListener('click', async e => {
+    const c = e.target.closest('.omr-pk-card'); if (!c) return;
+    close();
+    $('omr-key').value = c.dataset.id;
+    await selectKey(c.dataset.id);
+    $('omr-pick').innerHTML = pickTriggerHtml();
+  });
+  draw();
+  if (window.matchMedia('(min-width: 700px)').matches) ov.querySelector('.omr-pk-search').focus();
+}
+const normQ = t => String(t || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '').trim();
 
 async function selectKey(id) {
   S.key = S.keys.find(k => k.id === id) || null;
@@ -178,8 +232,6 @@ async function selectKey(id) {
   try { S.geo = k.isPaper ? k.spec.geo : sheetGeometry(o); } catch (e) { info.innerHTML = `<span class="omr-err">${esc(e.message)}</span>`; $('omr-actions').classList.add('hidden'); return; }
   const missing = k.isPaper ? k.paper.questions.filter(q => q.answer == null).length : (k.answers || []).slice(0, k.questions).filter(v => v == null).length + Math.max(0, k.questions - (k.answers || []).length);
   info.innerHTML = [
-    k.created_by && S.names.get(k.created_by) ? `<i>المعلم: ${esc(S.names.get(k.created_by))}</i>` : '',
-    k.date || k.updated_at ? `<i>${esc(new Date(k.date || k.updated_at).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }))}</i>` : '',
     k.isPaper ? `<i>${k.isLd ? 'نموذج صعوبات التعلم' : 'ورقة أسئلة مع التظليل'} · عدد الطلاب المطبوعة لهم: ${Object.values(k.paper.perms || {}).filter(x => x && (x.m === 'ld') === !!k.isLd).length}</i>` : `<i>${PAGE[o.size] ? esc(PAGE[o.size].label) : esc(o.size)}</i>`, `<i>${k.questions} سؤال × ${k.choices} خيارات</i>`,
     k.essay_total ? `<i>مقالي من ${k.essay_total}</i>` : '', o.modelsOn ? `<i>نموذجين (${o.modelBubble ? 'الطالب يظلّل نموذجه' : 'موزّعة من المنصة'})</i>` : '',
     (() => {
