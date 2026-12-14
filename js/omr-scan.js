@@ -21,7 +21,7 @@ const normAr = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, '�
 
 const S = {
   keys: [], key: null, geo: null, report: null, scans: new Map(), students: [], byId: new Map(),
-  queue: [], cam: null, opts: {}, busy: false, names: new Map(),
+  queue: [], cam: null, opts: {}, busy: false, names: new Map(), roles: new Map(),
 };
 
 /* ---------- تحميل ---------- */
@@ -34,7 +34,20 @@ export async function openOmrPanel(opts = {}) {
   S.keys = keysRes.data.filter(k => k.questions > 0 || k.essay_total > 0).concat(await loadPaperKeys());
   // اسم المعلم لكل اختبار حتى تتميّز الأوراق المتشابهة في العنوان
   const ids = [...new Set(S.keys.map(k => k.created_by).filter(id => id && !S.names.has(id)))];
-  if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name').in('id', ids); (ps || []).forEach(x => S.names.set(x.id, x.full_name)); }
+  if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name, role').in('id', ids); (ps || []).forEach(x => { S.names.set(x.id, x.full_name); S.roles.set(x.id, x.role); }); }
+  // المعلم يرى اختباراته فقط، وما أعدّته الإدارة لمادته وصفه؛ اختبارات زملائه لا تظهر له
+  if (currentProfile && currentProfile.role === 'teacher') {
+    let sc = null;
+    try { const ts = await import('./teacher-scope.js?v=' + ASSET_VERSION); sc = await ts.myTeachingScope(); sc.match = ts.subjectMatches; } catch (e) { sc = null; }
+    S.keys = S.keys.filter(k => {
+      if (k.created_by === currentUserId) return true;
+      const r = S.roles.get(k.created_by);
+      if (!k.created_by || !['admin', 'deputy', 'owner'].includes(r) || !sc) return false;
+      const gradeOk = !k.grade_level || sc.grades.has(k.grade_level);
+      const subjOk = !!k.subject && sc.subjects.some(x => sc.match(x, k.subject));
+      return gradeOk && subjOk;
+    });
+  }
   renderPanel();
   const want = opts.keyId || (S.key && S.key.id);
   if (want && S.keys.some(k => k.id === want)) { $('omr-key').value = want; await selectKey(want); }
