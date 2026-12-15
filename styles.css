@@ -6200,3 +6200,12 @@ body.omr-pk-lock{ overflow:hidden; }
 @keyframes omrPkUp{ from{ transform:translateY(30px); opacity:.4; } to{ transform:none; opacity:1; } }
 @keyframes omrPkFade{ from{ opacity:0; } to{ opacity:1; } }
 .qp-who{ display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+
+/* ===== نوع الاختبار ===== */
+.qpi-tags i.kind,.omr-pk-b.kind{ font-weight:800; }
+.k-period1{ background:#E6F1FB !important; color:#0C447C !important; }
+.k-period2{ background:#E1F5EE !important; color:#085041 !important; }
+.k-final{ background:#FCEBEB !important; color:#791F1F !important; }
+.k-quiz{ background:#FAEEDA !important; color:#633806 !important; }
+.k-diagnostic{ background:#EEEDFE !important; color:#3C3489 !important; }
+.k-nafes{ background:#FBEAF0 !important; color:#72243E !important; }

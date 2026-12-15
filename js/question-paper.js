@@ -15,6 +15,7 @@
 import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, gradeLabels, printOrgName, printLogo, ASSET_VERSION } from './core.js';
 import { code128Svg } from './answer-sheet.js';
 import { mapPaperAnswers } from './grading-core.js';
+import { kindLabel, kindOptions } from './exam-kinds.js';
 
 const AR = ['أ', 'ب', 'ج', 'د'];
 const EN = ['A', 'B', 'C', 'D'];
@@ -775,7 +776,7 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto
  * ========================================================================= */
 export async function fetchPapers() {
   const { data, error } = await readScopedBySchool(scoped => {
-    let q = sb.from('exam_papers').select('id, title, subject, grade_level, questions, settings, perms, created_by, updated_at, published_at, published_by');
+    let q = sb.from('exam_papers').select('id, title, subject, grade_level, exam_kind, questions, settings, perms, created_by, updated_at, published_at, published_by');
     if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
     return q.order('updated_at', { ascending: false });
   });
@@ -1155,7 +1156,7 @@ async function renderList() {
       const mi = mergedInto(p), into = mi && papers.find(x => x.id === mi);
       return `<div class="qp-item${mi ? ' merged' : ''}" data-id="${esc(p.id)}">
         <div class="qpi-main">${mgr ? `<span class="qpi-gr g${GRADES.indexOf(p.grade_level) + 1}">${esc(GSHORT[p.grade_level] || 'بلا صف')}</span>` : ''}<b>${esc(p.title || 'بدون عنوان')}${canEdit(p) ? `<button type="button" class="qpi-ren" data-ren="${esc(p.id)}" title="تعديل العنوان والمادة والصف">${PEN}</button>` : ''}</b><span>${esc([mgr && p.created_by !== currentUserId && authors[p.created_by] ? 'المعلم: ' + authors[p.created_by] : '', mgr ? '' : p.subject, mgr ? '' : gradeLabels[p.grade_level]].filter(Boolean).join(' · '))}</span>${p.published_at ? `<span class="qpi-when">نُشرت ${esc(fmtWhen(p.published_at))}</span>` : ''}</div>
-        <div class="qpi-tags">${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
+        <div class="qpi-tags">${p.exam_kind ? `<i class="kind k-${esc(p.exam_kind)}">${esc(kindLabel(p.exam_kind))}</i>` : '<i class="muted">بلا نوع</i>'}${mi ? `<i class="mg">مدموجة في «${esc(into ? into.title : 'ورقة أخرى')}»</i>` : ''}${hasLdModel(p) ? '<i class="ldm">فيها نموذج صعوبات</i>' : ''}${PUB_TAG[pubState(p)]}<i>${mcq} اختيار متعدد</i>${tf ? `<i>${tf} صح وخطأ</i>` : ''}${essaysOf(p).length ? `<i>${essaysOf(p).length} مقالي</i>` : ''}${printed ? `<i class="ok">مطبوعة لـ ${printed} طالب</i>` : '<i class="muted">لم تُطبع</i>'}</div>
         <div class="qpi-act"><button type="button" class="btn-secondary qp-open" data-id="${esc(p.id)}" style="width:auto; padding:8px 14px;">فتح</button>${canEdit(p) ? `<button type="button" class="text-action-btn qp-del" data-id="${esc(p.id)}" style="color:var(--danger) !important;">حذف</button>` : ''}</div>
       </div>`;
   };
@@ -1289,6 +1290,7 @@ function renderEditor() {
           <label class="as-f">عنوان الاختبار<input type="text" id="qp-title" value="${esc(p.title)}" placeholder="مثال: اختبار الفترة الأولى" ${ro ? 'disabled' : ''}/></label>
           <label class="as-f">المادة<select id="qp-subject" ${ro ? 'disabled' : ''}>${subjOptions(p.subject || canonSubject('', p.title))}</select></label>
           <label class="as-f">الصف<select id="qp-grade" ${ro ? 'disabled' : ''}><option value="">—</option>${GRADES.map(g => `<option value="${g}"${p.grade_level === g ? ' selected' : ''}>${gradeLabels[g]}</option>`).join('')}</select></label>
+          <label class="as-f">نوع الاختبار<select id="qp-kind" ${ro ? 'disabled' : ''}>${kindOptions(p.exam_kind || '')}</select></label>
           <label class="as-f">لغة الورقة<select id="qp-lang" ${ro ? 'disabled' : ''}><option value="ar"${isEn(p) ? '' : ' selected'}>العربية (من اليمين إلى اليسار)</option><option value="en"${isEn(p) ? ' selected' : ''}>الإنجليزية (من اليسار إلى اليمين · A B C D)</option></select></label>
         </div>
         <div class="form-card">
@@ -1365,6 +1367,7 @@ function renderEditor() {
     const bind = (id, fn) => { const el = $(id); el.addEventListener('input', () => { fn(el); markDirty(); }); el.addEventListener('change', () => { fn(el); markDirty(); }); };
     bind('qp-title', el => { p.title = el.value; });
     bind('qp-subject', el => { p.subject = el.value; });
+    bind('qp-kind', el => { p.exam_kind = el.value || null; });
     if (!p.published_at) { const c = canonSubject(p.subject, p.title); if (c && c !== (p.subject || '')) p.subject = c; }
     bind('qp-grade', el => { p.grade_level = el.value; scope.grade = el.value; scope.sections = new Set(); renderPrint(); });
     bind('qp-lang', el => { s.lang = el.value === 'en' ? 'en' : 'ar'; renderQuestions(); });
@@ -1799,7 +1802,7 @@ async function savePaperCanon(silent) {
   }
   const mainPrinted = Object.keys(p.perms || {}).some(k => p.perms[k] && p.perms[k].m !== 'ld');
   const anyLd = Object.keys(p.perms || {}).some(k => p.perms[k] && p.perms[k].m === 'ld');
-  const row = { title: p.title.trim(), subject: (p.subject || '').trim() || null, grade_level: p.grade_level || null, questions: p.questions, settings: { ...p.settings, permSig: mainPrinted ? sig : (p.settings.permSig || null), ldSig: anyLd ? ldSig : (p.settings.ldSig || null) }, perms: p.perms, updated_at: new Date().toISOString() };
+  const row = { title: p.title.trim(), subject: (p.subject || '').trim() || null, grade_level: p.grade_level || null, exam_kind: p.exam_kind || null, questions: p.questions, settings: { ...p.settings, permSig: mainPrinted ? sig : (p.settings.permSig || null), ldSig: anyLd ? ldSig : (p.settings.ldSig || null) }, perms: p.perms, updated_at: new Date().toISOString() };
   const btn = $('qp-save-btn');
   if (btn) btn.disabled = true;
   let res;

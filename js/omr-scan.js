@@ -10,6 +10,7 @@ import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool,
 import { fetchSavedKeys, sheetGeometry, PAGE, itemKinds, TF_LETTERS } from './answer-sheet.js';
 import { grayFromImageData, findMarkInRegion, locateSheet, readSheet, readBarcode, rectifyToCanvas } from './omr.js';
 import { computeExamStats, gradeWithModels, rawFromIdx, canonSubject, canonGrade } from './exam-reports.js';
+import { kindLabel, reportTypeOf } from './exam-kinds.js';
 
 const AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -45,7 +46,8 @@ export async function openOmrPanel(opts = {}) {
       // اختبارات المعلمين الآخرين لا تظهر؛ وما أعدّته الإدارة (أو حساب لا يُقرأ دوره مثل المالك) يظهر حسب المادة والفصول
       if (!k.created_by || r === 'teacher' || !sc || !k.subject) return false;
       // اختبارات نافس مشتركة لكل معلمي الصف
-      if (k.exam_kind === 'nafes' || k.subject === 'نافس') return !k.grade_level || sc.grades.has(k.grade_level);
+      // اختبارات نافس للإدارة فقط
+      if (k.exam_kind === 'nafes' || k.subject === 'نافس') return false;
       // صفوف النموذج وفصوله المحددة (إن وُجدت)، ويظهر للمعلم إذا كان يدرّس أحد هذه الفصول
       const ks = k.sections && typeof k.sections === 'object' && !Array.isArray(k.sections) ? k.sections : {};
       const kg = Array.isArray(ks.grades) && ks.grades.length ? ks.grades : (k.grade_level ? [k.grade_level] : null);
@@ -74,7 +76,7 @@ async function loadPaperKeys() {
       if (lp && Object.values(p.perms || {}).some(x => x && x.m === 'ld')) {
         const sp = qp.paperScanSpec(lp);
         out.push({ id: p.settings.ld.id, isPaper: true, isLd: true, paper: lp, spec: sp, alt: null, title: (p.title || 'ورقة أسئلة') + ' — نموذج صعوبات التعلم', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: sp.n, choices: sp.slots,
-          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, date: p.published_at || p.updated_at });
+          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, date: p.published_at || p.updated_at });
       }
     });
     return out;
@@ -84,7 +86,7 @@ async function loadPaperKeys() {
       const fits = spec.n <= 10 && p.questions.every(q => q.type === 'tf' || (q.options || []).length <= 3);
       const alt = spec.mode === 'fixed' ? qp.paperScanSpec(p, 'auto') : (fits ? qp.paperScanSpec(p, 'fixed') : null);
       return { id: p.id, isPaper: true, paper: p, spec, alt, title: p.title || 'ورقة أسئلة', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: spec.n, choices: spec.slots,
-        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, date: p.published_at || p.updated_at };
+        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, date: p.published_at || p.updated_at };
     }
   } catch (e) { return []; }
 }
@@ -172,7 +174,8 @@ const pkWhen = k => new Date(k.date || k.updated_at || 0).getTime();
 const pkQ = k => { const n = k.questions || 0; const w = n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`; return w + (k.essay_total ? ' + مقالي' : ''); };
 function pkAvatar(k) { const g = pkGrade(k.grade_level); return `<span class="omr-pk-av ${g ? g[0].split('_')[0] : 'none'}">${g ? g[1] : '—'}<small>${g ? 'متوسط' : 'صف'}</small></span>`; }
 function pkBadges(k) {
-  return `<span class="omr-pk-b ${k.isPaper ? 'paper' : 'sheet'}">${k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة'}</span>${k.isLd ? '<span class="omr-pk-b ld">صعوبات التعلم</span>' : ''}<span class="omr-pk-b n">${pkQ(k)}</span>`;
+  const kd = k.exam_kind || (k.subject === 'نافس' ? 'nafes' : '');
+  return `${kd ? `<span class="omr-pk-b kind k-${esc(kd)}">${esc(kindLabel(kd))}</span>` : ''}<span class="omr-pk-b ${k.isPaper ? 'paper' : 'sheet'}">${k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة'}</span>${k.isLd ? '<span class="omr-pk-b ld">صعوبات التعلم</span>' : ''}<span class="omr-pk-b n">${pkQ(k)}</span>`;
 }
 function pickTriggerHtml() {
   const k = S.key;
@@ -797,7 +800,7 @@ async function saveScan(it) {
   if (!S.report) {
     const all = new Map(S.scans); all.set(id, row);
     const payload = reportPayload([...all.values()]);
-    const { data, error } = await writeWithSchool(extra => sb.from('exam_reports').insert({ ...payload, created_by: currentUserId, source: 'camera', key_id: k.id, ...(k.exam_kind === 'nafes' || k.subject === 'نافس' ? { exam_type: 'nafes' } : {}), ...extra }).select('id, title, students_count, created_at').single());
+    const { data, error } = await writeWithSchool(extra => sb.from('exam_reports').insert({ ...payload, created_by: currentUserId, source: 'camera', key_id: k.id, ...(k.exam_kind === 'nafes' || k.subject === 'نافس' ? { exam_type: 'nafes' } : reportTypeOf(k.exam_kind) ? { exam_type: reportTypeOf(k.exam_kind) } : {}), ...extra }).select('id, title, students_count, created_at').single());
     if (error) return error.message;
     S.report = data;
   }

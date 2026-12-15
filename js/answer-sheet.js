@@ -10,6 +10,7 @@
  * عشان يطلع حاد بالطباعة. ترميز Code C (رقمين بكل رمز) لو عدد الأرقام زوجي، وإلا Code B.
  * ========================================================================= */
 import { sb, gradeLabels, currentProfile, currentUserId, currentSchoolId, readScopedBySchool, writeWithSchool, printOrgName, printLogo } from './core.js';
+import { kindOptions } from './exam-kinds.js';
 
 const AR_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -910,7 +911,7 @@ async function saveKey() {
   if (skillsOn() && keySkills.some(Boolean)) row.skills = keySkills.map(x => (x ? { s: x.s || o.subject, k: x.k } : null));
   else if (prevKey.skills) row.skills = null;
   if (isNafes()) { row.exam_kind = 'nafes'; row.parts = keyParts.map(p => ({ s: p.s, from: p.from, to: p.to, teacher_id: p.teacher_id || null, ...(p.pass ? { pass: p.pass } : {}) })); if (!prevKey.pass_pct) row.pass_pct = Math.round(NAFES_DEFAULT.passScore / Math.max(1, Math.round(o.questions / NAFES_SUBJECTS.length)) * 10000) / 100; }
-  else if (prevKey.exam_kind) { row.exam_kind = null; row.parts = null; }
+  else { row.exam_kind = ($('as-kind') && $('as-kind').value) || null; if (prevKey.exam_kind === 'nafes') row.parts = null; }
   const hadPoints = currentKeyId && (savedKeys.find(k => k.id === currentKeyId) || {}).points;
   if (pointsOn() && keyPoints.some(v => v !== 1)) row.points = keyPoints.slice();
   else if (hadPoints) row.points = null;
@@ -963,6 +964,7 @@ function loadKeyIntoForm(k) {
   currentKeyId = k.id;
   $('as-title').value = k.title || '';
   setSubject(k.subject || '');
+  if ($('as-kind')) $('as-kind').innerHTML = kindOptions(k.exam_kind === 'nafes' ? '' : (k.exam_kind || ''));
   $('as-size').value = k.size || 'A4';
   $('as-questions').value = k.questions;
   $('as-choices').value = String(k.choices);
@@ -1008,6 +1010,7 @@ function updateCurLabel() {
 
 // يبدأ اختبارًا جديدًا: يفرّغ كل الحقول والإجابات ويفصل الارتباط بالمفتاح المحفوظ
 function resetKeyForm() {
+  if ($('as-kind')) $('as-kind').innerHTML = kindOptions('');
   $('as-title').value = ''; $('as-subject').value = '';
   $('as-questions').value = 20; $('as-mcq').value = 20; $('as-tf').value = 0; $('as-tf-pos').value = 'first';
   $('as-choices').value = '4'; $('as-lang').value = 'ar';
@@ -1208,6 +1211,8 @@ function updateKeyTitle() {
   const g = keyGrade();
   const name = sj === NAFES ? 'نافس' : sj;
   $('as-title').value = sj ? `اختبار ${name}${g ? ' - ' + (gradeLabels[g] || g) : ''}` : '';
+  const kw = $('as-kind-wrap');
+  if (kw) { if (!$('as-kind').options.length) $('as-kind').innerHTML = kindOptions(''); kw.classList.toggle('hidden', sj === NAFES); }
   // نافس: ربط المهارات أساسي، ولكل سؤال مادته
   if (sj === NAFES && $('as-skills-on') && !$('as-skills-on').checked) $('as-skills-on').checked = true;
   // نافس: ٦٠ فقرة اختيار من متعدد افتراضيًا
