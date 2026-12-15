@@ -390,13 +390,13 @@ function questionBlock(paper, perm, pos, key) {
   const f = fmtOf(paper);
   const en = isEn(paper), LT = lettersOf(paper);
   const mk = f.showMarks ? `<span class="mk">(${marksTxt(markOf(q), en)})</span>` : '';
-  const correctSlot = key ? perm.o[pos].indexOf(q.answer) : -1;
+  const correctSlots = key ? acceptedOf(q).map(a => perm.o[pos].indexOf(a)) : [];
   let opts;
   if (q.type === 'tf') {
-    opts = `<div class="qb-opts c2">${tx(paper).tf.map((t, s) => `<div class="qb-o${s === correctSlot ? ' correct' : ''}"><span class="l">${s === 0 ? '✓' : '✗'}</span><span>${t}</span></div>`).join('')}</div>`;
+    opts = `<div class="qb-opts c2">${tx(paper).tf.map((t, s) => `<div class="qb-o${correctSlots.includes(s) ? ' correct' : ''}"><span class="l">${s === 0 ? '✓' : '✗'}</span><span>${t}</span></div>`).join('')}</div>`;
   } else {
     const texts = perm.o[pos].map(oi => q.options[oi]);
-    opts = `<div class="qb-opts ${optCols(texts, f.opts, Number(f.cols) === 2)}">${texts.map((t, s) => `<div class="qb-o${s === correctSlot ? ' correct' : ''}"><span class="l">${LT[s]}</span><span>${rich(t)}</span></div>`).join('')}</div>`;
+    opts = `<div class="qb-opts ${optCols(texts, f.opts, Number(f.cols) === 2)}">${texts.map((t, s) => `<div class="qb-o${correctSlots.includes(s) ? ' correct' : ''}"><span class="l">${LT[s]}</span><span>${rich(t)}</span></div>`).join('')}</div>`;
   }
   return `<div class="qb"><div class="qb-q">${mk}<span class="n">${n}-</span>${rich(q.text)}</div>${imgHtml(q, Number(f.cols) === 2)}${opts}</div>`;
 }
@@ -472,11 +472,11 @@ function gridHtml(paper, perm, key) {
       h += `<div class="qp-gnum" style="left:${mm(mx(x + P.gColW - P.gNumW, P.gNumW))}; top:${mm(y)}; width:${mm(P.gNumW)}; height:${mm(P.gridRowH)};">${pos < n ? pos + 1 : ''}</div>`;
       if (pos >= n) continue;
       const q = paper.questions[perm.q[pos]];
-      const correctSlot = key ? perm.o[pos].indexOf(q.answer) : -1;
+      const correctSlots = key ? acceptedOf(q).map(a => perm.o[pos].indexOf(a)) : [];
       for (let s = 0; s < optCount(q); s++) {
         const bx = x + P.gColW - P.gNumW - P.gPad - (s + 1) * P.gPitch + (P.gPitch - P.gBubble) / 2;
         const label = q.type === 'tf' ? (s === 0 ? '✓' : '✗') : LT[s];
-        h += `<div class="qp-bubble${s === correctSlot ? ' fill' : ''}" style="left:${mm(mx(bx, P.gBubble))}; top:${mm(y + (P.gridRowH - P.gBubble) / 2)}; width:${mm(P.gBubble)}; height:${mm(P.gBubble)};">${label}</div>`;
+        h += `<div class="qp-bubble${correctSlots.includes(s) ? ' fill' : ''}" style="left:${mm(mx(bx, P.gBubble))}; top:${mm(y + (P.gridRowH - P.gBubble) / 2)}; width:${mm(P.gBubble)}; height:${mm(P.gBubble)};">${label}</div>`;
       }
     }
   }
@@ -504,10 +504,10 @@ function autoGridHtml(paper, perm, key, student) {
       b += `<div class="qp-gnum" style="left:${mm(mi(x + g.colW - GA.numW, GA.numW))}; top:${mm(y)}; width:${mm(GA.numW)}; height:${mm(GA.rowH)}; font-size:10.5pt;">${pos < n ? pos + 1 : ''}</div>`;
       if (pos >= n) continue;
       const q = paper.questions[perm.q[pos]];
-      const correctSlot = key ? perm.o[pos].indexOf(q.answer) : -1;
+      const correctSlots = key ? acceptedOf(q).map(a => perm.o[pos].indexOf(a)) : [];
       for (let sI = 0; sI < optCount(q); sI++) {
         const bx = x + g.colW - GA.numW - GA.pad - (sI + 1) * GA.pitch + (GA.pitch - GA.bubble) / 2;
-        b += `<div class="qp-bubble${sI === correctSlot ? ' fill' : ''}" style="left:${mm(mi(bx, GA.bubble))}; top:${mm(y + (GA.rowH - GA.bubble) / 2)}; width:${mm(GA.bubble)}; height:${mm(GA.bubble)}; font-size:8.5pt;">${q.type === 'tf' ? (sI === 0 ? '✓' : '✗') : LT[sI]}</div>`;
+        b += `<div class="qp-bubble${correctSlots.includes(sI) ? ' fill' : ''}" style="left:${mm(mi(bx, GA.bubble))}; top:${mm(y + (GA.rowH - GA.bubble) / 2)}; width:${mm(GA.bubble)}; height:${mm(GA.bubble)}; font-size:8.5pt;">${q.type === 'tf' ? (sI === 0 ? '✓' : '✗') : LT[sI]}</div>`;
       }
     }
   }
@@ -826,7 +826,7 @@ export async function applyPaperToParsed(parsed, { skip = false } = {}) {
   parsed.choiceCounts = paper.questions.map(optCount);
   parsed.itemTypes = paper.questions.map(q => (q.type === 'tf' ? 'tf' : 'mcq'));
   parsed.detectedKeyRaw = null;
-  parsed.presetLetters = paper.questions.map(q => (q.answer == null ? null : AR[q.answer]));
+  parsed.presetLetters = paper.questions.map(q => { const a = acceptIdx(q); return a == null ? null : Array.isArray(a) ? a.map(j => AR[j]) : AR[a]; });
   parsed.paper = { id: paper.id, title: paper.title };
   parsed.textCoded = false;
   const es = essaysOf(paper);
@@ -1008,6 +1008,10 @@ async function loadSupportMap() {
 }
 
 // مكتبة الاختبارات: تعديل بيانات الورقة (المادة/الصف/النوع) مع الحفاظ على حالة النشر
+// الإجابات المقبولة لسؤال: الإجابة الأساسية وما يُقبل معها (q.alt)
+export const acceptedOf = q => (q.answer == null ? [] : [q.answer, ...((Array.isArray(q.alt) ? q.alt : []).filter(a => a !== q.answer && a < ((q.options || []).length || 2)))]);
+export const acceptIdx = q => { const a = acceptedOf(q); return !a.length ? null : a.length === 1 ? a[0] : a; };
+
 export function paperMetaPatch(p, ch) {
   const patch = { ...ch, updated_at: new Date().toISOString() };
   if (pubState(p) === 'published') patch.settings = { ...(p.settings || {}), pubSig: contentSig({ ...p, ...ch }) };
@@ -1598,9 +1602,10 @@ function renderQuestions(scrollLast = false) {
     let body;
     if (q.type === 'mcq') {
       body = `<div class="qp-opts-ed">${q.options.map((o, oi) => `
-        <div class="qp-opt-ed${q.answer === oi ? ' on' : ''}">
+        <div class="qp-opt-ed${q.answer === oi ? ' on' : ''}${q.answer !== oi && (q.alt || []).includes(oi) ? ' alt' : ''}">
           <label class="qp-radio" title="الإجابة الصحيحة"><input type="radio" name="qp-ans-${qi}" data-q="${qi}" data-o="${oi}" class="qp-ans" ${q.answer === oi ? 'checked' : ''} ${dis}/><b>${lettersOf(p)[oi]}</b></label>
           <input type="text" dir="auto" class="qp-opt-in" data-q="${qi}" data-o="${oi}" value="${esc(o)}" placeholder="${isEn(p) ? 'Option ' + EN[oi] : 'الخيار ' + AR[oi]}" ${dis}/>
+          ${q.answer != null && q.answer !== oi ? `<label class="qp-alt-t" title="تُحتسب هذه الإجابة صحيحة أيضًا"><input type="checkbox" class="qp-alt" data-q="${qi}" data-o="${oi}" ${(q.alt || []).includes(oi) ? 'checked' : ''} ${dis}/> تُقبل أيضًا</label>` : ''}
           ${!ro && q.options.length > 2 ? `<button type="button" class="qp-x qp-opt-del" data-q="${qi}" data-o="${oi}" aria-label="حذف الخيار">×</button>` : ''}
         </div>`).join('')}
         <div class="qp-opt-tools">${!ro && q.options.length < maxOptsOf(p) ? `<button type="button" class="text-action-btn qp-opt-add" data-q="${qi}">+ خيار</button>` : ''}
@@ -1689,9 +1694,21 @@ function renderQuestions(scrollLast = false) {
   box.querySelectorAll('.qp-text').forEach(t => t.addEventListener('input', () => { p.questions[t.dataset.q].text = t.value; markDirty(); refreshCard(t.dataset.q); }));
   box.querySelectorAll('.qp-opt-in').forEach(t => t.addEventListener('input', () => { p.questions[t.dataset.q].options[t.dataset.o] = t.value; markDirty(); refreshCard(t.dataset.q); }));
   box.querySelectorAll('.qp-ans').forEach(r => r.addEventListener('change', () => {
-    const q = p.questions[r.dataset.q]; q.answer = Number(r.dataset.o); markDirty();
+    const q = p.questions[r.dataset.q]; q.answer = Number(r.dataset.o);
+    if (Array.isArray(q.alt)) { q.alt = q.alt.filter(a => a !== q.answer); if (!q.alt.length) delete q.alt; }
+    markDirty();
+    if (q.type === 'mcq') { renderQuestions(); return; }
     box.querySelectorAll(`.qp-q[data-q="${r.dataset.q}"] .qp-opt-ed, .qp-q[data-q="${r.dataset.q}"] .qp-tf-opt`).forEach((el, i) => el.classList.toggle('on', i === q.answer));
     refreshCard(r.dataset.q);
+  }));
+  // إجابة إضافية مقبولة (تُحتسب صحيحة مع الإجابة الأساسية)
+  box.querySelectorAll('.qp-alt').forEach(c => c.addEventListener('change', () => {
+    const q = p.questions[c.dataset.q], oi = Number(c.dataset.o);
+    const set = new Set(Array.isArray(q.alt) ? q.alt : []);
+    if (c.checked) set.add(oi); else set.delete(oi);
+    if (set.size) q.alt = [...set].sort((a, b) => a - b); else delete q.alt;
+    c.closest('.qp-opt-ed').classList.toggle('alt', c.checked);
+    markDirty(); refreshCard(c.dataset.q);
   }));
   box.querySelectorAll('.qp-fix').forEach(c => c.addEventListener('change', () => { p.questions[c.dataset.q].fixOpts = c.checked; markDirty(); }));
   box.querySelectorAll('.qp-opt-add').forEach(b => b.onclick = () => { p.questions[b.dataset.q].options.push(''); markDirty(); renderQuestions(); });
@@ -1699,6 +1716,7 @@ function renderQuestions(scrollLast = false) {
     const q = p.questions[b.dataset.q], oi = Number(b.dataset.o);
     q.options.splice(oi, 1);
     if (q.answer === oi) q.answer = null; else if (q.answer > oi) q.answer--;
+    if (Array.isArray(q.alt)) { q.alt = q.alt.filter(a => a !== oi).map(a => (a > oi ? a - 1 : a)); if (!q.alt.length) delete q.alt; }
     markDirty(); renderQuestions();
   });
   // التحريك داخل نفس القسم (حسب ترتيب العرض)

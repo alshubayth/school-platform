@@ -594,7 +594,11 @@ function keyFor(it) {
   const k = S.key, model = it && it.model;
   if (k.isPaper) {   // مفتاح الطالب بترتيب ورقته: موضع ← خانة الإجابة الصحيحة
     const pm = permOf(it);
-    return pm ? pm.q.map((qi, pos) => { const a = k.paper.questions[qi].answer; return a == null ? null : pm.o[pos].indexOf(a); }) : [];
+    return pm ? pm.q.map((qi, pos) => {
+      const q = k.paper.questions[qi]; if (q.answer == null) return null;
+      const acc = [q.answer, ...((q.alt || []).filter(a => a !== q.answer))].map(a => pm.o[pos].indexOf(a));
+      return acc.length > 1 ? acc : acc[0];
+    }) : [];
   }
   if (model === MODEL_B && k.models && Array.isArray(k.models.answers_b)) return k.models.answers_b;
   return k.answers || [];
@@ -826,7 +830,7 @@ function paperPayload(scans) {
   const base = { title: k.title, subject_name: canonSubject(k.subject) || null, grade_level: canonGrade(grades.length === 1 ? grades[0] : (gradeLabels[k.grade_level] || '')) || null, item_count: n, students_count: students.length };
   const rd = { students, choiceCounts, itemTypes, reversedOrder: false, source: 'camera', paper: { id: P.id, title: P.title }, ...(pts ? { points: pts } : {}), ...(k.essay_total ? { essayMax: k.essay_total, hasEssay: true } : {}) };
   if (!students.length || !n) return { ...base, key_raw: [], stats: null, raw_data: rd };
-  const keyRaw = rawFromIdx(P.questions.map(q => q.answer), choiceCounts, false);
+  const keyRaw = rawFromIdx(P.questions.map(q => (q.answer == null ? null : (q.alt || []).filter(a => a !== q.answer).length ? [q.answer, ...q.alt.filter(a => a !== q.answer)] : q.answer)), choiceCounts, false);
   const stats = computeExamStats({ itemCount: n, keyRaw, choiceCounts, students, reversedOrder: false, itemTypes, points: pts });
   return { ...base, key_raw: keyRaw, stats, raw_data: rd };
 }

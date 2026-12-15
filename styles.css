@@ -6273,3 +6273,6 @@ body.xl-lock{ overflow:hidden; }
 }
 .xl-dw #qp-back{ display:none; }
 .xl-dw .qp-top{ position:static; margin-top:0; }
+.qp-opt-ed.alt{border-color:#5fb284;background:#f4fbf6;border-style:dashed}
+.qp-alt-t{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#3b6d4f;cursor:pointer;white-space:nowrap;padding:0 4px}
+.qp-alt-t input{width:auto;margin:0}
