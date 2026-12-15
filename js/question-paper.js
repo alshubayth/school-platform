@@ -984,6 +984,7 @@ function setView(v) {
   if (!cur || v === qView) return;
   if (v === 'ld' && !cur.settings.ld) cur.settings.ld = { on: true, id: newId(), questions: [], essays: [] };
   swapLd(cur); qView = v;
+  cur._ldView = v === 'ld';   // الحالة محفوظة على الورقة نفسها حتى لا تنقلب عند إعادة فتح المحرر
 }
 // أسئلة النموذجين بحالتها الأصلية مهما كان النموذج المعروض في المحرر
 function canonParts(p) {
@@ -1270,6 +1271,8 @@ function renderEditor() {
   const p = cur;
   const ro = !canEdit(p);
   const s = p.settings;
+  // لو أُعيد فتح المحرر والورقة معروضة بنموذج الصعوبات نعيدها لحالتها الأصلية قبل أي حفظ
+  if (p._ldView) { swapLd(p); p._ldView = false; }
   qView = 'main';
   // نوع الشبكة يُثبَّت عند فتح الورقة، حتى لا تنقلب المتكيفة إلى الثابتة بعد أول طباعة
   if (!s.grid) s.grid = gridMode(p);
