@@ -43,9 +43,14 @@ export async function openOmrPanel(opts = {}) {
       if (k.created_by === currentUserId) return true;
       const r = S.roles.get(k.created_by);
       if (!k.created_by || !['admin', 'deputy', 'owner'].includes(r) || !sc) return false;
-      const gradeOk = !k.grade_level || sc.grades.has(k.grade_level);
       const subjOk = !!k.subject && sc.subjects.some(x => sc.match(x, k.subject));
-      return gradeOk && subjOk;
+      if (!subjOk) return false;
+      // صفوف النموذج وفصوله المحددة (إن وُجدت)، ويظهر للمعلم إذا كان يدرّس أحد هذه الفصول
+      const ks = k.sections && typeof k.sections === 'object' && !Array.isArray(k.sections) ? k.sections : {};
+      const kg = Array.isArray(ks.grades) && ks.grades.length ? ks.grades : (k.grade_level ? [k.grade_level] : null);
+      const kc = Array.isArray(ks.classes) && ks.classes.length ? ks.classes.map(Number) : (Array.isArray(k.sections) && k.sections.length ? k.sections.map(Number) : null);
+      if (sc.classes.length) return sc.classes.some(c => (!kg || kg.includes(c.grade)) && (!kc || kc.includes(Number(c.section))));
+      return !kg || kg.some(g => sc.grades.has(g));
     });
   }
   renderPanel();
