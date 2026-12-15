@@ -1612,7 +1612,8 @@ function renderQuestions(scrollLast = false) {
           <label class="qp-chk sm"><input type="checkbox" class="qp-fix" data-q="${qi}" ${q.fixOpts ? 'checked' : ''} ${dis}/> ثبّت ترتيب الخيارات (مثل: جميع ما سبق)</label></div>
       </div>`;
     } else {
-      body = `<div class="qp-tf-ed">${(isEn(p) ? ['True ✓', 'False ✗'] : ['صح ✓', 'خطأ ✗']).map((l, oi) => `<label class="qp-tf-opt${q.answer === oi ? ' on' : ''}"><input type="radio" name="qp-ans-${qi}" data-q="${qi}" data-o="${oi}" class="qp-ans" ${q.answer === oi ? 'checked' : ''} ${dis}/> ${l}</label>`).join('')}</div>`;
+      body = `<div class="qp-tf-ed">${(isEn(p) ? ['True ✓', 'False ✗'] : ['صح ✓', 'خطأ ✗']).map((l, oi) => `<label class="qp-tf-opt${q.answer === oi ? ' on' : ''}${q.answer != null && q.answer !== oi && (q.alt || []).includes(oi) ? ' alt' : ''}"><input type="radio" name="qp-ans-${qi}" data-q="${qi}" data-o="${oi}" class="qp-ans" ${q.answer === oi ? 'checked' : ''} ${dis}/> ${l}</label>`).join('')}
+        ${q.answer != null ? `<label class="qp-alt-t" title="تُحتسب الإجابتان صحيحتين"><input type="checkbox" class="qp-alt" data-q="${qi}" data-o="${1 - q.answer}" ${(q.alt || []).includes(1 - q.answer) ? 'checked' : ''} ${dis}/> تُقبل الإجابة الأخرى أيضًا</label>` : ''}</div>`;
     }
     const issues = questionIssues(q);
     return `${head}<div class="qp-q${issues.length ? ' bad' : ''}" data-q="${qi}">
@@ -1697,7 +1698,7 @@ function renderQuestions(scrollLast = false) {
     const q = p.questions[r.dataset.q]; q.answer = Number(r.dataset.o);
     if (Array.isArray(q.alt)) { q.alt = q.alt.filter(a => a !== q.answer); if (!q.alt.length) delete q.alt; }
     markDirty();
-    if (q.type === 'mcq') { renderQuestions(); return; }
+    renderQuestions(); return;
     box.querySelectorAll(`.qp-q[data-q="${r.dataset.q}"] .qp-opt-ed, .qp-q[data-q="${r.dataset.q}"] .qp-tf-opt`).forEach((el, i) => el.classList.toggle('on', i === q.answer));
     refreshCard(r.dataset.q);
   }));
@@ -1707,7 +1708,8 @@ function renderQuestions(scrollLast = false) {
     const set = new Set(Array.isArray(q.alt) ? q.alt : []);
     if (c.checked) set.add(oi); else set.delete(oi);
     if (set.size) q.alt = [...set].sort((a, b) => a - b); else delete q.alt;
-    c.closest('.qp-opt-ed').classList.toggle('alt', c.checked);
+    const host = c.closest('.qp-opt-ed') || c.closest('.qp-q').querySelector(`.qp-tf-opt:nth-of-type(${oi + 1})`);
+    if (host) host.classList.toggle('alt', c.checked);
     markDirty(); refreshCard(c.dataset.q);
   }));
   box.querySelectorAll('.qp-fix').forEach(c => c.addEventListener('change', () => { p.questions[c.dataset.q].fixOpts = c.checked; markDirty(); }));
