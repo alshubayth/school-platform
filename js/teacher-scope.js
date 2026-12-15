@@ -54,7 +54,10 @@ export async function myTeachingScope() {
   const grades = new Set([...classes.values()].map(c => c.grade));
   (ts || []).forEach(t => { if (t.grade_level) grades.add(t.grade_level); });
   const subjects = [...new Set([...rows.map(r => r.subject_name), ...(ts || []).map(t => t.subjects && t.subjects.name)].filter(Boolean))];
-  cache = { uid: currentUserId, classes: [...classes.values()], grades, subjects };
+  // الفصول مع مادتها (للتحقق من أن المعلم يدرّس مادة بعينها في فصل بعينه)
+  const lessons = rows.map(r => ({ grade: r.grade_level, section: parseInt(r.class_section, 10) || 0, subject: r.subject_name })).filter(x => x.grade && x.section);
+  const subjGrades = (ts || []).filter(t => t.grade_level && t.subjects && t.subjects.name).map(t => ({ grade: t.grade_level, subject: t.subjects.name }));
+  cache = { uid: currentUserId, classes: [...classes.values()], grades, subjects, lessons, subjGrades };
   return cache;
 }
 

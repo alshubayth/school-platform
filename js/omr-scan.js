@@ -42,15 +42,18 @@ export async function openOmrPanel(opts = {}) {
     S.keys = S.keys.filter(k => {
       if (k.created_by === currentUserId) return true;
       const r = S.roles.get(k.created_by);
-      if (!k.created_by || !['admin', 'deputy', 'owner'].includes(r) || !sc) return false;
-      const subjOk = !!k.subject && sc.subjects.some(x => sc.match(x, k.subject));
-      if (!subjOk) return false;
+      // اختبارات المعلمين الآخرين لا تظهر؛ وما أعدّته الإدارة (أو حساب لا يُقرأ دوره مثل المالك) يظهر حسب المادة والفصول
+      if (!k.created_by || r === 'teacher' || !sc || !k.subject) return false;
+      // اختبارات نافس مشتركة لكل معلمي الصف
+      if (k.exam_kind === 'nafes' || k.subject === 'نافس') return !k.grade_level || sc.grades.has(k.grade_level);
       // صفوف النموذج وفصوله المحددة (إن وُجدت)، ويظهر للمعلم إذا كان يدرّس أحد هذه الفصول
       const ks = k.sections && typeof k.sections === 'object' && !Array.isArray(k.sections) ? k.sections : {};
       const kg = Array.isArray(ks.grades) && ks.grades.length ? ks.grades : (k.grade_level ? [k.grade_level] : null);
       const kc = Array.isArray(ks.classes) && ks.classes.length ? ks.classes.map(Number) : (Array.isArray(k.sections) && k.sections.length ? k.sections.map(Number) : null);
-      if (sc.classes.length) return sc.classes.some(c => (!kg || kg.includes(c.grade)) && (!kc || kc.includes(Number(c.section))));
-      return !kg || kg.some(g => sc.grades.has(g));
+      const mine = (sc.lessons || []).filter(c => sc.match(c.subject, k.subject));
+      if (mine.length) return mine.some(c => (!kg || kg.includes(c.grade)) && (!kc || kc.includes(Number(c.section))));
+      // بلا جدول للمادة: نعتمد على تخصصات المعلم (المادة والصف)
+      return (sc.subjGrades || []).some(t => sc.match(t.subject, k.subject) && (!kg || kg.includes(t.grade)));
     });
   }
   renderPanel();
