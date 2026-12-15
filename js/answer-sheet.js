@@ -959,6 +959,20 @@ async function saveKey() {
   }
 }
 
+// فتح مفتاح بعينه للتعديل (من مكتبة الاختبارات)
+export async function openKeyById(id) {
+  initAnswerSheetCard();
+  if ($('as-body') && $('as-body').classList.contains('hidden') && $('as-toggle-btn')) $('as-toggle-btn').click();
+  await refreshSavedKeysList();
+  const k = savedKeys.find(x => x.id === id);
+  if (!k) return false;
+  if ($('as-saved-keys')) $('as-saved-keys').value = id;
+  loadKeyIntoForm(k);
+  updateLimitHint(); refreshScopeControls(); renderDistribution(); renderPreview(); renderKeyGrid();
+  keyStatusMsg(`تم فتح "${k.title}" للتعديل - الحفظ يحدّث هذا الاختبار.`);
+  return true;
+}
+
 function loadKeyIntoForm(k) {
   // أول شيء: ربط النموذج بالمفتاح المختار، حتى لو تعثّر تعبئة أي حقل لاحقًا لا يُحفظ التعديل على مفتاح سابق
   currentKeyId = k.id;

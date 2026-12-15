@@ -1007,6 +1007,20 @@ async function loadSupportMap() {
   return supportMap;
 }
 
+// مكتبة الاختبارات: تعديل بيانات الورقة (المادة/الصف/النوع) مع الحفاظ على حالة النشر
+export function paperMetaPatch(p, ch) {
+  const patch = { ...ch, updated_at: new Date().toISOString() };
+  if (pubState(p) === 'published') patch.settings = { ...(p.settings || {}), pubSig: contentSig({ ...p, ...ch }) };
+  return patch;
+}
+// فتح ورقة بعينها في المحرر (من مكتبة الاختبارات)
+export async function openPaperById(id) {
+  if (cur && qView === 'ld') setView('main');
+  cur = null; dirty = false;
+  try { sessionStorage.setItem('qp-open', id); } catch (e) { /* التخزين ممنوع */ }
+  await renderList();
+}
+
 export async function openQuestionPapers() {
   const root = $('qp-root');
   if (!root) return;
@@ -1188,7 +1202,7 @@ async function renderList() {
 const GSHORT = { first_intermediate: 'أول متوسط', second_intermediate: 'ثاني متوسط', third_intermediate: 'ثالث متوسط' };
 const PEN = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 /* أسماء المواد الرسمية: يُوحَّد ما يكتبه المعلم («علوم»، «English»...) على الاسم الرسمي، ويُستنتج من العنوان إن تُرك فارغًا */
-const SUBJECTS = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'الدراسات الإسلامية', 'الدراسات الاجتماعية', 'المهارات الرقمية', 'التفكير الناقد', 'المهارات الحياتية والأسرية', 'التربية الفنية', 'التربية البدنية'];
+export const SUBJECTS = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'الدراسات الإسلامية', 'الدراسات الاجتماعية', 'المهارات الرقمية', 'التفكير الناقد', 'المهارات الحياتية والأسرية', 'التربية الفنية', 'التربية البدنية'];
 const normAr = t => String(t || '').toLowerCase().replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/(^|\s)ال/g, '$1').replace(/\s+/g, ' ').trim();
 const SUBJ_HINTS = [
   ['اللغة الإنجليزية', /english|انجليز|انقليز|إنجليز/i], ['اللغة العربية', /عربي|لغتي|نحو|قراءه|ادب/], ['الرياضيات', /رياضيات|math/i],

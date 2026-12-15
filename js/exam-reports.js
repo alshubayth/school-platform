@@ -91,7 +91,7 @@ function renderSectionHead() {
     <div class="er-sec-top"><div><span>${I.d}</span></div>
       <nav class="er-sec-nav" aria-label="مراحل الاختبار">${['prep', 'grade', 'results'].map(k => `<button type="button" data-sec="${k}" class="${k === SECTION ? 'on' : ''}"><i>${'١٢٣'[SEC_INFO[k].n - 1]}</i>${SEC_INFO[k].t}</button>`).join('<em>←</em>')}</nav></div>
     ${I.steps.length ? `<ol class="er-sec-steps">${I.steps.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}
-    ${SECTION === 'prep' ? `<div class="seg-tabs er-sec-tabs" role="tablist"><button type="button" data-prep="sheet" class="${PREP_TAB === 'sheet' ? 'active' : ''}">ورقة إجابة ونموذج إجابة</button><button type="button" data-prep="paper" class="${PREP_TAB === 'paper' ? 'active' : ''}">ورقة أسئلة مع التظليل</button></div>` : ''}
+    ${SECTION === 'prep' ? `<div class="seg-tabs er-sec-tabs" role="tablist"><button type="button" data-prep="library" class="${PREP_TAB === 'library' ? 'active' : ''}">مكتبة الاختبارات</button><button type="button" data-prep="sheet" class="${PREP_TAB === 'sheet' ? 'active' : ''}">ورقة إجابة ونموذج إجابة</button><button type="button" data-prep="paper" class="${PREP_TAB === 'paper' ? 'active' : ''}">ورقة أسئلة مع التظليل</button></div>` : ''}
     ${SECTION === 'grade' ? `<div class="er-methods">${methods.map(([k, ic, t, d]) => `<button type="button" data-method="${k}" class="${GRADE_METHOD === k ? 'on' : ''}"><span class="ic">${ic}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>
       ${GRADE_METHOD === 'manual' ? '<p class="er-sec-hint">اختر الاختبار من القائمة، ثم اضغط «إضافة ورقة» لإدخال إجابات الطالب كما ظلّلها في ورقته.</p>' : ''}` : ''}
   </div>`;
@@ -110,7 +110,7 @@ function applySection(route = false) {
     if (GRADE_METHOD === 'camera') setMode('camera', false);
     else { setMode('reports', false); if (GRADE_METHOD === 'upload') openUpload(true); else { openUpload(false); loadSavedList(); } }
   } else { setMode('reports', false); openUpload(false); }
-  if (route) setSubRoute(SECTION === 'prep' ? (PREP_TAB === 'paper' ? 'paper' : null) : SECTION === 'grade' ? (GRADE_METHOD === 'camera' ? null : GRADE_METHOD) : null, true);
+  if (route) setSubRoute(SECTION === 'prep' ? (PREP_TAB === 'sheet' ? null : PREP_TAB) : SECTION === 'grade' ? (GRADE_METHOD === 'camera' ? null : GRADE_METHOD) : null, true);
 }
 // بعد الحفظ في قسم التصحيح: النتيجة تُفتح في «النتائج والتقارير»
 async function goToResults(id = null) {
@@ -128,7 +128,7 @@ export async function loadExamReportsModule(sub = null, section = 'results') {
     return openTile(key, null, sub === 'paper' ? 'paper' : null);
   }
   SECTION = section;
-  if (section === 'prep') PREP_TAB = sub === 'paper' ? 'paper' : 'sheet';
+  if (section === 'prep') PREP_TAB = sub === 'paper' ? 'paper' : sub === 'library' ? 'library' : 'sheet';
   if (section === 'grade') GRADE_METHOD = sub === 'upload' || sub === 'manual' ? sub : 'camera';
   if (section === 'grade' && GRADE_METHOD === 'upload' && isTeacherView()) GRADE_METHOD = 'camera';
   document.getElementById('er-detail-view').classList.add('hidden');
@@ -192,6 +192,8 @@ function setMode(mode, route = true) {
   document.getElementById('er-mode-sheet').classList.toggle('hidden', mode !== 'sheet');
   document.getElementById('er-mode-camera').classList.toggle('hidden', mode !== 'camera');
   document.getElementById('er-mode-paper').classList.toggle('hidden', mode !== 'paper');
+  const lib = document.getElementById('er-mode-library'); if (lib) lib.classList.toggle('hidden', mode !== 'library');
+  if (mode === 'library') import('./exam-library.js?v=' + ASSET_VERSION).then(m => m.renderExamLibrary());
   if (mode === 'paper') import('./question-paper.js?v=' + ASSET_VERSION).then(m => m.openQuestionPapers());
   if (mode === 'sheet' && document.getElementById('as-body').classList.contains('hidden')) document.getElementById('as-toggle-btn').click();
   if (mode === 'camera') openCameraMode();
