@@ -1333,6 +1333,7 @@ function goStep(n) {
 export function initAnswerSheetCard() {
   if (asInitialized) { renderPreview(); return; }
   asInitialized = true;
+  if ($('as-kind') && !$('as-kind').options.length) $('as-kind').innerHTML = kindOptions('');
   document.querySelectorAll('#as-steps button').forEach(b => b.addEventListener('click', () => goStep(+b.dataset.step)));
   $('as-next').addEventListener('click', () => goStep(asStep + 1));
   $('as-prev').addEventListener('click', () => showStep(asStep - 1));
