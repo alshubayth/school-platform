@@ -10,7 +10,7 @@ import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool,
 import { fetchSavedKeys, sheetGeometry, PAGE, itemKinds, TF_LETTERS } from './answer-sheet.js';
 import { grayFromImageData, findMarkInRegion, locateSheet, readSheet, readBarcode, rectifyToCanvas } from './omr.js';
 import { computeExamStats, gradeWithModels, rawFromIdx, canonSubject, canonGrade } from './exam-reports.js';
-import { kindLabel, reportTypeOf } from './exam-kinds.js';
+import { kindLabel, reportTypeOf, dateLine } from './exam-kinds.js';
 
 const AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -76,7 +76,7 @@ async function loadPaperKeys() {
       if (lp && Object.values(p.perms || {}).some(x => x && x.m === 'ld')) {
         const sp = qp.paperScanSpec(lp);
         out.push({ id: p.settings.ld.id, isPaper: true, isLd: true, paper: lp, spec: sp, alt: null, title: (p.title || 'ورقة أسئلة') + ' — نموذج صعوبات التعلم', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: sp.n, choices: sp.slots,
-          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, date: p.published_at || p.updated_at });
+          lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, created_at: p.created_at, updated_at: p.updated_at });
       }
     });
     return out;
@@ -86,7 +86,7 @@ async function loadPaperKeys() {
       const fits = spec.n <= 10 && p.questions.every(q => q.type === 'tf' || (q.options || []).length <= 3);
       const alt = spec.mode === 'fixed' ? qp.paperScanSpec(p, 'auto') : (fits ? qp.paperScanSpec(p, 'fixed') : null);
       return { id: p.id, isPaper: true, paper: p, spec, alt, title: p.title || 'ورقة أسئلة', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: spec.n, choices: spec.slots,
-        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, date: p.published_at || p.updated_at };
+        lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, created_at: p.created_at, updated_at: p.updated_at };
     }
   } catch (e) { return []; }
 }
@@ -168,9 +168,8 @@ function renderPanel() {
 /* ---------- اختيار الاختبار: بطاقات بدل القائمة المنسدلة ---------- */
 const PK_GRADES = [['first_intermediate', 'أول', 'الأول المتوسط'], ['second_intermediate', 'ثاني', 'الثاني المتوسط'], ['third_intermediate', 'ثالث', 'الثالث المتوسط']];
 const pkGrade = g => PK_GRADES.find(x => x[0] === g) || null;
-const pkDate = (d, long) => { if (!d) return ''; try { return new Date(d).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', long ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
 const pkTitle = k => String(k.title || '').replace(/ — نموذج صعوبات التعلم$/, '');
-const pkWhen = k => new Date(k.date || k.updated_at || 0).getTime();
+const pkWhen = k => new Date(k.updated_at || k.created_at || 0).getTime();
 const pkQ = k => { const n = k.questions || 0; const w = n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`; return w + (k.essay_total ? ' + مقالي' : ''); };
 function pkAvatar(k) { const g = pkGrade(k.grade_level); return `<span class="omr-pk-av ${g ? g[0].split('_')[0] : 'none'}">${g ? g[1] : '—'}<small>${g ? 'متوسط' : 'صف'}</small></span>`; }
 function pkBadges(k) {
@@ -180,8 +179,8 @@ function pkBadges(k) {
 function pickTriggerHtml() {
   const k = S.key;
   if (!k) return `<span class="omr-pk-empty"><b>اختر الاختبار للتصحيح</b><small>${S.keys.length} ${S.keys.length === 1 ? 'اختبار متاح' : 'اختبارات متاحة'} لك</small></span><span class="omr-pk-chev" aria-hidden="true">▾</span>`;
-  const g = pkGrade(k.grade_level), t = S.names.get(k.created_by);
-  return `${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[g ? g[2] : '', t || '', pkDate(k.date || k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span><span class="omr-pk-change">تغيير</span>`;
+  const g = pkGrade(k.grade_level), t = S.names.get(k.created_by) || (k.created_by && k.created_by !== currentUserId ? 'الإدارة' : '');
+  return `${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[g ? g[2] : '', t || '', dateLine(k.created_at, k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span><span class="omr-pk-change">تغيير</span>`;
 }
 function openPicker() {
   const ov = document.createElement('div');
@@ -206,8 +205,8 @@ function openPicker() {
       const ks = S.keys.filter(k => (g ? k.grade_level === g : !pkGrade(k.grade_level)) && match(k)).sort((a, b) => pkWhen(b) - pkWhen(a));
       if (!ks.length) return '';
       return `<div class="omr-pk-gh">${label}<span>${ks.length}</span></div>` + ks.map(k => {
-        const on = S.key && S.key.id === k.id, t = S.names.get(k.created_by);
-        return `<button type="button" class="omr-pk-card${on ? ' on' : ''}" data-id="${esc(k.id)}">${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[t || '', pkDate(k.date || k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span>${on ? '<span class="omr-pk-tick" aria-hidden="true">✓</span>' : ''}</button>`;
+        const on = S.key && S.key.id === k.id, t = S.names.get(k.created_by) || (k.created_by && k.created_by !== currentUserId ? 'الإدارة' : '');
+        return `<button type="button" class="omr-pk-card${on ? ' on' : ''}" data-id="${esc(k.id)}">${pkAvatar(k)}<span class="omr-pk-main"><b>${esc(k.subject ? k.subject + ' · ' : '')}${esc(pkTitle(k))}</b><small>${[t || '', dateLine(k.created_at, k.updated_at)].filter(Boolean).map(esc).join(' · ')}</small><span class="omr-pk-bs">${pkBadges(k)}</span></span>${on ? '<span class="omr-pk-tick" aria-hidden="true">✓</span>' : ''}</button>`;
       }).join('');
     }).join('');
     list.innerHTML = html || '<div class="omr-pk-none">لا توجد اختبارات مطابقة للبحث.</div>';

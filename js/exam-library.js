@@ -5,7 +5,7 @@
  * ========================================================================= */
 import { sb, currentUserId, currentProfile, gradeLabels, ASSET_VERSION } from './core.js';
 import { fetchSavedKeys } from './answer-sheet.js';
-import { EXAM_KINDS, kindLabel } from './exam-kinds.js';
+import { EXAM_KINDS, kindLabel, dateLine } from './exam-kinds.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +18,6 @@ const L = { rows: [], drafts: new Map(), names: new Map(), f: { q: '', type: 'al
 
 const qpMod = () => import('./question-paper.js?v=' + ASSET_VERSION);
 const autoKeyTitle = (subject, grade) => `اختبار ${subject === NAFES ? 'نافس' : subject}${grade ? ' - ' + (gradeLabels[grade] || grade) : ''}`;
-const fmtDate = d => { try { return new Date(d).toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long' }); } catch (e) { return ''; } };
 const qCount = n => (n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : n >= 3 && n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`);
 
 async function load() {
@@ -28,14 +27,14 @@ async function load() {
   const mgr = isManager();
   const keys = (keysRes.data || []).map(k => ({
     type: 'key', id: k.id, raw: k, title: k.title || 'نموذج إجابة', subject: k.subject || '', grade_level: k.grade_level || '',
-    exam_kind: k.exam_kind || '', created_by: k.created_by, date: k.updated_at,
+    exam_kind: k.exam_kind || '', created_by: k.created_by, created_at: k.created_at, date: k.updated_at,
     info: `نموذج إجابة · ${qCount(k.questions || 0)}${k.essay_total ? ' + مقالي' : ''}`, printed: 0,
   }));
   const papers = (papersRes.data || []).filter(p => !(p.settings && p.settings.mergedInto)).map(p => {
     const mcq = (p.questions || []).length, ess = ((p.settings || {}).essays || []).length;
     return {
       type: 'paper', id: p.id, raw: p, title: p.title || 'ورقة أسئلة', subject: p.subject || '', grade_level: p.grade_level || '',
-      exam_kind: p.exam_kind || '', created_by: p.created_by, date: p.published_at || p.updated_at,
+      exam_kind: p.exam_kind || '', created_by: p.created_by, created_at: p.created_at, date: p.updated_at,
       info: `ورقة أسئلة · ${qCount(mcq)}${ess ? ' + مقالي' : ''}${(p.settings && p.settings.ld && (p.settings.ld.questions || []).length) ? ' · فيها نموذج صعوبات' : ''}`,
       printed: Object.keys(p.perms || {}).length,
     };
@@ -79,7 +78,7 @@ function rowHtml(r) {
     <div class="xl-c"><span class="xl-lbl">المادة</span>${nafes ? '<span class="xl-fixed">نافس</span>' : `<select data-f="subject"${dis}>${subjOpts(s)}</select>`}</div>
     <div class="xl-c"><span class="xl-lbl">الصف</span><select data-f="grade_level"${dis}><option value="">—</option>${GRADES.map(x => `<option value="${x}"${g === x ? ' selected' : ''}>${GSHORT[x]} متوسط</option>`).join('')}</select></div>
     <div class="xl-c"><span class="xl-lbl">النوع</span>${nafes ? '<span class="xl-fixed k-nafes">نافس</span>' : `<select data-f="exam_kind" class="${k ? 'k-' + esc(k) : 'nokind'}"${dis}><option value="">— اختر —</option>${EXAM_KINDS.map(([v, t]) => `<option value="${v}"${k === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`}</div>
-    <div class="xl-c xl-who"><span class="xl-lbl">المعلم</span>${esc(shortName(r.created_by))}<small>${esc(fmtDate(r.date))}</small></div>
+    <div class="xl-c xl-who"><span class="xl-lbl">المعلم</span>${esc(shortName(r.created_by))}<small>${esc(dateLine(r.created_at, r.date))}</small></div>
     <div class="xl-act">${dirty ? '<span class="xl-mod">معدّل</span>' : ''}<button type="button" class="xl-open">${ed ? 'فتح' : 'عرض'}</button></div>
   </div>`;
 }

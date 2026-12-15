@@ -776,7 +776,7 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto
  * ========================================================================= */
 export async function fetchPapers() {
   const { data, error } = await readScopedBySchool(scoped => {
-    let q = sb.from('exam_papers').select('id, title, subject, grade_level, exam_kind, questions, settings, perms, created_by, updated_at, published_at, published_by');
+    let q = sb.from('exam_papers').select('id, title, subject, grade_level, exam_kind, questions, settings, perms, created_by, created_at, updated_at, published_at, published_by');
     if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
     return q.order('updated_at', { ascending: false });
   });
