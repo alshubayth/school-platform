@@ -1934,6 +1934,11 @@ async function loadPeriodicData(reportId) {
   scored.forEach(x => { if (x.gl && x.section) { const k = x.gl + '|' + Number(x.section); secCount.set(k, (secCount.get(k) || 0) + 1); } });
   const pairs = new Set([...secCount].filter(([k, n]) => (repGl ? k.startsWith(repGl + '|') : n >= 3)).map(([k]) => k));
   const present = new Set(scored.map(x => x.id));
+  // ورقة أسئلة بنموذجين (عام وصعوبات تعلم): من صُحّح في تقرير النموذج الآخر ليس غائبًا
+  if (rd.paper && rd.paper.id) {
+    const { data: sib } = await sb.from('exam_reports').select('id, raw_data').eq('raw_data->paper->>id', rd.paper.id).neq('id', rep.id);
+    (sib || []).forEach(o => ((o.raw_data || {}).students || []).forEach(st => { const id = String(st.id || '').trim(); if (id) present.add(id); }));
+  }
   const absent = platList.filter(p => pairs.has(p.grade_level + '|' + Number(p.class_section)) && !present.has(String(p.national_id).trim()))
     .map(p => ({ id: String(p.national_id).trim(), name: p.full_name, gl: p.grade_level, grade: gradeLabels[p.grade_level] || '', section: String(p.class_section), absent: true }));
   // المعلم: فصوله بس
