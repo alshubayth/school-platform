@@ -4,6 +4,7 @@
  * ← الملاحظون والمناوبات ← لجان الطلاب ← المراجعة وطباعة النشرة.
  * الفترة مسودة حتى تُفعَّل؛ والتفعيل في الخطوة الأخيرة.
  * ========================================================================= */
+import { subjectMatches } from './teacher-scope.js';
 import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles } from './core.js';
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -225,6 +226,7 @@ function drawWizard() {
   const pane = $('xs-pane');
   if (X.step === 1) drawStep1(pane);
   else if (X.step === 2) drawStep2(pane);
+  else if (X.step === 3) drawStep3(pane);
   else drawLater(pane);
 }
 
@@ -425,6 +427,173 @@ function drawStep2(pane) {
   });
 }
 
+/* ---------- الخطوة ٣: جدول الاختبارات والأسئلة ---------- */
+const GR = ['first_intermediate', 'second_intermediate', 'third_intermediate'];
+const GL = { first_intermediate: 'الأول المتوسط', second_intermediate: 'الثاني المتوسط', third_intermediate: 'الثالث المتوسط' };
+const SUBJ = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'الدراسات الإسلامية', 'الدراسات الاجتماعية', 'المهارات الرقمية', 'التفكير الناقد', 'المهارات الحياتية والأسرية', 'التربية الفنية', 'التربية البدنية'];
+const SLOTN = ['الأولى', 'الثانية'];
+const shortN = n => { const p = String(n || '').trim().split(/\s+/); return p.length > 2 ? `${p[0]} ${p[p.length - 1]}` : p.join(' '); };
+const activeDays = () => { const p = X.period, pl = normPlan(p.day_plan); return workDays(p.start_date, p.end_date || p.start_date).filter(d => !pl.days_off.includes(d)); };
+
+async function loadStep3() {
+  const [ses, asg, subs, sch] = await Promise.all([
+    scoped('exam_sessions', 'id, exam_date, slot, start_time, subjects', q => q.eq('period_id', X.period.id)),
+    scoped('exam_subject_assignments', 'id, subject_id, grade_level, responsible_teacher_id', q => q.eq('period_id', X.period.id)),
+    sb.from('subjects').select('id, name'),
+    scoped('class_schedules', 'teacher_id, teacher_name, grade_level, subject_name'),
+  ]);
+  X.sessions = ses.data || [];
+  X.assign = asg.data || [];
+  X.subjects = subs.data || [];
+  // من يدرّس كل مادة في كل صف (من الجدول المدرسي) لاقتراح المكلّف بالأسئلة
+  X.teach = new Map();
+  (sch.data || []).forEach(r => {
+    const t = r.teacher_id ? X.staff.find(s => s.id === r.teacher_id) : X.staff.find(s => s.full_name === r.teacher_name);
+    if (!t || !r.subject_name || !r.grade_level) return;
+    const sj = SUBJ.find(x => subjectMatches(r.subject_name, x)); if (!sj) return;
+    const k = sj + '|' + r.grade_level;
+    if (!X.teach.has(k)) X.teach.set(k, new Map());
+    X.teach.get(k).set(t.id, (X.teach.get(k).get(t.id) || 0) + 1);
+  });
+  // مسودة الجدول من الجلسات المحفوظة
+  X.grid = {};
+  X.sessions.forEach(x => { X.grid[x.exam_date + '|' + x.slot] = { ...(x.subjects || {}) }; });
+}
+
+async function drawStep3(pane) {
+  pane.innerHTML = '<div class="xs-loading">جارٍ التحميل...</div>';
+  if (!X.period.start_date) { pane.innerHTML = `<div class="xs-soon">حدّد تاريخ الفترة في الخطوة الأولى أولًا.<br><button type="button" class="btn-secondary xs-prev" data-n="1">بيانات الفترة</button></div>`; pane.querySelector('.xs-prev').onclick = () => { X.step = 1; drawWizard(); }; return; }
+  if (!X.grid || X._gridFor !== X.period.id) { await loadStep3(); X._gridFor = X.period.id; }
+  drawStep3Body(pane);
+}
+
+// المواد المجدولة لكل صف (مادة ← أول جلسة لها)
+function scheduled() {
+  const out = new Map();
+  activeDays().forEach(d => { const c = dayConf(X.period.day_plan, d); for (let n = 1; n <= c.n; n++) { const g = X.grid[d + '|' + n] || {}; GR.forEach(gr => { if (g[gr]) { const k = g[gr] + '|' + gr; if (!out.has(k)) out.set(k, { subject: g[gr], grade: gr, date: d, slot: n }); } }); } });
+  return out;
+}
+
+function drawStep3Body(pane) {
+  const p = X.period, days = activeDays(), setup = p.setup || {};
+  const sch = scheduled();
+  const dup = new Set(); { const seen = new Map(); days.forEach(d => { const c = dayConf(p.day_plan, d); for (let n = 1; n <= c.n; n++) GR.forEach(gr => { const v = (X.grid[d + '|' + n] || {})[gr]; if (!v) return; const k = v + '|' + gr; if (seen.has(k)) { dup.add(k); } else seen.set(k, 1); }); }); }
+  const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
+  const printDays = setup.print_days || {};
+  const pairs = setup.review_pairs || [];
+  const sjOpts = (v) => `<option value="">—</option>${SUBJ.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
+  const tOpts = (sj, gr, cur) => {
+    const tm = X.teach.get(sj + '|' + gr) || new Map(), top = [...tm.keys()];
+    const rest = X.staff.filter(s => !tm.has(s.id));
+    return `<option value="">— اختر المعلم —</option>${top.length ? `<optgroup label="يدرّس المادة لهذا الصف">${top.map(id => `<option value="${id}" ${id === cur ? 'selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</optgroup>` : ''}<optgroup label="بقية المعلمين">${rest.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</optgroup>`;
+  };
+  const rowsQ = [...sch.values()].sort((a, b) => SUBJ.indexOf(a.subject) - SUBJ.indexOf(b.subject) || GR.indexOf(a.grade) - GR.indexOf(b.grade));
+  const subjList = [...new Set(rowsQ.map(r => r.subject))];
+  pane.innerHTML = `
+    <div class="xs-h"><h4>جدول الاختبارات</h4><p>اختر مادة كل صف في كل فترة. الأوقات من اليوم الاختباري في الخطوة الأولى، ويُبنى عليه توزيع الملاحظين وغياب المواد.</p></div>
+    <div class="xs-st3"><div class="xs-sr hd"><span>اليوم</span><span>الفترة</span>${GR.map(g => `<span>${GL[g]}</span>`).join('')}</div>
+    ${days.map(d => { const c = dayConf(p.day_plan, d); return c.slots.map((sl, i) => { const n = i + 1, g = X.grid[d + '|' + n] || {}, end = toTime(toMin(sl.start) + sl.minutes);
+      return `<div class="xs-sr ${i ? 'cont' : ''}" data-k="${d}|${n}">
+        <span class="xs-dn">${i ? '' : `<b>${esc(dayName(d))}</b><small>${esc(hijri(d))}</small>`}</span>
+        <span class="xs-sl"><b>${c.n > 1 ? SLOTN[i] : 'الاختبار'}</b><small>${esc(t12(sl.start))} – ${esc(t12(end))}</small></span>
+        ${GR.map(gr => `<select class="xs-sj ${g[gr] && dup.has(g[gr] + '|' + gr) ? 'dup' : ''}" data-g="${gr}">${sjOpts(g[gr] || '')}</select>`).join('')}</div>`; }).join(''); }).join('')}
+    </div>
+    ${dup.size ? `<p class="xs-warn">مادة مكررة لنفس الصف: ${[...dup].map(k => { const [sj, gr] = k.split('|'); return esc(sj) + ' (' + GL[gr] + ')'; }).join('، ')}</p>` : ''}
+    <p class="xs-note">${GR.map(gr => { const n = rowsQ.filter(r => r.grade === gr).length; return `${GL[gr]}: ${n === 0 ? 'لا توجد مواد' : n === 1 ? 'مادة واحدة' : n === 2 ? 'مادتان' : n + (n <= 10 ? ' مواد' : ' مادة')}`; }).join(' · ')}</p>
+
+    <div class="xs-h sub"><h4>المكلّفون بإعداد الأسئلة</h4><p>المعلم المسؤول عن أسئلة كل مادة وتصويرها وتسليمها. يظهر في القائمة أولًا من يدرّس المادة لهذا الصف حسب الجدول المدرسي.</p></div>
+    ${rowsQ.length ? `<div class="xs-qt"><div class="xs-qr hd"><span>المادة</span><span>الصف</span><span>موعد الاختبار</span><span>المعلم المكلّف</span></div>
+      ${rowsQ.map(r => { const a = asgFor(r.subject, r.grade); return `<div class="xs-qr" data-sj="${esc(r.subject)}" data-g="${r.grade}"><b>${esc(r.subject)}</b><span>${GL[r.grade]}</span><small>${esc(dayName(r.date))} ${esc(hijri(r.date).replace(/\s*\d{4}.*$/, ''))} · ${dayConf(p.day_plan, r.date).n > 1 ? 'الفترة ' + SLOTN[r.slot - 1] : ''}</small><select class="xs-qtch">${tOpts(r.subject, r.grade, a && a.responsible_teacher_id)}</select></div>`; }).join('')}</div>
+      <button type="button" class="text-action-btn" id="xs-q-auto">تعبئة تلقائية من الجدول المدرسي (للخانات الفارغة)</button>` : '<p class="xs-note">اختر المواد في الجدول أعلاه لتظهر هنا.</p>'}
+
+    <div class="xs-h sub"><h4>تصوير الأسئلة وتسليمها</h4><p>يوم تصوير أسئلة كل مادة، وآخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة.</p></div>
+    <div class="xs-grid"><label class="xs-f"><span>آخر موعد لتسليم الأسئلة</span><input type="date" id="xs-qdl" value="${esc(setup.q_deadline || '')}"><small>${setup.q_deadline ? esc(hijri(setup.q_deadline)) : ''}</small></label>
+      <label class="xs-f"><span>المسؤول عن استلام المظاريف</span><select id="xs-env">${`<option value="">—</option>` + X.staff.filter(s => s.role !== 'teacher').concat(X.staff.filter(s => s.role === 'teacher')).map(s => `<option value="${s.id}" ${s.id === setup.envelopes_to ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</select></label></div>
+    ${subjList.length ? `<div class="xs-pd">${subjList.map(sj => `<label class="xs-pdi"><b>${esc(sj)}</b><input type="date" class="xs-pdd" data-sj="${esc(sj)}" value="${esc(printDays[sj] || '')}"><small>${printDays[sj] ? esc(dayName(printDays[sj]) + ' ' + hijri(printDays[sj])) : ''}</small></label>`).join('')}</div>` : ''}
+
+    <div class="xs-h sub"><h4>لجان مراجعة التصحيح</h4><p>كل معلم ومن يراجع تصحيحه. يكتب المصحح والمراجع اسميهما ويوقعان على ورقة إجابة الطالب.</p></div>
+    <div class="xs-pairs" id="xs-pairs">${pairs.map((pr, i) => `<div class="xs-pair" data-i="${i}"><span><small>المعلم</small><b>${esc(nameOf(pr.t))}</b></span><i>←</i><span><small>المراجع</small><b>${esc(nameOf(pr.r))}</b></span><button type="button" class="xs-mx" data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="xs-note">لا توجد أزواج بعد.</p>'}</div>
+    <div class="xs-add"><input id="xs-pt" list="xs-staff3" placeholder="المعلم"><input id="xs-pr" list="xs-staff3" placeholder="المراجع"><button type="button" class="btn-secondary" id="xs-padd">إضافة</button></div>
+    <datalist id="xs-staff3">${X.staff.map(s => `<option value="${esc(s.full_name)}">`).join('')}</datalist>
+    <button type="button" class="text-action-btn" id="xs-pauto">اقتراح تلقائي: كل معلم يراجعه زميل يدرّس المادة نفسها</button>
+    ${footer(3)}`;
+
+  // الجدول
+  pane.querySelectorAll('.xs-sr[data-k]').forEach(row => row.querySelectorAll('.xs-sj').forEach(sel => sel.onchange = () => {
+    const k = row.dataset.k; X.grid[k] = { ...(X.grid[k] || {}), [sel.dataset.g]: sel.value }; if (!sel.value) delete X.grid[k][sel.dataset.g];
+    drawStep3Body(pane);
+  }));
+  // المكلّفون: تُحفظ مباشرة
+  const saveAsg = async (sj, gr, tid) => {
+    let sid = (X.subjects.find(x => x.name === sj) || {}).id;
+    if (!sid) { const { data, error } = await sb.from('subjects').insert({ name: sj }).select('id, name').single(); if (error) { alert(error.message); return; } X.subjects.push(data); sid = data.id; }
+    const a = X.assign.find(x => x.subject_id === sid && x.grade_level === gr);
+    if (!tid) { if (a) { await sb.from('exam_subject_assignments').delete().eq('id', a.id); X.assign = X.assign.filter(x => x !== a); } return; }
+    if (a) { const { error } = await sb.from('exam_subject_assignments').update({ responsible_teacher_id: tid }).eq('id', a.id); if (!error) a.responsible_teacher_id = tid; else alert(error.message); return; }
+    const { data, error } = await writeWithSchool(extra => sb.from('exam_subject_assignments').insert({ period_id: X.period.id, subject_id: sid, grade_level: gr, responsible_teacher_id: tid, ...extra }).select('id, subject_id, grade_level, responsible_teacher_id').single());
+    if (error) alert('تعذر الحفظ: ' + error.message); else X.assign.push(data);
+  };
+  pane.querySelectorAll('.xs-qr[data-sj]').forEach(r => { r.querySelector('.xs-qtch').onchange = e => saveAsg(r.dataset.sj, r.dataset.g, e.target.value); });
+  const qa = $('xs-q-auto'); if (qa) qa.onclick = async () => {
+    for (const r of rowsQ) { if (asgFor(r.subject, r.grade)) continue; const tm = X.teach.get(r.subject + '|' + r.grade); if (!tm || !tm.size) continue; const best = [...tm.entries()].sort((a, b) => b[1] - a[1])[0][0]; await saveAsg(r.subject, r.grade, best); }
+    drawStep3Body(pane);
+  };
+  // التصوير
+  const saveSetup = async patch => savePeriod({ setup: { ...(X.period.setup || {}), ...patch } });
+  pane.querySelectorAll('.xs-pdd').forEach(i => i.onchange = async () => { const pd = { ...((X.period.setup || {}).print_days || {}) }; if (i.value) pd[i.dataset.sj] = i.value; else delete pd[i.dataset.sj]; await saveSetup({ print_days: pd }); drawStep3Body(pane); });
+  $('xs-qdl').onchange = async e => { await saveSetup({ q_deadline: e.target.value || null }); drawStep3Body(pane); };
+  $('xs-env').onchange = async e => { await saveSetup({ envelopes_to: e.target.value || null }); };
+  // أزواج المراجعة
+  const byName = n => X.staff.find(s => s.full_name === n.trim());
+  $('xs-padd').onclick = async () => {
+    const t = byName($('xs-pt').value), r = byName($('xs-pr').value);
+    if (!t || !r) { alert('اختر المعلم والمراجع من القائمة'); return; }
+    if (t.id === r.id) { alert('المراجع لا يكون المعلم نفسه'); return; }
+    await saveSetup({ review_pairs: [...pairs.filter(x => x.t !== t.id), { t: t.id, r: r.id }] }); drawStep3Body(pane);
+  };
+  pane.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await saveSetup({ review_pairs: pairs.filter((_, i) => i !== +b.dataset.del) }); drawStep3Body(pane); });
+  $('xs-pauto').onclick = async () => {
+    // معلمو كل مادة (من الجدول المدرسي) يراجع بعضهم بعضًا بالتدوير
+    const has = new Set(pairs.map(x => x.t)), add = [];
+    SUBJ.forEach(sj => {
+      const ids = [...new Set(GR.flatMap(gr => [...((X.teach.get(sj + '|' + gr) || new Map()).keys())]))].filter(id => !has.has(id));
+      if (ids.length < 2) return;
+      ids.forEach((id, i) => { add.push({ t: id, r: ids[(i + 1) % ids.length] }); has.add(id); });
+    });
+    if (!add.length) { alert('لا توجد مواد يدرّسها أكثر من معلم دون أزواج'); return; }
+    await saveSetup({ review_pairs: [...pairs, ...add] }); drawStep3Body(pane);
+  };
+  bindFooter(pane, async () => {
+    if (dup.size) return 'أزل المواد المكررة أولًا';
+    const err = await saveSessions(); if (err) return err;
+    const missing = rowsQ.filter(r => !asgFor(r.subject, r.grade));
+    if (missing.length && !confirm(`لم يُحدَّد المكلّف بالأسئلة لـ ${missing.length} ${missing.length <= 10 ? 'مواد' : 'مادة'}. المتابعة على أي حال؟`)) return 'أكمل المكلّفين بالأسئلة';
+    return (await savePeriod({ setup: markDone(3) })) ? null : 'تعذر الحفظ';
+  });
+}
+
+// حفظ الجدول في جلسات الاختبار (تُستخدم في توزيع الملاحظين ولجنتي اليوم)
+async function saveSessions() {
+  const p = X.period, want = [];
+  activeDays().forEach(d => { const c = dayConf(p.day_plan, d); c.slots.forEach((sl, i) => { const subjects = { ...(X.grid[d + '|' + (i + 1)] || {}) }; if (Object.keys(subjects).length) want.push({ exam_date: d, slot: i + 1, start_time: sl.start, subjects }); }); });
+  const key = x => x.exam_date + '|' + x.slot;
+  const gone = X.sessions.filter(x => !want.some(w => key(w) === key(x)));
+  if (gone.length) {
+    const { data: pr } = await scoped('exam_proctors', 'session_id', q => q.in('session_id', gone.map(g => g.id)));
+    if (pr && pr.length && !confirm(`سيُحذف ${gone.length} ${gone.length <= 10 ? 'جلسات' : 'جلسة'} من الجدول، ومعها ${pr.length} تكليف ملاحظة. المتابعة؟`)) return 'لم يُحفظ الجدول';
+    for (const g of gone) { const { error } = await sb.from('exam_sessions').delete().eq('id', g.id); if (error) return 'تعذر الحذف: ' + error.message; }
+  }
+  for (const w of want) {
+    const ex = X.sessions.find(x => key(x) === key(w));
+    const { error } = ex ? await sb.from('exam_sessions').update({ start_time: w.start_time, subjects: w.subjects }).eq('id', ex.id)
+      : await writeWithSchool(extra => sb.from('exam_sessions').insert({ ...w, period_id: p.id, ...extra }));
+    if (error) return 'تعذر حفظ الجدول: ' + error.message;
+  }
+  const { data } = await scoped('exam_sessions', 'id, exam_date, slot, start_time, subjects', q => q.eq('period_id', p.id));
+  X.sessions = data || [];
+  return null;
+}
+
 /* ---------- الخطوات القادمة ---------- */
 function drawLater(pane) {
   const n = X.step, [t] = STEPS[n - 1];
@@ -523,6 +692,24 @@ function injectCss() {
 .xs-tg + .xs-tg{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--xs-b); }
 .xs-tgh{ font-size:12.5px; font-weight:800; color:#633806; background:#FAEEDA; border-radius:8px; padding:5px 10px; margin:6px 0 4px; display:inline-block; }
 @media (max-width:820px){ .xs-dt{ overflow-x:auto; } .xs-dr{ min-width:680px; } }
+.xs-st3{ border:1.5px solid var(--xs-b); border-radius:14px; overflow:hidden; }
+.xs-sr{ display:grid; grid-template-columns:minmax(120px,1fr) 130px repeat(3,minmax(130px,1.2fr)); gap:8px; align-items:center; padding:7px 12px; border-top:1px solid #EEF2F8; }
+.xs-sr.hd{ border-top:0; background:#F6F8FC; font-size:12px; font-weight:800; color:var(--slate); }
+.xs-sr.cont{ border-top:1px dashed #EEF2F8; }
+.xs-sr select{ margin:0; height:36px; padding:4px 8px; font-size:13px; } .xs-sr select.dup{ border-color:#E24B4A; background:#FFF6F6; }
+.xs-sl{ display:grid; } .xs-sl b{ font-size:12.5px; color:#085041; } .xs-sl small{ font-size:11px; color:var(--slate); }
+.xs-warn{ font-size:12.5px; color:#A32D2D; margin:8px 0 0; }
+.xs-qt{ border:1.5px solid var(--xs-b); border-radius:14px; overflow:hidden; margin-bottom:6px; }
+.xs-qr{ display:grid; grid-template-columns:minmax(130px,1fr) 120px minmax(120px,1fr) minmax(200px,1.6fr); gap:8px; align-items:center; padding:7px 12px; border-top:1px solid #EEF2F8; font-size:13px; }
+.xs-qr.hd{ border-top:0; background:#F6F8FC; font-size:12px; font-weight:800; color:var(--slate); }
+.xs-qr b{ color:var(--xs-ink); } .xs-qr small{ color:var(--slate); font-size:11.5px; } .xs-qr select{ margin:0; height:36px; padding:4px 8px; font-size:13px; }
+.xs-pd{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; margin-top:10px; }
+.xs-pdi{ display:grid; gap:3px; border:1.5px solid var(--xs-b); border-radius:12px; padding:8px 10px; } .xs-pdi b{ font-size:13px; color:var(--xs-ink); } .xs-pdi input{ margin:0; height:34px; } .xs-pdi small{ font-size:11px; color:#0F6E56; min-height:13px; }
+.xs-pairs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; margin-bottom:8px; }
+.xs-pair{ display:grid; grid-template-columns:1fr auto 1fr 30px; gap:8px; align-items:center; border:1.5px solid var(--xs-b); border-radius:12px; padding:7px 10px; }
+.xs-pair span{ display:grid; } .xs-pair small{ font-size:10.5px; color:var(--slate); } .xs-pair b{ font-size:13px; color:var(--xs-ink); } .xs-pair i{ font-style:normal; color:var(--slate); }
+.xs-pane .text-action-btn{ margin-top:6px; }
+@media (max-width:820px){ .xs-st3,.xs-qt{ overflow-x:auto; } .xs-sr{ min-width:640px; } .xs-qr{ min-width:600px; } }
 .xs-soon{ background:#F3F7FD; border:1.5px dashed #CFDDF1; border-radius:14px; padding:22px; text-align:center; color:var(--slate); font-size:13.5px; line-height:2; }
 .xs-soon .btn-secondary{ width:auto; margin-top:8px; padding:8px 16px; }
 @media (max-width:820px){ .xs-wrap{ grid-template-columns:1fr; } .xs-steps{ position:static; grid-auto-flow:column; grid-auto-columns:minmax(150px,1fr); overflow-x:auto; } .xs-m{ grid-template-columns:1fr 1fr; } .xs-m .xs-mn{ grid-column:1/-1; } .xs-add{ grid-template-columns:1fr 1fr; } .xs-add input{ grid-column:1/-1; } .xs-tr{ grid-template-columns:120px 1fr; } .xs-tr small{ grid-column:2; } }
