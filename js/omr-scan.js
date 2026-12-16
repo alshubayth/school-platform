@@ -36,7 +36,7 @@ export async function openOmrPanel(opts = {}) {
   // اسم المعلم لكل اختبار حتى تتميّز الأوراق المتشابهة في العنوان
   const ids = [...new Set(S.keys.map(k => k.created_by).filter(id => id && !S.names.has(id)))];
   if (ids.length) { const { data: ps } = await sb.from('profiles').select('id, full_name, role').in('id', ids); (ps || []).forEach(x => { S.names.set(x.id, x.full_name); S.roles.set(x.id, x.role); }); }
-  // المعلم يرى اختباراته فقط، وما أعدّته الإدارة لمادته وصفه؛ اختبارات زملائه لا تظهر له
+  // المعلم يرى اختباراته، وما أعدّته الإدارة لمادته وصفه، وأوراق الأسئلة المنشورة المشتركة لمادته وصفه
   if (currentProfile && currentProfile.role === 'teacher') {
     let sc = null;
     try { const ts = await import('./teacher-scope.js?v=' + ASSET_VERSION); sc = await ts.myTeachingScope(); sc.match = ts.subjectMatches; } catch (e) { sc = null; }
@@ -44,7 +44,9 @@ export async function openOmrPanel(opts = {}) {
       if (k.created_by === currentUserId) return true;
       const r = S.roles.get(k.created_by);
       // اختبارات المعلمين الآخرين لا تظهر؛ وما أعدّته الإدارة (أو حساب لا يُقرأ دوره مثل المالك) يظهر حسب المادة والفصول
-      if (!k.created_by || r === 'teacher' || !sc || !k.subject) return false;
+      // ورقة أسئلة منشورة أعدّها زميل لمادة وصف يدرّسه المعلم: اختبار مشترك للصف، فيظهر له ليصحّح فصوله
+      const sharedPaper = r === 'teacher' && k.isPaper && k.paper && k.paper.published_at;
+      if (!k.created_by || (r === 'teacher' && !sharedPaper) || !sc || !k.subject) return false;
       // اختبارات نافس مشتركة لكل معلمي الصف
       // اختبارات نافس للإدارة فقط
       if (k.exam_kind === 'nafes' || k.subject === 'نافس') return false;
@@ -53,6 +55,7 @@ export async function openOmrPanel(opts = {}) {
       const kg = Array.isArray(ks.grades) && ks.grades.length ? ks.grades : (k.grade_level ? [k.grade_level] : null);
       const kc = Array.isArray(ks.classes) && ks.classes.length ? ks.classes.map(Number) : (Array.isArray(k.sections) && k.sections.length ? k.sections.map(Number) : null);
       const mine = (sc.lessons || []).filter(c => sc.match(c.subject, k.subject));
+      if (sharedPaper) return mine.some(c => kg && kg.includes(c.grade)) || (sc.subjGrades || []).some(t => sc.match(t.subject, k.subject) && kg && kg.includes(t.grade));
       if (mine.length) return mine.some(c => (!kg || kg.includes(c.grade)) && (!kc || kc.includes(Number(c.section))));
       // بلا جدول للمادة: نعتمد على تخصصات المعلم (المادة والصف)
       return (sc.subjGrades || []).some(t => sc.match(t.subject, k.subject) && (!kg || kg.includes(t.grade)));
