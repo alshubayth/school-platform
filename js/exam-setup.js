@@ -97,15 +97,36 @@ function workDays(a, b) {
   for (let i = 0; d <= end && i < 120; i++) { const w = d.getDay(); if (w !== 5 && w !== 6) out.push(d.toISOString().slice(0, 10)); d.setDate(d.getDate() + 1); }
   return out;
 }
-// جدول اليوم الاختباري من إعداد الفترة
-export function dayTimeline(plan) {
-  const p = { ...DEF_PLAN, ...(plan || {}) }, rows = [];
+// إعداد اليوم الاختباري: افتراضي للفترة، ولكل يوم أن يختلف بعدد الفترات أو مددها (per_day)
+export function normPlan(plan) {
+  const p = { ...DEF_PLAN, ...(plan || {}) };
+  const sl = Array.isArray(p.slots) && p.slots.length ? p.slots : DEF_PLAN.slots;
+  return {
+    arrive: p.arrive, distribute: p.distribute,
+    start: p.start || sl[0].start,
+    n: Number(p.n) || sl.length,
+    m1: Number(p.m1) || Number(sl[0].minutes) || 120,
+    m2: Number(p.m2) || Number((sl[1] || {}).minutes) || 90,
+    break_minutes: p.break_minutes == null ? 30 : Math.max(0, Number(p.break_minutes) || 0),
+    per_day: p.per_day || {}, days_off: p.days_off || [],
+  };
+}
+export function dayConf(plan, date) {
+  const p = normPlan(plan), o = (date && p.per_day[date]) || {};
+  const n = Number(o.n) || p.n, m1 = Number(o.m1) || p.m1, m2 = Number(o.m2) || p.m2;
+  const slots = [{ start: p.start, minutes: m1 }];
+  if (n > 1) slots.push({ start: toTime(toMin(p.start) + m1 + p.break_minutes), minutes: m2 });
+  return { arrive: p.arrive, distribute: p.distribute, slots, break_minutes: n > 1 ? p.break_minutes : 0, n, m1, m2 };
+}
+// جدول يوم اختباري (افتراضي أو ليوم محدد)
+export function dayTimeline(plan, date = null) {
+  const p = dayConf(plan, date), rows = [];
   rows.push({ t: p.arrive, label: 'حضور لجنة التحكم والضبط وفرز الأوراق' });
   rows.push({ t: p.distribute, label: 'تسليم مراقبي اللجان أوراق الإجابة' });
-  (p.slots || []).forEach((s, i) => {
-    const st = toMin(s.start), en = st + Number(s.minutes || 0);
-    rows.push({ t: s.start, end: toTime(en), label: (p.slots.length > 1 ? (i ? 'الفترة الثانية' : 'الفترة الأولى') : 'الاختبار'), slot: true, minutes: Number(s.minutes || 0) });
-    if (i === 0 && p.slots.length > 1 && Number(p.break_minutes) > 0) rows.push({ t: toTime(en), end: toTime(en + Number(p.break_minutes)), label: 'استراحة', brk: true, minutes: Number(p.break_minutes) });
+  p.slots.forEach((sl, i) => {
+    const st = toMin(sl.start), en = st + Number(sl.minutes || 0);
+    rows.push({ t: sl.start, end: toTime(en), label: (p.slots.length > 1 ? (i ? 'الفترة الثانية' : 'الفترة الأولى') : 'الاختبار'), slot: true, minutes: Number(sl.minutes || 0) });
+    if (i === 0 && p.slots.length > 1 && p.break_minutes > 0) rows.push({ t: toTime(en), end: toTime(en + p.break_minutes), label: 'استراحة', brk: true, minutes: p.break_minutes });
   });
   return rows;
 }
@@ -163,7 +184,7 @@ async function newPeriod() {
   const prev = X.periods[0];
   const row = {
     name: 'اختبارات نهاية الفصل الدراسي', semester: prev ? prev.semester : 'الفصل الثاني', academic_year: prev ? prev.academic_year : '',
-    committee_count: prev ? prev.committee_count : 24, day_plan: prev && prev.day_plan && prev.day_plan.slots ? { ...prev.day_plan, days_off: [] } : DEF_PLAN,
+    committee_count: prev ? prev.committee_count : 24, day_plan: prev && prev.day_plan && prev.day_plan.slots ? { ...prev.day_plan, days_off: [], per_day: {} } : DEF_PLAN,
     setup: prev && prev.setup && prev.setup.tasks ? { tasks: prev.setup.tasks } : {}, status: 'draft', created_by: currentUserId,
     seat_start_first: prev ? prev.seat_start_first : 1, seat_start_second: prev ? prev.seat_start_second : 1, seat_start_third: prev ? prev.seat_start_third : 1, special_seat_start: prev ? prev.special_seat_start : 1,
   };
@@ -219,8 +240,7 @@ const footer = (n) => `<div class="xs-foot">${n > 1 ? `<button type="button" cla
 
 /* ---------- الخطوة ١: بيانات الفترة واليوم الاختباري ---------- */
 function drawStep1(pane) {
-  const p = X.period, plan = { ...DEF_PLAN, ...(p.day_plan || {}) };
-  const two = (plan.slots || []).length > 1;
+  const p = X.period, plan = normPlan(p.day_plan);
   pane.innerHTML = `
     <div class="xs-h"><h4>بيانات الفترة</h4><p>اسم الفترة وتاريخها، وشكل اليوم الاختباري الذي يُبنى عليه جدول الاختبارات والمناوبات.</p></div>
     <div class="xs-grid">
@@ -231,55 +251,90 @@ function drawStep1(pane) {
       <label class="xs-f"><span>آخر يوم اختبار</span><input type="date" id="xs-end" value="${esc(p.end_date || '')}"><small id="xs-end-h">${p.end_date ? esc(hijri(p.end_date)) : ''}</small></label>
       <label class="xs-f wide"><span>رئيس لجان الاختبارات</span><input id="xs-chair" value="${esc((p.setup && p.setup.chair) || '')}" placeholder="مدير المدرسة"></label>
     </div>
-    <div class="xs-days" id="xs-days"></div>
 
-    <div class="xs-h sub"><h4>اليوم الاختباري</h4><p>عدد الفترات في اليوم ومدة كل فترة، وهل بينهما استراحة.</p></div>
-    <div class="xs-seg" id="xs-nslots"><button type="button" data-v="1" class="${two ? '' : 'on'}">فترة واحدة</button><button type="button" data-v="2" class="${two ? 'on' : ''}">فترتان</button></div>
+    <div class="xs-h sub"><h4>اليوم الاختباري</h4><p>الشكل الافتراضي لليوم، ثم تستطيع تغيير عدد الفترات أو مددها لأي يوم من جدول الأيام.</p></div>
+    <div class="xs-dfl"><span>الافتراضي</span><div class="xs-seg" id="xs-nslots"><button type="button" data-v="1" class="${plan.n > 1 ? '' : 'on'}">فترة واحدة</button><button type="button" data-v="2" class="${plan.n > 1 ? 'on' : ''}">فترتان</button></div></div>
     <div class="xs-grid">
       <label class="xs-f"><span>حضور لجنة التحكم</span><input type="time" id="xs-arrive" value="${esc(plan.arrive)}"></label>
       <label class="xs-f"><span>تسليم أوراق الإجابة للمراقبين</span><input type="time" id="xs-dist" value="${esc(plan.distribute)}"></label>
-      <label class="xs-f"><span>بداية ${two ? 'الفترة الأولى' : 'الاختبار'}</span><input type="time" id="xs-s1" value="${esc(plan.slots[0].start)}"></label>
-      <label class="xs-f"><span>مدة ${two ? 'الفترة الأولى' : 'الاختبار'} (دقيقة)</span><input type="number" min="15" step="5" id="xs-m1" value="${esc(plan.slots[0].minutes)}"></label>
-      ${two ? `
-      <label class="xs-f"><span>استراحة بين الفترتين</span><select id="xs-brk"><option value="1" ${Number(plan.break_minutes) > 0 ? 'selected' : ''}>نعم</option><option value="0" ${Number(plan.break_minutes) > 0 ? '' : 'selected'}>لا</option></select></label>
-      <label class="xs-f ${Number(plan.break_minutes) > 0 ? '' : 'hide'}" id="xs-brkm-w"><span>مدة الاستراحة (دقيقة)</span><input type="number" min="5" step="5" id="xs-brkm" value="${esc(Number(plan.break_minutes) || 30)}"></label>
-      <label class="xs-f"><span>مدة الفترة الثانية (دقيقة)</span><input type="number" min="15" step="5" id="xs-m2" value="${esc((plan.slots[1] || {}).minutes || 90)}"></label>` : ''}
+      <label class="xs-f"><span>بداية الاختبار</span><input type="time" id="xs-s1" value="${esc(plan.start)}"></label>
+      <label class="xs-f"><span>مدة الفترة الأولى (دقيقة)</span><input type="number" min="15" step="5" id="xs-m1" value="${esc(plan.m1)}"></label>
+      <label class="xs-f"><span>مدة الفترة الثانية (دقيقة)</span><input type="number" min="15" step="5" id="xs-m2" value="${esc(plan.m2)}"><small class="xs-hint">في أيام الفترتين</small></label>
+      <label class="xs-f"><span>استراحة بين الفترتين</span><select id="xs-brk"><option value="1" ${plan.break_minutes > 0 ? 'selected' : ''}>نعم</option><option value="0" ${plan.break_minutes > 0 ? '' : 'selected'}>لا</option></select></label>
+      <label class="xs-f ${plan.break_minutes > 0 ? '' : 'hide'}" id="xs-brkm-w"><span>مدة الاستراحة (دقيقة)</span><input type="number" min="5" step="5" id="xs-brkm" value="${esc(plan.break_minutes || 30)}"></label>
     </div>
+    <div class="xs-days" id="xs-days"></div>
     <div class="xs-tl" id="xs-tl"></div>
     ${footer(1)}`;
-  const readPlan = () => {
-    const n = pane.querySelector('#xs-nslots .on').dataset.v === '2' ? 2 : 1;
-    const s1 = $('xs-s1').value || '07:30', m1 = Math.max(15, Number($('xs-m1').value) || 120);
-    const slots = [{ start: s1, minutes: m1 }];
-    let brk = 0;
-    if (n === 2) {
-      brk = $('xs-brk') && $('xs-brk').value === '1' ? Math.max(0, Number($('xs-brkm').value) || 0) : 0;
-      slots.push({ start: toTime(toMin(s1) + m1 + brk), minutes: Math.max(15, Number(($('xs-m2') || {}).value) || 90) });
-    }
-    return { arrive: $('xs-arrive').value || '06:45', distribute: $('xs-dist').value || '07:15', slots, break_minutes: brk, days_off: X._daysOff || [] };
-  };
-  X._daysOff = [...(plan.days_off || [])];
-  const drawDays = () => {
-    const a = $('xs-start').value, b = $('xs-end').value || a;
-    $('xs-start-h').textContent = a ? hijri(a) : ''; $('xs-end-h').textContent = $('xs-end').value ? hijri($('xs-end').value) : '';
-    const days = workDays(a, b);
-    $('xs-days').innerHTML = days.length ? `<div class="xs-dh">أيام الاختبار <small>اضغط على اليوم لاستبعاده (إجازة أو يوم بلا اختبار)</small></div><div class="xs-dl">${days.map(d => `<button type="button" class="xs-day ${X._daysOff.includes(d) ? 'off' : ''}" data-d="${d}"><b>${esc(dayName(d))}</b><span>${esc(hijri(d))}</span><small>${esc(greg(d))}</small></button>`).join('')}</div><p class="xs-note">${days.length - X._daysOff.filter(d => days.includes(d)).length} يوم اختبار</p>` : '';
-    $('xs-days').querySelectorAll('.xs-day').forEach(b2 => b2.onclick = () => { const d = b2.dataset.d; X._daysOff = X._daysOff.includes(d) ? X._daysOff.filter(x => x !== d) : [...X._daysOff, d]; drawDays(); });
-  };
-  const drawTl = () => {
-    const rows = dayTimeline(readPlan());
-    const lastEnd = rows.filter(r => r.end).pop();
-    $('xs-tl').innerHTML = `<div class="xs-dh">معاينة اليوم الاختباري</div>${rows.map(r => `<div class="xs-tr ${r.slot ? 'slot' : ''} ${r.brk ? 'brk' : ''}"><span class="xs-tt">${esc(t12(r.t))}${r.end ? ` – ${esc(t12(r.end))}` : ''}</span><b>${esc(r.label)}</b>${r.minutes ? `<small>${esc(durTxt(r.minutes))}</small>` : ''}</div>`).join('')}${lastEnd ? `<p class="xs-note">ينتهي آخر اختبار الساعة ${esc(t12(lastEnd.end))}.</p>` : ''}`;
-  };
-  pane.querySelectorAll('#xs-nslots button').forEach(b => b.onclick = () => {
-    const n = +b.dataset.v, cur = readPlan();
-    if (n === 2 && cur.slots.length < 2) cur.slots.push({ start: toTime(toMin(cur.slots[0].start) + cur.slots[0].minutes + 30), minutes: 90 }), cur.break_minutes = 30;
-    if (n === 1) cur.slots = cur.slots.slice(0, 1);
-    X.period = { ...X.period, name: $('xs-name').value, semester: $('xs-sem').value, academic_year: $('xs-year').value, start_date: $('xs-start').value || null, end_date: $('xs-end').value || null, day_plan: cur, setup: { ...(X.period.setup || {}), chair: $('xs-chair').value } };
-    drawStep1(pane);
+  X._daysOff = [...plan.days_off];
+  X._perDay = JSON.parse(JSON.stringify(plan.per_day || {}));
+  const readBase = () => ({
+    arrive: $('xs-arrive').value || '06:45', distribute: $('xs-dist').value || '07:15', start: $('xs-s1').value || '07:30',
+    n: pane.querySelector('#xs-nslots .on').dataset.v === '2' ? 2 : 1,
+    m1: Math.max(15, Number($('xs-m1').value) || 120), m2: Math.max(15, Number($('xs-m2').value) || 90),
+    break_minutes: $('xs-brk').value === '1' ? Math.max(5, Number($('xs-brkm').value) || 30) : 0,
   });
-  pane.oninput = e => { if (e.target.closest('.xs-grid')) { if (e.target.id === 'xs-start' || e.target.id === 'xs-end') drawDays(); drawTl(); } };
-  pane.onchange = e => { if (e.target.id === 'xs-brk') { $('xs-brkm-w').classList.toggle('hide', e.target.value !== '1'); drawTl(); } };
+  // التخصيص يُحفظ فقط فيما يختلف عن الافتراضي
+  const cleanPerDay = (base, days) => {
+    const out = {};
+    Object.entries(X._perDay).forEach(([d, o]) => {
+      if (!days.includes(d)) return;
+      const c = {};
+      if (o.n && Number(o.n) !== base.n) c.n = Number(o.n);
+      const n = c.n || base.n;
+      if (o.m1 && Number(o.m1) !== base.m1) c.m1 = Number(o.m1);
+      if (n > 1 && o.m2 && Number(o.m2) !== base.m2) c.m2 = Number(o.m2);
+      if (Object.keys(c).length) out[d] = c;
+    });
+    return out;
+  };
+  const curDays = () => { const a = $('xs-start').value, b = $('xs-end').value || a; return workDays(a, b); };
+  const readPlan = () => { const base = readBase(), days = curDays(); return { ...base, slots: dayConf({ ...base, per_day: {} }).slots, per_day: cleanPerDay(base, days), days_off: X._daysOff.filter(d => days.includes(d)) }; };
+  const drawDays = () => {
+    const a = $('xs-start').value;
+    $('xs-start-h').textContent = a ? hijri(a) : ''; $('xs-end-h').textContent = $('xs-end').value ? hijri($('xs-end').value) : '';
+    const days = curDays(), plan2 = readPlan();
+    if (!days.length) { $('xs-days').innerHTML = '<p class="xs-note">حدّد أول وآخر يوم اختبار لتظهر أيام الاختبار.</p>'; return; }
+    const active = days.filter(d => !X._daysOff.includes(d));
+    $('xs-days').innerHTML = `<div class="xs-dh">أيام الاختبار <small>${active.length} يوم اختبار · غيّر عدد الفترات أو المدة لأي يوم، أو استبعد يوم الإجازة</small></div>
+      <div class="xs-dt"><div class="xs-dr hd"><span>اليوم</span><span>عدد الفترات</span><span>الفترة الأولى</span><span>الفترة الثانية</span><span>الوقت</span><span></span></div>
+      ${days.map(d => {
+        const off = X._daysOff.includes(d), c = dayConf(plan2, d), cust = !!plan2.per_day[d];
+        const end = c.slots[c.slots.length - 1], endT = toTime(toMin(end.start) + end.minutes);
+        return `<div class="xs-dr ${off ? 'off' : ''} ${cust ? 'cust' : ''}" data-d="${d}">
+          <span class="xs-dn"><b>${esc(dayName(d))}</b><small>${esc(hijri(d))} · ${esc(greg(d))}</small></span>
+          ${off ? '<span class="xs-offt">لا يوجد اختبار</span><span></span><span></span><span></span>' : `
+          <span class="xs-seg sm"><button type="button" data-n="1" class="${c.n === 1 ? 'on' : ''}">فترة</button><button type="button" data-n="2" class="${c.n > 1 ? 'on' : ''}">فترتان</button></span>
+          <span class="xs-mi"><input type="number" min="15" step="5" class="xs-dm1" value="${c.m1}"><i>د</i></span>
+          <span class="xs-mi ${c.n > 1 ? '' : 'na'}">${c.n > 1 ? `<input type="number" min="15" step="5" class="xs-dm2" value="${c.m2}"><i>د</i>` : '—'}</span>
+          <span class="xs-dtime">${esc(t12(c.slots[0].start))} – ${esc(t12(endT))}</span>`}
+          <span class="xs-da">${cust && !off ? '<button type="button" class="xs-dreset" title="إرجاع للافتراضي">↺</button>' : ''}<button type="button" class="xs-doff" title="${off ? 'إرجاع اليوم' : 'استبعاد اليوم'}">${off ? 'إرجاع' : '✕'}</button></span>
+        </div>`;
+      }).join('')}</div>`;
+    $('xs-days').querySelectorAll('.xs-dr[data-d]').forEach(row => {
+      const d = row.dataset.d, set = (k, v) => { X._perDay[d] = { ...(X._perDay[d] || {}), [k]: v }; };
+      row.querySelector('.xs-doff').onclick = () => { X._daysOff = X._daysOff.includes(d) ? X._daysOff.filter(x => x !== d) : [...X._daysOff, d]; drawDays(); drawTl(); };
+      const rs = row.querySelector('.xs-dreset'); if (rs) rs.onclick = () => { delete X._perDay[d]; drawDays(); drawTl(); };
+      row.querySelectorAll('.xs-seg button').forEach(bt => bt.onclick = () => { set('n', +bt.dataset.n); drawDays(); drawTl(); });
+      const i1 = row.querySelector('.xs-dm1'); if (i1) i1.onchange = () => { set('m1', Math.max(15, Number(i1.value) || 0)); drawDays(); drawTl(); };
+      const i2 = row.querySelector('.xs-dm2'); if (i2) i2.onchange = () => { set('m2', Math.max(15, Number(i2.value) || 0)); drawDays(); drawTl(); };
+    });
+  };
+  // المعاينة: الأيام المتشابهة تُجمع في جدول واحد
+  const drawTl = () => {
+    const plan2 = readPlan(), days = curDays().filter(d => !X._daysOff.includes(d));
+    const groups = new Map();
+    (days.length ? days : [null]).forEach(d => { const c = dayConf(plan2, d), k = c.slots.map(x => x.start + '/' + x.minutes).join('|'); if (!groups.has(k)) groups.set(k, { d, days: [] }); if (d) groups.get(k).days.push(d); });
+    $('xs-tl').innerHTML = `<div class="xs-dh">معاينة اليوم الاختباري</div>${[...groups.values()].map(g => {
+      const rows = dayTimeline(plan2, g.d), lastEnd = rows.filter(r => r.end && !r.brk).pop();
+      return `<div class="xs-tg">${g.days.length && groups.size > 1 ? `<div class="xs-tgh">${g.days.map(d => esc(dayName(d)) + ' ' + esc(hijri(d).replace(/\s*\d{4}.*$/, ''))).join('، ')}</div>` : ''}
+        ${rows.map(r => `<div class="xs-tr ${r.slot ? 'slot' : ''} ${r.brk ? 'brk' : ''}"><span class="xs-tt">${esc(t12(r.t))}${r.end ? ` – ${esc(t12(r.end))}` : ''}</span><b>${esc(r.label)}</b>${r.minutes ? `<small>${esc(durTxt(r.minutes))}</small>` : ''}</div>`).join('')}
+        ${lastEnd ? `<p class="xs-note">ينتهي آخر اختبار الساعة ${esc(t12(lastEnd.end))}.</p>` : ''}</div>`;
+    }).join('')}`;
+  };
+  pane.querySelectorAll('#xs-nslots button').forEach(b2 => b2.onclick = () => { pane.querySelectorAll('#xs-nslots button').forEach(x => x.classList.toggle('on', x === b2)); drawDays(); drawTl(); });
+  pane.oninput = e => { if (e.target.closest('.xs-grid')) { drawDays(); drawTl(); } };
+  pane.onchange = e => { if (e.target.id === 'xs-brk') { $('xs-brkm-w').classList.toggle('hide', e.target.value !== '1'); drawDays(); drawTl(); } };
   drawDays(); drawTl();
   bindFooter(pane, async () => {
     const name = $('xs-name').value.trim(), a = $('xs-start').value, b = $('xs-end').value || a;
@@ -287,7 +342,7 @@ function drawStep1(pane) {
     if (!a) return 'حدّد أول يوم اختبار';
     if (b < a) return 'آخر يوم اختبار قبل أوله';
     const plan2 = readPlan();
-    plan2.days_off = X._daysOff.filter(d => workDays(a, b).includes(d));
+    if (!curDays().some(d => !plan2.days_off.includes(d))) return 'لا يوجد يوم اختبار بين التاريخين';
     const ok = await savePeriod({ name, semester: $('xs-sem').value, academic_year: $('xs-year').value.trim(), start_date: a, end_date: b, day_plan: plan2, setup: { ...markDone(1), chair: $('xs-chair').value.trim() } });
     return ok ? null : 'تعذر الحفظ';
   });
@@ -452,6 +507,22 @@ function injectCss() {
 .xs-tasks{ margin-top:8px; } .xs-tasks summary{ cursor:pointer; font-size:12.5px; font-weight:800; color:var(--xs-acc); }
 .xs-tasks textarea{ width:100%; margin:8px 0 6px; font-size:13px; line-height:1.8; }
 .xs-tk-a{ display:flex; gap:10px; align-items:center; } .xs-tk-a small{ flex:1; color:var(--slate); } .xs-tk-a .btn-secondary{ width:auto; margin:0; padding:7px 14px; }
+.xs-dfl{ display:flex; align-items:center; gap:10px; } .xs-dfl > span{ font-size:12.5px; font-weight:800; color:var(--slate); }
+.xs-hint{ color:var(--slate) !important; }
+.xs-dt{ border:1.5px solid var(--xs-b); border-radius:14px; overflow:hidden; }
+.xs-dr{ display:grid; grid-template-columns:minmax(150px,1.4fr) 150px 90px 90px minmax(130px,1fr) 70px; gap:10px; align-items:center; padding:8px 12px; border-top:1px solid #EEF2F8; font-size:13px; }
+.xs-dr.hd{ border-top:0; background:#F6F8FC; font-size:12px; font-weight:800; color:var(--slate); padding:8px 12px; }
+.xs-dr.cust{ background:#FFFBF2; } .xs-dr.off{ background:#FAFAFA; color:#9AA3B2; } .xs-dr.off .xs-dn b{ text-decoration:line-through; }
+.xs-dn{ display:grid; } .xs-dn b{ color:var(--xs-ink); } .xs-dn small{ font-size:11px; color:var(--slate); }
+.xs-seg.sm{ margin:0; padding:3px; } .xs-seg.sm button{ padding:5px 10px; font-size:12px; }
+.xs-mi{ display:flex; align-items:center; gap:4px; } .xs-mi input{ margin:0; height:32px; width:64px; padding:4px 6px; font-size:13px; text-align:center; } .xs-mi i{ font-style:normal; font-size:11px; color:var(--slate); } .xs-mi.na{ color:#B3B3B3; }
+.xs-dtime{ font-size:12.5px; font-weight:700; color:var(--xs-acc); } .xs-offt{ font-size:12.5px; }
+.xs-da{ display:flex; gap:4px; justify-content:flex-end; }
+.xs-da button{ width:auto; height:28px; margin:0; border:0; border-radius:8px; padding:0 8px; font-family:inherit; font-size:12px; font-weight:800; cursor:pointer; background:#F1F5FB; color:var(--xs-acc); }
+.xs-da .xs-doff{ background:#FCEBEB; color:#A32D2D; } .xs-dr.off .xs-doff{ background:#E1F5EE; color:#0F6E56; }
+.xs-tg + .xs-tg{ margin-top:10px; padding-top:10px; border-top:1px dashed var(--xs-b); }
+.xs-tgh{ font-size:12.5px; font-weight:800; color:#633806; background:#FAEEDA; border-radius:8px; padding:5px 10px; margin:6px 0 4px; display:inline-block; }
+@media (max-width:820px){ .xs-dt{ overflow-x:auto; } .xs-dr{ min-width:680px; } }
 .xs-soon{ background:#F3F7FD; border:1.5px dashed #CFDDF1; border-radius:14px; padding:22px; text-align:center; color:var(--slate); font-size:13.5px; line-height:2; }
 .xs-soon .btn-secondary{ width:auto; margin-top:8px; padding:8px 16px; }
 @media (max-width:820px){ .xs-wrap{ grid-template-columns:1fr; } .xs-steps{ position:static; grid-auto-flow:column; grid-auto-columns:minmax(150px,1fr); overflow-x:auto; } .xs-m{ grid-template-columns:1fr 1fr; } .xs-m .xs-mn{ grid-column:1/-1; } .xs-add{ grid-template-columns:1fr 1fr; } .xs-add input{ grid-column:1/-1; } .xs-tr{ grid-template-columns:120px 1fr; } .xs-tr small{ grid-column:2; } }
