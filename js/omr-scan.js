@@ -10,7 +10,7 @@ import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool,
 import { fetchSavedKeys, sheetGeometry, PAGE, itemKinds, TF_LETTERS } from './answer-sheet.js';
 import { grayFromImageData, findMarkInRegion, locateSheet, readSheet, readBarcode, rectifyToCanvas } from './omr.js';
 import { computeExamStats, gradeWithModels, rawFromIdx, canonSubject, canonGrade } from './exam-reports.js';
-import { kindLabel, reportTypeOf, dateLine } from './exam-kinds.js';
+import { kindLabel, reportTypeOf, dateLine, loadGradingOpen, isGradingOpen } from './exam-kinds.js';
 
 const AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -58,6 +58,9 @@ export async function openOmrPanel(opts = {}) {
       return (sc.subjGrades || []).some(t => sc.match(t.subject, k.subject) && (!kg || kg.includes(t.grade)));
     });
   }
+  // الفترات المغلقة من الإدارة لا تظهر للمعلم، وتظهر للإدارة بعلامة «مغلق للمعلمين»
+  S.openKinds = await loadGradingOpen();
+  if (currentProfile && currentProfile.role === 'teacher') S.keys = S.keys.filter(k => isGradingOpen(k.exam_kind, S.openKinds));
   renderPanel();
   const want = opts.keyId || (S.key && S.key.id);
   if (want && S.keys.some(k => k.id === want)) { $('omr-key').value = want; await selectKey(want); $('omr-pick').innerHTML = pickTriggerHtml(); }
@@ -174,7 +177,8 @@ const pkQ = k => { const n = k.questions || 0; const w = n === 1 ? 'سؤال و�
 function pkAvatar(k) { const g = pkGrade(k.grade_level); return `<span class="omr-pk-av ${g ? g[0].split('_')[0] : 'none'}">${g ? g[1] : '—'}<small>${g ? 'متوسط' : 'صف'}</small></span>`; }
 function pkBadges(k) {
   const kd = k.exam_kind || (k.subject === 'نافس' ? 'nafes' : '');
-  return `${kd ? `<span class="omr-pk-b kind k-${esc(kd)}">${esc(kindLabel(kd))}</span>` : ''}<span class="omr-pk-b ${k.isPaper ? 'paper' : 'sheet'}">${k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة'}</span>${k.isLd ? '<span class="omr-pk-b ld">صعوبات التعلم</span>' : ''}<span class="omr-pk-b n">${pkQ(k)}</span>`;
+  const closed = S.openKinds && !isGradingOpen(k.exam_kind, S.openKinds);
+  return `${kd ? `<span class="omr-pk-b kind k-${esc(kd)}">${esc(kindLabel(kd))}</span>` : ''}${closed ? '<span class="omr-pk-b closed">🔒 مغلق للمعلمين</span>' : ''}<span class="omr-pk-b ${k.isPaper ? 'paper' : 'sheet'}">${k.isPaper ? 'ورقة أسئلة' : 'ورقة إجابة'}</span>${k.isLd ? '<span class="omr-pk-b ld">صعوبات التعلم</span>' : ''}<span class="omr-pk-b n">${pkQ(k)}</span>`;
 }
 function pickTriggerHtml() {
   const k = S.key;

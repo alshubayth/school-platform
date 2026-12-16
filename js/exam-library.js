@@ -5,7 +5,7 @@
  * ========================================================================= */
 import { sb, currentUserId, currentProfile, gradeLabels, ASSET_VERSION } from './core.js';
 import { fetchSavedKeys } from './answer-sheet.js';
-import { EXAM_KINDS, kindLabel, dateLine } from './exam-kinds.js';
+import { EXAM_KINDS, kindLabel, dateLine, loadGradingOpen, saveGradingOpen } from './exam-kinds.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +14,7 @@ const GSHORT = { first_intermediate: 'أول', second_intermediate: 'ثاني', 
 const isManager = () => ['admin', 'deputy', 'owner'].includes(currentProfile && currentProfile.role);
 const NAFES = 'نافس';
 
-const L = { rows: [], drafts: new Map(), names: new Map(), f: { q: '', type: 'all', grade: '' }, qp: null, subjects: [] };
+const L = { open: null, rows: [], drafts: new Map(), names: new Map(), f: { q: '', type: 'all', grade: '' }, qp: null, subjects: [] };
 
 const qpMod = () => import('./question-paper.js?v=' + ASSET_VERSION);
 const autoKeyTitle = (subject, grade) => `اختبار ${subject === NAFES ? 'نافس' : subject}${grade ? ' - ' + (gradeLabels[grade] || grade) : ''}`;
@@ -23,7 +23,8 @@ const qCount = n => (n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالان' : 
 async function load() {
   const qp = L.qp = await qpMod();
   L.subjects = qp.SUBJECTS || [];
-  const [keysRes, papersRes] = await Promise.all([fetchSavedKeys(), qp.fetchPapers()]);
+  const [keysRes, papersRes, open] = await Promise.all([fetchSavedKeys(), qp.fetchPapers(), loadGradingOpen()]);
+  L.open = open;
   const mgr = isManager();
   const keys = (keysRes.data || []).map(k => ({
     type: 'key', id: k.id, raw: k, title: k.title || 'نموذج إجابة', subject: k.subject || '', grade_level: k.grade_level || '',
@@ -88,6 +89,10 @@ function draw() {
   const list = filtered();
   const n = t => L.rows.filter(r => t === 'all' || (t === 'nokind' ? !val(r, 'exam_kind') && r.subject !== NAFES : r.type === t)).length;
   root.innerHTML = `
+    ${isManager() ? `<div class="xl-gate">
+      <div class="xl-gate-h"><b>🔓 التصحيح المتاح للمعلمين</b><small>الفترة المغلقة لا تظهر اختباراتها للمعلمين في التصحيح بالجوال، وتبقى متاحة للإدارة. الاختبار بلا نوع يبقى متاحًا.</small></div>
+      <div class="xl-gate-k">${EXAM_KINDS.map(([v, t]) => { const on = !L.open || L.open.has(v); return `<button type="button" class="xl-gk${on ? ' on' : ''}" data-k="${v}" aria-pressed="${on}"><i>${on ? '✓' : '🔒'}</i>${t}<small>${on ? 'متاح' : 'مغلق'}</small></button>`; }).join('')}<span id="xl-gate-st" class="xl-gate-st"></span></div>
+    </div>` : ''}
     <div class="xl-top">
       <input type="search" id="xl-q" class="xl-search" placeholder="ابحث بالعنوان أو المادة أو المعلم" value="${esc(L.f.q)}">
       <div class="xl-chips">${[['all', 'الكل'], ['key', 'نماذج الإجابة'], ['paper', 'أوراق الأسئلة'], ['nokind', 'بلا نوع']].map(([k, t]) => `<button type="button" data-t="${k}" class="${L.f.type === k ? 'on' : ''}${k === 'nokind' ? ' warn' : ''}">${t} <i>${n(k)}</i></button>`).join('')}</div>
@@ -113,6 +118,15 @@ function draw() {
     el.querySelector('.xl-open').onclick = () => openDrawer(r);
   });
   $('xl-undo').onclick = () => { L.drafts.clear(); draw(); };
+  root.querySelectorAll('.xl-gk').forEach(b => b.onclick = async () => {
+    const set = new Set(L.open || EXAM_KINDS.map(k => k[0]));
+    if (set.has(b.dataset.k)) set.delete(b.dataset.k); else set.add(b.dataset.k);
+    const prev = L.open; L.open = set; draw();
+    const { error } = await saveGradingOpen(set);
+    const st = $('xl-gate-st');
+    if (error) { L.open = prev; draw(); const s2 = $('xl-gate-st'); if (s2) { s2.textContent = 'تعذّر الحفظ: ' + error.message; s2.className = 'xl-gate-st err'; } }
+    else if (st) { st.textContent = `تم: ${kindLabel(b.dataset.k)} ${set.has(b.dataset.k) ? 'متاح للتصحيح' : 'مغلق أمام المعلمين'} ✓`; st.className = 'xl-gate-st ok'; }
+  });
   $('xl-save').onclick = saveAll;
 }
 

@@ -21,3 +21,19 @@ export function dateLine(created, updated) {
   if (c && u && dayOf(created) !== dayOf(updated)) return `أُنشئ ${c} · عُدّل ${u}`;
   return c ? `أُنشئ ${c}` : (u ? `عُدّل ${u}` : '');
 }
+
+// أنواع الاختبارات المفتوحة لتصحيح المعلمين (إعداد من الإدارة). بلا إعداد = الكل مفتوح
+import { sb, currentSchoolId, readScopedBySchool, writeWithSchool } from './core.js';
+const GO_KEY = 'grading_open_kinds';
+export async function loadGradingOpen() {
+  try {
+    const { data } = await readScopedBySchool(sc => { let q = sb.from('school_settings').select('value').eq('key', GO_KEY); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q.maybeSingle(); });
+    const v = data && data.value;
+    return v && Array.isArray(v.open) ? new Set(v.open) : new Set(EXAM_KINDS.map(k => k[0]));
+  } catch (e) { return new Set(EXAM_KINDS.map(k => k[0])); }
+}
+export function saveGradingOpen(set) {
+  return writeWithSchool(extra => sb.from('school_settings').upsert({ key: GO_KEY, value: { open: [...set] }, updated_at: new Date().toISOString(), ...extra }, { onConflict: 'school_id,key' }));
+}
+// اختبار بلا نوع يبقى متاحًا دائمًا
+export const isGradingOpen = (kind, open) => !kind || kind === 'nafes' || open.has(kind);

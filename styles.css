@@ -6278,3 +6278,14 @@ body.xl-lock{ overflow:hidden; }
 .qp-alt-t input{width:auto;margin:0}
 .qp-tf-opt.alt{border-color:#5fb284;background:#f4fbf6;border-style:dashed}
 .qp-tf-ed{flex-wrap:wrap;align-items:center}
+.omr-pk-b.closed{ background:#FCEBEB; color:#791F1F; }
+.xl-gate{ border:1.5px solid #E3E9F3; border-radius:14px; background:#fff; padding:12px 14px; margin-bottom:14px; display:grid; gap:10px; }
+.xl-gate-h b{ font-size:14.5px; color:#13233F; display:block; }
+.xl-gate-h small{ font-size:12px; color:var(--slate); }
+.xl-gate-k{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.xl-gk{ display:flex; align-items:center; gap:6px; font-family:inherit; font-size:13px; font-weight:800; border:1.5px solid #F7C1C1; background:#FFF6F6; color:#791F1F; border-radius:12px; padding:7px 12px; cursor:pointer; width:auto; height:auto; margin:0; transition:all .15s; }
+.xl-gk i{ font-style:normal; }
+.xl-gk small{ font-size:11px; font-weight:700; opacity:.8; }
+.xl-gk.on{ border-color:#5DCAA5; background:#E1F5EE; color:#085041; }
+.xl-gate-st{ font-size:12px; }
+.xl-gate-st.ok{ color:#0F6E56; } .xl-gate-st.err{ color:#A32D2D; }
