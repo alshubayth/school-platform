@@ -480,7 +480,8 @@ function drawStep3Body(pane) {
   const dup = new Set(); { const seen = new Map(); days.forEach(d => { const c = dayConf(p.day_plan, d); for (let n = 1; n <= c.n; n++) GR.forEach(gr => { const v = (X.grid[d + '|' + n] || {})[gr]; if (!v) return; const k = v + '|' + gr; if (seen.has(k)) { dup.add(k); } else seen.set(k, 1); }); }); }
   const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
   const printDays = setup.print_days || {};
-  const pairs = setup.review_pairs || [];
+  // مراجعة التصحيح: لكل مادة في كل صف مصحح ومراجع (وقد يكون للمادة أكثر من مصحح)
+  const review = Array.isArray(setup.review) ? setup.review : [];
   const sjOpts = (v) => `<option value="">—</option>${SUBJ.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}`;
   const tOpts = (sj, gr, cur) => {
     const tm = X.teach.get(sj + '|' + gr) || new Map(), top = [...tm.keys()];
@@ -488,6 +489,7 @@ function drawStep3Body(pane) {
     return `<option value="">— اختر المعلم —</option>${top.length ? `<optgroup label="يدرّس المادة لهذا الصف">${top.map(id => `<option value="${id}" ${id === cur ? 'selected' : ''}>${esc(nameOf(id))}</option>`).join('')}</optgroup>` : ''}<optgroup label="بقية المعلمين">${rest.map(s => `<option value="${s.id}" ${s.id === cur ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</optgroup>`;
   };
   const rowsQ = [...sch.values()].sort((a, b) => SUBJ.indexOf(a.subject) - SUBJ.indexOf(b.subject) || GR.indexOf(a.grade) - GR.indexOf(b.grade));
+  const revRows = rowsQ.flatMap(r => { const ex = review.filter(x => x.sj === r.subject && x.g === r.grade); return ex.length ? ex.map(x => ({ ...x })) : [{ sj: r.subject, g: r.grade, t: '', r: '' }]; });
   const subjList = [...new Set(rowsQ.map(r => r.subject))];
   pane.innerHTML = `
     <div class="xs-h"><h4>جدول الاختبارات</h4><p>اختر مادة كل صف في كل فترة. الأوقات من اليوم الاختباري في الخطوة الأولى، ويُبنى عليه توزيع الملاحظين وغياب المواد.</p></div>
@@ -511,11 +513,13 @@ function drawStep3Body(pane) {
       <label class="xs-f"><span>المسؤول عن استلام المظاريف</span><select id="xs-env">${`<option value="">—</option>` + X.staff.filter(s => s.role !== 'teacher').concat(X.staff.filter(s => s.role === 'teacher')).map(s => `<option value="${s.id}" ${s.id === setup.envelopes_to ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</select></label></div>
     ${subjList.length ? `<div class="xs-pd">${subjList.map(sj => `<label class="xs-pdi"><b>${esc(sj)}</b><input type="date" class="xs-pdd" data-sj="${esc(sj)}" value="${esc(printDays[sj] || '')}"><small>${printDays[sj] ? esc(dayName(printDays[sj]) + ' ' + hijri(printDays[sj])) : ''}</small></label>`).join('')}</div>` : ''}
 
-    <div class="xs-h sub"><h4>لجان مراجعة التصحيح</h4><p>كل معلم ومن يراجع تصحيحه. يكتب المصحح والمراجع اسميهما ويوقعان على ورقة إجابة الطالب.</p></div>
-    <div class="xs-pairs" id="xs-pairs">${pairs.map((pr, i) => `<div class="xs-pair" data-i="${i}"><span><small>المعلم</small><b>${esc(nameOf(pr.t))}</b></span><i>←</i><span><small>المراجع</small><b>${esc(nameOf(pr.r))}</b></span><button type="button" class="xs-mx" data-del="${i}" aria-label="حذف">✕</button></div>`).join('') || '<p class="xs-note">لا توجد أزواج بعد.</p>'}</div>
-    <div class="xs-add"><input id="xs-pt" list="xs-staff3" placeholder="المعلم"><input id="xs-pr" list="xs-staff3" placeholder="المراجع"><button type="button" class="btn-secondary" id="xs-padd">إضافة</button></div>
-    <datalist id="xs-staff3">${X.staff.map(s => `<option value="${esc(s.full_name)}">`).join('')}</datalist>
-    <button type="button" class="text-action-btn" id="xs-pauto">اقتراح تلقائي: كل معلم يراجعه زميل يدرّس المادة نفسها</button>
+    <div class="xs-h sub"><h4>لجان مراجعة التصحيح</h4><p>لكل مادة في كل صف: المصحح ومن يراجع تصحيحه. ويمكن إضافة أكثر من مصحح للمادة نفسها.</p></div>
+    ${revRows.length ? `<div class="xs-qt xs-rv"><div class="xs-qr hd"><span>المادة</span><span>الصف</span><span>المصحح</span><span>المراجع</span><span></span></div>
+      ${revRows.map((x, i) => { const first = i === 0 || revRows[i - 1].sj !== x.sj || revRows[i - 1].g !== x.g; const last = i === revRows.length - 1 || revRows[i + 1].sj !== x.sj || revRows[i + 1].g !== x.g;
+        return `<div class="xs-qr ${first ? '' : 'cont'}" data-i="${i}"><b>${first ? esc(x.sj) : ''}</b><span>${first ? GL[x.g] : ''}</span>
+          <select class="xs-rt">${tOpts(x.sj, x.g, x.t).replace('— اختر المعلم —', '— اختر المصحح —')}</select><select class="xs-rr">${tOpts(x.sj, x.g, x.r).replace('— اختر المعلم —', '— اختر المراجع —')}</select>
+          <span class="xs-ra">${last ? '<button type="button" class="xs-radd" title="مصحح آخر لهذه المادة">+</button>' : ''}${first ? '' : '<button type="button" class="xs-mx xs-rdel" aria-label="حذف">✕</button>'}</span></div>`; }).join('')}</div>
+      <button type="button" class="text-action-btn" id="xs-rauto">تعبئة تلقائية: المصحح معلم المادة، والمراجع زميل يدرّس المادة نفسها</button>` : '<p class="xs-note">اختر المواد في الجدول أعلاه لتظهر هنا.</p>'}
     ${footer(3)}`;
 
   // الجدول
@@ -543,32 +547,35 @@ function drawStep3Body(pane) {
   pane.querySelectorAll('.xs-pdd').forEach(i => i.onchange = async () => { const pd = { ...((X.period.setup || {}).print_days || {}) }; if (i.value) pd[i.dataset.sj] = i.value; else delete pd[i.dataset.sj]; await saveSetup({ print_days: pd }); drawStep3Body(pane); });
   $('xs-qdl').onchange = async e => { await saveSetup({ q_deadline: e.target.value || null }); drawStep3Body(pane); };
   $('xs-env').onchange = async e => { await saveSetup({ envelopes_to: e.target.value || null }); };
-  // أزواج المراجعة
-  const byName = n => X.staff.find(s => s.full_name === n.trim());
-  $('xs-padd').onclick = async () => {
-    const t = byName($('xs-pt').value), r = byName($('xs-pr').value);
-    if (!t || !r) { alert('اختر المعلم والمراجع من القائمة'); return; }
-    if (t.id === r.id) { alert('المراجع لا يكون المعلم نفسه'); return; }
-    await saveSetup({ review_pairs: [...pairs.filter(x => x.t !== t.id), { t: t.id, r: r.id }] }); drawStep3Body(pane);
-  };
-  pane.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { await saveSetup({ review_pairs: pairs.filter((_, i) => i !== +b.dataset.del) }); drawStep3Body(pane); });
-  $('xs-pauto').onclick = async () => {
-    // معلمو كل مادة (من الجدول المدرسي) يراجع بعضهم بعضًا بالتدوير
-    const has = new Set(pairs.map(x => x.t)), add = [];
-    SUBJ.forEach(sj => {
-      const ids = [...new Set(GR.flatMap(gr => [...((X.teach.get(sj + '|' + gr) || new Map()).keys())]))].filter(id => !has.has(id));
-      if (ids.length < 2) return;
-      ids.forEach((id, i) => { add.push({ t: id, r: ids[(i + 1) % ids.length] }); has.add(id); });
+  // مراجعة التصحيح
+  const saveRev = async rows => { await saveSetup({ review: rows.filter(x => x.t || x.r).map(({ sj, g, t, r }) => ({ sj, g, t: t || null, r: r || null })) }); drawStep3Body(pane); };
+  pane.querySelectorAll('.xs-rv .xs-qr[data-i]').forEach(row => {
+    const i = +row.dataset.i;
+    row.querySelector('.xs-rt').onchange = e => { revRows[i].t = e.target.value; if (revRows[i].t && revRows[i].t === revRows[i].r) { alert('المراجع لا يكون المصحح نفسه'); revRows[i].r = ''; } saveRev(revRows); };
+    row.querySelector('.xs-rr').onchange = e => { if (e.target.value && e.target.value === revRows[i].t) { alert('المراجع لا يكون المصحح نفسه'); drawStep3Body(pane); return; } revRows[i].r = e.target.value; saveRev(revRows); };
+    const ad = row.querySelector('.xs-radd'); if (ad) ad.onclick = () => { const rows = [...revRows]; rows.splice(i + 1, 0, { sj: revRows[i].sj, g: revRows[i].g, t: '', r: '' }); X.period.setup = { ...(X.period.setup || {}), review: rows }; drawStep3Body(pane); };
+    const dl = row.querySelector('.xs-rdel'); if (dl) dl.onclick = () => saveRev(revRows.filter((_, k) => k !== i));
+  });
+  const ra = $('xs-rauto'); if (ra) ra.onclick = async () => {
+    const out = [];
+    rowsQ.forEach(r => {
+      const cur = revRows.filter(x => x.sj === r.subject && x.g === r.grade && (x.t || x.r));
+      if (cur.length) { out.push(...cur); return; }
+      const tm = X.teach.get(r.subject + '|' + r.grade) || new Map();
+      const correctors = [...tm.keys()];
+      const pool = [...new Set(GR.flatMap(gr => [...((X.teach.get(r.subject + '|' + gr) || new Map()).keys())]))];
+      if (!correctors.length) { out.push({ sj: r.subject, g: r.grade, t: '', r: '' }); return; }
+      correctors.forEach((t, k) => { const others = pool.filter(id => id !== t); out.push({ sj: r.subject, g: r.grade, t, r: others.length ? others[k % others.length] : '' }); });
     });
-    if (!add.length) { alert('لا توجد مواد يدرّسها أكثر من معلم دون أزواج'); return; }
-    await saveSetup({ review_pairs: [...pairs, ...add] }); drawStep3Body(pane);
+    await saveRev(out);
   };
   bindFooter(pane, async () => {
     if (dup.size) return 'أزل المواد المكررة أولًا';
     const err = await saveSessions(); if (err) return err;
     const missing = rowsQ.filter(r => !asgFor(r.subject, r.grade));
     if (missing.length && !confirm(`لم يُحدَّد المكلّف بالأسئلة لـ ${missing.length} ${missing.length <= 10 ? 'مواد' : 'مادة'}. المتابعة على أي حال؟`)) return 'أكمل المكلّفين بالأسئلة';
-    return (await savePeriod({ setup: markDone(3) })) ? null : 'تعذر الحفظ';
+    const st = markDone(3); if (Array.isArray(st.review)) st.review = st.review.filter(x => x.t || x.r);
+    return (await savePeriod({ setup: st })) ? null : 'تعذر الحفظ';
   });
 }
 
@@ -705,6 +712,10 @@ function injectCss() {
 .xs-qr b{ color:var(--xs-ink); } .xs-qr small{ color:var(--slate); font-size:11.5px; } .xs-qr select{ margin:0; height:36px; padding:4px 8px; font-size:13px; }
 .xs-pd{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; margin-top:10px; }
 .xs-pdi{ display:grid; gap:3px; border:1.5px solid var(--xs-b); border-radius:12px; padding:8px 10px; } .xs-pdi b{ font-size:13px; color:var(--xs-ink); } .xs-pdi input{ margin:0; height:34px; } .xs-pdi small{ font-size:11px; color:#0F6E56; min-height:13px; }
+.xs-rv .xs-qr{ grid-template-columns:minmax(120px,1fr) 110px minmax(170px,1.4fr) minmax(170px,1.4fr) 64px; }
+.xs-rv .xs-qr.cont{ border-top:1px dashed #EEF2F8; }
+.xs-ra{ display:flex; gap:4px; justify-content:flex-end; }
+.xs-radd{ width:30px; height:30px; margin:0; border:0; border-radius:8px; background:#E1F5EE; color:#0F6E56; font-size:16px; font-weight:800; cursor:pointer; padding:0; }
 .xs-pairs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; margin-bottom:8px; }
 .xs-pair{ display:grid; grid-template-columns:1fr auto 1fr 30px; gap:8px; align-items:center; border:1.5px solid var(--xs-b); border-radius:12px; padding:7px 10px; }
 .xs-pair span{ display:grid; } .xs-pair small{ font-size:10.5px; color:var(--slate); } .xs-pair b{ font-size:13px; color:var(--xs-ink); } .xs-pair i{ font-style:normal; color:var(--slate); }
