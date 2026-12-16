@@ -615,6 +615,7 @@ async function drawStep4(pane) {
   pane.innerHTML = `
     <div class="xs-h"><h4>الملاحظون</h4><p>توزيع الملاحظين على لجان كل جلسة في جدول الاختبارات، بعدالة بين المعلمين ودون تكرار الملاحظ في اللجنة نفسها ما أمكن.</p></div>
     <div class="xs-grid"><label class="xs-f"><span>عدد لجان الاختبار</span><input type="number" min="1" id="xs-cc" value="${esc(p.committee_count || 1)}"><small class="xs-hint">يُستكمل تسكين الطلاب في الخطوة الخامسة</small></label></div>
+    ${zonesHtml()}
     ${(sesN || []).length ? '<div id="xs-px" class="xs-px"></div>' : '<div class="xs-soon">أكمل جدول الاختبارات في الخطوة الثالثة لتظهر جلسات التوزيع.</div>'}
 
     <div class="xs-h sub"><h4>المناوبات أثناء فترة الاختبارات</h4><p>موقع كل مناوب قبل بدء الاختبار ووقت انصراف الطلاب. تظهر في النشرة، ويراها المعلم في حسابه بعد التفعيل.</p></div>
@@ -638,6 +639,7 @@ async function drawStep4(pane) {
     ${footer(4)}`;
   if ($('xs-px')) { const m = await import('./exam-proctors.js?v=' + ASSET_VERSION); await m.renderProctorStep($('xs-px'), p); }
   const saveSetup = async patch => savePeriod({ setup: { ...(X.period.setup || {}), ...patch } });
+  bindZones(pane);
   $('xs-cc').onchange = async e => { const n = Math.max(1, parseInt(e.target.value, 10) || 1); if (await savePeriod({ committee_count: n })) drawStep4(pane); };
   pane.querySelectorAll('.xs-dtm').forEach(i => i.onchange = async () => { await saveSetup({ duty_times: { ...dt, [i.dataset.k]: i.value } }); drawStep4(pane); });
   pane.querySelectorAll('.xs-du .xs-qr[data-i]').forEach(row => {
@@ -658,6 +660,74 @@ async function drawStep4(pane) {
     if (!(pr && pr.length) && !confirm('لم يُوزَّع الملاحظون بعد. المتابعة على أي حال؟')) return 'وزّع الملاحظين أولًا';
     return (await savePeriod({ setup: markDone(4) })) ? null : 'تعذر الحفظ';
   });
+}
+
+/* ---------- مراقبو اللجان ونطاقاتهم، والملاحظون الثابتون ---------- */
+const supsOf = () => X.members.filter(m => m.team_type === 'supervision' && m.role === 'مراقب لجان').sort((a, b) => a.sort_order - b.sort_order);
+const zonesCfg = () => { const ps = X.period.proctor_settings || {}; return { zones: Array.isArray(ps.zones) ? ps.zones : [], pinned: ps.pinned || {} }; };
+function zonesHtml() {
+  const N = Number(X.period.committee_count) || 0, sups = supsOf(), { zones, pinned } = zonesCfg();
+  const zFor = id => zones.find(z => z.sup === id) || {};
+  const owner = c => { const z = zones.find(z => c >= Number(z.from) && c <= Number(z.to) && sups.some(m => m.member_id === z.sup)); return z ? z.sup : null; };
+  const cnt = new Map(); for (let c = 1; c <= N; c++) { zones.filter(z => sups.some(m => m.member_id === z.sup) && c >= Number(z.from) && c <= Number(z.to)).forEach(() => cnt.set(c, (cnt.get(c) || 0) + 1)); }
+  const miss = [], over = []; for (let c = 1; c <= N; c++) { if (!cnt.get(c)) miss.push(c); else if (cnt.get(c) > 1) over.push(c); }
+  const hue = i => ['#E6F1FB|#0C447C', '#E1F5EE|#085041', '#FAEEDA|#633806', '#FBEAF0|#72243E', '#EEEDFE|#3C3489', '#FAECE7|#712B13'][i % 6].split('|');
+  const sIdx = id => sups.findIndex(m => m.member_id === id);
+  const pinnedOf = sup => Object.keys(pinned).filter(id => pinned[id] === sup);
+  return `<div class="xs-h sub"><h4>توزيع اللجان على المراقبين</h4><p>حدّد لجان كل مراقب (من لجنة إلى لجنة) حسب الوضع، ثم الملاحظين الثابتين في لجانه. بقية الملاحظين يوزَّعون على كل اللجان، والمراقبون لا يُكلَّفون بالملاحظة.</p></div>
+    ${sups.length ? `<div class="xs-zones">${sups.map((m, i) => { const z = zFor(m.member_id), [bg, fg] = hue(i), pins = pinnedOf(m.member_id);
+      return `<div class="xs-zone" data-sup="${m.member_id}" style="--zb:${bg};--zf:${fg}">
+        <div class="xs-zh"><b>${esc(nameOf(m.member_id))}</b><span>مراقب لجان</span></div>
+        <div class="xs-zr"><label>من لجنة<input type="number" min="1" max="${N}" class="xs-zf" value="${esc(z.from || '')}"></label><label>إلى لجنة<input type="number" min="1" max="${N}" class="xs-zt" value="${esc(z.to || '')}"></label>
+          <small>${z.from && z.to ? `${Number(z.to) - Number(z.from) + 1} ${Number(z.to) - Number(z.from) + 1 <= 10 ? 'لجان' : 'لجنة'}` : ''}</small></div>
+        <div class="xs-zp"><span>الملاحظون الثابتون في لجانه${pins.length ? ` (${pins.length})` : ''}</span>
+          <div class="xs-zc">${pins.map(id => `<i class="xs-pin" data-id="${id}">${esc(shortN(nameOf(id)))}<button type="button" aria-label="إزالة">✕</button></i>`).join('') || '<em>لا يوجد</em>'}</div>
+          <div class="xs-zadd"><input class="xs-zpn" list="xs-staff4" placeholder="أضف ملاحظًا ثابتًا"><button type="button" class="btn-secondary xs-zpa">إضافة</button></div></div>
+      </div>`; }).join('')}</div>
+      <div class="xs-cmap">${Array.from({ length: N }, (_, k) => { const c = k + 1, o = owner(c), i = sIdx(o), [bg, fg] = i >= 0 ? hue(i) : ['#FCEBEB', '#A32D2D']; return `<span style="background:${bg};color:${fg}" title="${o ? esc(nameOf(o)) : 'بلا مراقب'}" class="${over.includes(c) ? 'ov' : ''}">${c}</span>`; }).join('')}</div>
+      ${miss.length ? `<p class="xs-warn">لجان بلا مراقب: ${miss.join('، ')}</p>` : ''}${over.length ? `<p class="xs-warn">لجان عند أكثر من مراقب: ${over.join('، ')}</p>` : ''}
+      <button type="button" class="text-action-btn" id="xs-zauto">تقسيم اللجان بالتساوي على المراقبين</button>` : ''}
+    <div class="xs-add"><input id="xs-supn" list="xs-staff4" placeholder="إضافة مراقب لجان"><span></span><button type="button" class="btn-secondary" id="xs-supa">إضافة مراقب</button></div>`;
+}
+function bindZones(pane) {
+  const N = Number(X.period.committee_count) || 0;
+  const saveCfg = async patch => { const ps = { ...(X.period.proctor_settings || {}), ...patch }; return savePeriod({ proctor_settings: ps }); };
+  const syncScope = async zones => { for (const m of supsOf()) { const z = zones.find(x => x.sup === m.member_id); const sc = z && z.from && z.to ? `${z.from} – ${z.to}` : null; if (m.scope !== sc) { await sb.from('exam_period_teams').update({ scope: sc }).eq('id', m.id); m.scope = sc; } } };
+  const saveZones = async zones => { if (await saveCfg({ zones })) { await syncScope(zones); drawStep4(pane); } };
+  pane.querySelectorAll('.xs-zone').forEach(box => {
+    const sup = box.dataset.sup;
+    const upd = () => { const { zones } = zonesCfg(); const f = Math.max(1, Math.min(N, parseInt(box.querySelector('.xs-zf').value, 10) || 0)), t = Math.max(1, Math.min(N, parseInt(box.querySelector('.xs-zt').value, 10) || 0));
+      if (!box.querySelector('.xs-zf').value || !box.querySelector('.xs-zt').value) return; if (t < f) { alert('«إلى لجنة» أصغر من «من لجنة»'); return; }
+      saveZones([...zones.filter(z => z.sup !== sup), { sup, from: f, to: t }]); };
+    box.querySelector('.xs-zf').onchange = upd; box.querySelector('.xs-zt').onchange = upd;
+    box.querySelectorAll('.xs-pin button').forEach(b => b.onclick = async () => { const { pinned } = zonesCfg(); const pn = { ...pinned }; delete pn[b.parentElement.dataset.id]; if (await saveCfg({ pinned: pn })) drawStep4(pane); });
+    box.querySelector('.xs-zpa').onclick = async () => {
+      const inp = box.querySelector('.xs-zpn'), t = X.staff.find(x => x.full_name === inp.value.trim());
+      if (!t) { inp.classList.add('bad'); inp.focus(); return; }
+      const { pinned } = zonesCfg(), ps = X.period.proctor_settings || {};
+      if (pinned[t.id] && pinned[t.id] !== sup && !confirm(`${t.full_name} ثابت في لجان ${nameOf(pinned[t.id])}. نقله إلى لجان ${nameOf(sup)}؟`)) return;
+      const excluded = (ps.excluded || []).filter(id => id !== t.id);
+      if (await saveCfg({ pinned: { ...pinned, [t.id]: sup }, excluded })) drawStep4(pane);
+    };
+    box.querySelector('.xs-zpn').onkeydown = e => { if (e.key === 'Enter') box.querySelector('.xs-zpa').click(); };
+  });
+  const za = $('xs-zauto'); if (za) za.onclick = () => {
+    const sups = supsOf(), k = sups.length, base = Math.floor(N / k), extra = N % k; let c = 1;
+    saveZones(sups.map((m, i) => { const n = base + (i < extra ? 1 : 0), z = { sup: m.member_id, from: c, to: c + n - 1 }; c += n; return z; }));
+  };
+  $('xs-supa').onclick = async () => {
+    const inp = $('xs-supn'), t = X.staff.find(x => x.full_name === inp.value.trim());
+    if (!t) { inp.classList.add('bad'); inp.focus(); return; }
+    const ex = X.members.find(m => m.team_type === 'supervision' && m.member_id === t.id);
+    if (ex) { await sb.from('exam_period_teams').update({ role: 'مراقب لجان' }).eq('id', ex.id); ex.role = 'مراقب لجان'; }
+    else {
+      const row = { period_id: X.period.id, team_type: 'supervision', member_id: t.id, role: 'مراقب لجان', sort_order: X.members.filter(m => m.team_type === 'supervision').length };
+      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order').single());
+      if (error) { alert('تعذر الإضافة: ' + error.message); return; }
+      X.members.push(data);
+    }
+    drawStep4(pane);
+  };
 }
 
 /* ---------- الخطوات القادمة ---------- */
@@ -781,6 +851,16 @@ function injectCss() {
 .xs-du input{ margin:0; height:34px; padding:4px 8px; font-size:13px; } .xs-num{ font-size:12px; color:var(--slate); font-weight:800; }
 .xs-chk{ display:flex; gap:8px; align-items:center; font-size:13px; margin-top:12px; color:var(--xs-ink); } .xs-chk input{ width:auto; margin:0; }
 @media (max-width:820px){ .xs-du{ overflow-x:auto; } .xs-du .xs-qr{ min-width:720px; } }
+.xs-zones{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+.xs-zone{ border:1.5px solid var(--xs-b); border-top:5px solid var(--zf); border-radius:14px; padding:10px 12px; background:#fff; display:grid; gap:8px; }
+.xs-zh{ display:flex; justify-content:space-between; gap:6px; align-items:center; } .xs-zh b{ color:var(--xs-ink); font-size:14px; } .xs-zh span{ font-size:11px; font-weight:800; background:var(--zb); color:var(--zf); padding:2px 8px; border-radius:20px; }
+.xs-zr{ display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; } .xs-zr label{ display:grid; gap:3px; font-size:11.5px; font-weight:700; color:var(--slate); } .xs-zr input{ margin:0; height:34px; text-align:center; } .xs-zr small{ font-size:11.5px; color:var(--zf); font-weight:800; padding-bottom:8px; }
+.xs-zp > span{ font-size:11.5px; font-weight:800; color:var(--slate); }
+.xs-zc{ display:flex; flex-wrap:wrap; gap:5px; margin:5px 0; } .xs-zc em{ font-size:12px; color:#9AA3B2; font-style:normal; }
+.xs-pin{ font-style:normal; display:inline-flex; align-items:center; gap:4px; background:var(--zb); color:var(--zf); font-size:12px; font-weight:800; padding:3px 4px 3px 9px; border-radius:20px; }
+.xs-pin button{ width:18px; height:18px; margin:0; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.7); color:inherit; font-size:10px; cursor:pointer; }
+.xs-zadd{ display:grid; grid-template-columns:1fr auto; gap:6px; } .xs-zadd input{ margin:0; height:34px; font-size:13px; } .xs-zadd input.bad{ border-color:#E24B4A; } .xs-zadd .btn-secondary{ width:auto; margin:0; padding:6px 12px; }
+.xs-cmap{ display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; } .xs-cmap span{ width:30px; height:30px; border-radius:8px; display:grid; place-items:center; font-size:12px; font-weight:800; } .xs-cmap span.ov{ outline:2px solid #E24B4A; }
 .xs-pairs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; margin-bottom:8px; }
 .xs-pair{ display:grid; grid-template-columns:1fr auto 1fr 30px; gap:8px; align-items:center; border:1.5px solid var(--xs-b); border-radius:12px; padding:7px 10px; }
 .xs-pair span{ display:grid; } .xs-pair small{ font-size:10.5px; color:var(--slate); } .xs-pair b{ font-size:13px; color:var(--xs-ink); } .xs-pair i{ font-style:normal; color:var(--slate); }

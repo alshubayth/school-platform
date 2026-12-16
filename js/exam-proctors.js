@@ -45,7 +45,8 @@ export async function renderProctorStep(box, period) {
 }
 
 function drawStep(box) {
-  const eligible = S.staff.filter(x => !S.cfg.excluded.includes(x.id));
+  const supIds = new Set((S.cfg.zones || []).map(z => z.sup));
+  const eligible = S.staff.filter(x => !S.cfg.excluded.includes(x.id) && !supIds.has(x.id));
   const need = slots().length * S.cfg.per + Number(S.cfg.reserve || 0);
   const ld = loadCount();
   box.innerHTML = `
@@ -189,24 +190,50 @@ function bindStep(box) {
 }
 
 /* التوزيع: الأقل نصابًا أولًا، مع تجنب تكرار اللجنة نفسها وتكرار الفترتين في اليوم نفسه */
+// نطاق لجان كل مراقب: [{ sup, from, to }]، والملاحظون الثابتون: { معرف الملاحظ: معرف المراقب }
+const zoneOf = c => { const z = (S.cfg.zones || []).find(z => c >= Number(z.from) && c <= Number(z.to)); return z ? z.sup : null; };
+let pinned = {};
 function distribute() {
-  const pool = S.staff.filter(x => !S.cfg.excluded.includes(x.id)).map(x => x.id);
+  pinned = { ...(S.cfg.pinned || {}) };
+  // مراقبو اللجان يتابعون لجانهم فلا يُكلَّفون بالملاحظة
+  const sups = new Set((S.cfg.zones || []).map(z => z.sup));
+  const pool = S.staff.filter(x => !S.cfg.excluded.includes(x.id) && !sups.has(x.id)).map(x => x.id);
   const load = new Map(pool.map(id => [id, 0])), had = new Map(pool.map(id => [id, new Set()])), dayCnt = new Map();
   const rows = []; let short = 0;
   const shuffled = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   S.sessions.forEach(s => {
     const free = new Set(shuffled(pool));
     const dk = id => dayCnt.get(s.exam_date + '|' + id) || 0;
+    // الملاحظ الثابت يُكلَّف في لجان مراقبه فقط، ويُقدَّم فيها على غيره؛ والبقية يوزَّعون على كل اللجان
     const take = (key, role) => {
       let best = null, bs = Infinity;
-      free.forEach(id => { const sc = load.get(id) * 10 + dk(id) * 6 + (key && had.get(id).has(key) ? 4 : 0); if (sc < bs) { bs = sc; best = id; } });
+      const zk = role === 'main' && typeof key === 'number' ? zoneOf(key) : null;
+      free.forEach(id => {
+        const pz = pinned[id];
+        if (role === 'main' && pz && pz !== zk) return;
+        const sc = load.get(id) * 10 + dk(id) * 6 + (key && had.get(id).has(key) ? 4 : 0) + (role === 'main' && pz && pz === zk ? -100000 : 0);
+        if (sc < bs) { bs = sc; best = id; }
+      });
       if (!best) return null;
       free.delete(best); load.set(best, load.get(best) + (role === 'reserve' ? 0.5 : 1)); dayCnt.set(s.exam_date + '|' + best, dk(best) + 1);
       if (key) had.get(best).add(key);
       return best;
     };
+    // أولًا: الملاحظون الثابتون في لجان مراقبيهم، مع تدويرهم على لجان النطاق
+    const filled = new Map();
+    (S.cfg.zones || []).forEach(z => {
+      const coms = []; for (let c = Number(z.from); c <= Number(z.to); c++) if (c >= 1 && c <= P.committee_count) coms.push(c);
+      shuffled([...free].filter(id => pinned[id] === z.sup)).sort((a, b) => load.get(a) - load.get(b)).forEach(id => {
+        const open = coms.filter(c => (filled.get(c) || 0) < S.cfg.per);
+        if (!open.length) return;
+        const fresh = open.filter(c => !had.get(id).has(c)), pick = shuffled(fresh.length ? fresh : open)[0];
+        free.delete(id); load.set(id, load.get(id) + 1); dayCnt.set(s.exam_date + '|' + id, dk(id) + 1); had.get(id).add(pick);
+        filled.set(pick, (filled.get(pick) || 0) + 1);
+        rows.push({ period_id: P.id, session_id: s.id, committee_number: pick, is_special: false, role: 'main', profile_id: id });
+      });
+    });
     slots().forEach(c => {
-      for (let k = 0; k < S.cfg.per; k++) {
+      for (let k = c.special ? 0 : (filled.get(c.committee) || 0); k < S.cfg.per; k++) {
         const id = take(c.special ? 'sp' : c.committee, 'main');
         if (!id) { short++; continue; }
         rows.push({ period_id: P.id, session_id: s.id, committee_number: c.special ? null : c.committee, is_special: c.special, role: 'main', profile_id: id });
