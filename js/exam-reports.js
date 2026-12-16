@@ -2,6 +2,7 @@ import { ASSET_VERSION, sb, currentUserId, currentProfile, backToTiles, currentS
 import { loadXLSX, loadJSZip } from './lib-loader.js';
 import { initAnswerSheetCard, fetchSavedKeys, itemKinds } from './answer-sheet.js';
 import { normSubj, subjectMatches, gradeFromText } from './teacher-scope.js';
+import { kindLabel as kindLabelX, dateLine as dateLineX } from './exam-kinds.js';
 import { paperToCanonical, rawFromChoice, mapPaperAnswers, auditReport } from './grading-core.js';
 import { ARABIC_LETTERS, GRADE_BANDS, MODEL_A, MODEL_B, MODE_LABELS, RELIABILITY_BANDS, TEXT_LETTERS, buildManualKey, collapseKey, computeChoiceCounts, computeExamStats, detectColumns, esc, fileModel, fmt1, fmt2, gradeWithModels, guessReversedOrder, isAllZeros, isKeyRow, keyHit, keyLetters, letterFor, letterForRaw, mostCommon, parseModelCell, parseSheetRows, pct, rawFromIdx, recomputeSavedReport, scoreReportStudents, textAnswer, valueForLetter } from './grading-core.js';
 export { detectColumns, keyHit, parseSheetRows, buildManualKey, computeExamStats, rawFromIdx, gradeWithModels } from './grading-core.js';
@@ -362,6 +363,8 @@ function renderKeyForm(parsed, reversed = true) {
 let erSavedKeys = [];
 function normAr(s) { return String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
 
+// نوع الاختبار وتاريخ إنشائه وتعديله بجانب اسم المفتاح، للتمييز بين النماذج المتشابهة
+const keyMeta = k => { const kd = k.exam_kind ? kindLabelX(k.exam_kind) : ''; const d = dateLineX(k.created_at, k.updated_at); return (kd ? ' — ' + esc(kd) : '') + (d ? ' — ' + esc(d) : ''); };
 async function setupSavedKeyPicker(parsed) {
   const sel = document.getElementById('er-saved-key');
   const msg = document.getElementById('er-saved-key-msg');
@@ -379,8 +382,8 @@ async function setupSavedKeyPicker(parsed) {
   const matches = scored.filter(x => x.match);
   const others = scored.filter(x => !x.match);
   sel.innerHTML = '<option value="">بدون - إدخال المفتاح يدويًا</option>' +
-    (matches.length ? `<optgroup label="مطابقة لعدد أسئلة الملف (${parsed.itemCount})">${matches.map(x => `<option value="${x.k.id}">${esc(x.k.title)}${x.k.subject ? ' — ' + esc(x.k.subject) : ''}</option>`).join('')}</optgroup>` : '') +
-    (others.length ? `<optgroup label="عدد أسئلة مختلف">${others.map(x => `<option value="${x.k.id}" disabled>${esc(x.k.title)} (${x.k.questions} سؤال)</option>`).join('')}</optgroup>` : '');
+    (matches.length ? `<optgroup label="مطابقة لعدد أسئلة الملف (${parsed.itemCount})">${matches.map(x => `<option value="${x.k.id}">${esc(x.k.title)}${keyMeta(x.k)}</option>`).join('')}</optgroup>` : '') +
+    (others.length ? `<optgroup label="عدد أسئلة مختلف">${others.map(x => `<option value="${x.k.id}" disabled>${esc(x.k.title)} (${x.k.questions} سؤال)${keyMeta(x.k)}</option>`).join('')}</optgroup>` : '');
   if (matches.length) {
     sel.value = matches[0].k.id;
     applySavedKey(matches[0].k);
