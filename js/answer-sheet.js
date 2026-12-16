@@ -10,7 +10,7 @@
  * عشان يطلع حاد بالطباعة. ترميز Code C (رقمين بكل رمز) لو عدد الأرقام زوجي، وإلا Code B.
  * ========================================================================= */
 import { sb, gradeLabels, currentProfile, currentUserId, currentSchoolId, readScopedBySchool, writeWithSchool, printOrgName, printLogo } from './core.js';
-import { kindOptions } from './exam-kinds.js';
+import { kindOptions, kindLabel } from './exam-kinds.js';
 
 const AR_LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -879,13 +879,21 @@ export async function fetchSavedKeys() {
   return { data: [], error: missing ? 'جدول المفاتيح غير موجود بقاعدة البيانات بعد - شغّل أمر SQL الخاص به في Supabase' : (last && last.message) };
 }
 
+// تاريخ الإنشاء والتعديل (ميلادي) في قائمة المفاتيح المحفوظة
+const shortDate = d => { try { return new Date(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
+function keyDates(k) {
+  const c = k.created_at ? shortDate(k.created_at) : '', u = k.updated_at ? shortDate(k.updated_at) : '';
+  if (!c && !u) return '';
+  if (c && u && c !== u) return ` — أُنشئ ${c} · عُدّل ${u}`;
+  return ` — ${c ? 'أُنشئ' : 'عُدّل'} ${c || u}`;
+}
 async function refreshSavedKeysList() {
   const sel = $('as-saved-keys');
   const res = await fetchSavedKeys();
   savedKeys = res.data;
   if (res.error) { sel.innerHTML = '<option value="">—</option>'; keyStatusMsg(res.error, true); return; }
   sel.innerHTML = `<option value="">${savedKeys.length ? `المفاتيح المحفوظة (${savedKeys.length})` : 'لا توجد مفاتيح محفوظة'}</option>` +
-    savedKeys.map(k => `<option value="${k.id}"${k.id === currentKeyId ? ' selected' : ''}>${escHtml(k.title)} — ${k.questions} سؤال${k.essay_total ? ` + مقالي ${k.essay_total}` : ''}</option>`).join('');
+    savedKeys.map(k => `<option value="${k.id}"${k.id === currentKeyId ? ' selected' : ''}>${escHtml(k.title)}${k.exam_kind ? ` (${escHtml(kindLabel(k.exam_kind))})` : ''} — ${k.questions} سؤال${k.essay_total ? ` + مقالي ${k.essay_total}` : ''}${keyDates(k)}</option>`).join('');
   $('as-key-load-btn').disabled = $('as-key-delete-btn').disabled = !sel.value;
   updateCurLabel();
 }
