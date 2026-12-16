@@ -29,8 +29,8 @@ export function loadPdfJs() {
 }
 
 export function loadJSZip() {
-  if (window.JSZip) return Promise.resolve();
-  return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(() => window.JSZip);
 }
 
 export function loadPdfLib() {
