@@ -73,7 +73,7 @@ export async function openOmrPanel(opts = {}) {
 async function loadPaperKeys() {
   try {
     const qp = await import('./question-paper.js?v=' + ASSET_VERSION);
-    const { data } = await qp.fetchPapers();
+    const { data } = await qp.fetchPapers({ shared: true });
     const out = [];
     (data || []).filter(p => Object.keys(p.perms || {}).length && (p.questions || []).length).forEach(p => {
       out.push(mk(p));

@@ -774,13 +774,16 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto
 /* =========================================================================
  * التصحيح: تحويل ملف Remark (صف لكل طالب بالباركود = رقم الهوية) لإجابات بالترتيب الأصلي
  * ========================================================================= */
-export async function fetchPapers() {
+// المعلم يرى أوراقه فقط في التحرير والطباعة؛ shared يضيف الأوراق المنشورة المشتركة لمادته وصفه (للتصحيح)
+export async function fetchPapers({ shared = false } = {}) {
   const { data, error } = await readScopedBySchool(scoped => {
     let q = sb.from('exam_papers').select('id, title, subject, grade_level, exam_kind, questions, settings, perms, created_by, created_at, updated_at, published_at, published_by');
     if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
     return q.order('updated_at', { ascending: false });
   });
-  return { data: data || [], error };
+  let rows = data || [];
+  if (!shared && currentProfile && currentProfile.role === 'teacher') rows = rows.filter(p => p.created_by === currentUserId);
+  return { data: rows, error };
 }
 
 // يرجّع null لو الملف مو لورقة أسئلة، وإلا يحوّل parsed (بمكانه) ويرجّع ملخص
@@ -791,7 +794,7 @@ export async function applyPaperToParsed(parsed, { skip = false } = {}) {
   if (!fileIds.length) return null;
   // ملف فيه عمود «النموذج» (أ/ب) = اختبار بنموذجين وليس ورقة أسئلة من المنصة
   if (parsed.students.some(st => st.modelRaw != null)) return null;
-  const { data: papers, error } = await fetchPapers();
+  const { data: papers, error } = await fetchPapers({ shared: true });
   if (error || !papers.length) return null;
   const answered = v => v != null && v !== '' && !(typeof v === 'number' && v <= 0);
   const answeredBeyond = n => parsed.students.some(st => (st.answers || []).slice(n).some(answered));
