@@ -5,7 +5,7 @@
  * الفترة مسودة حتى تُفعَّل؛ والتفعيل في الخطوة الأخيرة.
  * ========================================================================= */
 import { subjectMatches } from './teacher-scope.js';
-import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles } from './core.js';
+import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles, ASSET_VERSION } from './core.js';
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -227,6 +227,7 @@ function drawWizard() {
   if (X.step === 1) drawStep1(pane);
   else if (X.step === 2) drawStep2(pane);
   else if (X.step === 3) drawStep3(pane);
+  else if (X.step === 4) drawStep4(pane);
   else drawLater(pane);
 }
 
@@ -601,6 +602,64 @@ async function saveSessions() {
   return null;
 }
 
+/* ---------- الخطوة ٤: الملاحظون والمناوبات ---------- */
+const DUTY_PLACES = ['ساحة الحافلات', 'الساحة الداخلية', 'المدخل الرئيسي', 'المدخل الخارجي', 'ممر الأول المتوسط', 'ممر الثاني المتوسط', 'ممر الثالث المتوسط', 'ممر الصالة الرياضية', 'تنظيم خروج الطلاب'];
+async function drawStep4(pane) {
+  const p = X.period, setup = p.setup || {}, pl = normPlan(p.day_plan);
+  const firstEnd = toTime(toMin(pl.start) + pl.m1);
+  const lastEnd = activeDays().reduce((m, d) => { const c = dayConf(p.day_plan, d), sl = c.slots[c.slots.length - 1]; return Math.max(m, toMin(sl.start) + sl.minutes); }, toMin(firstEnd));
+  const dt = { before_from: pl.arrive, before_to: pl.start, after_from: firstEnd, after_to: toTime(lastEnd), ...(setup.duty_times || {}) };
+  const duties = Array.isArray(setup.duties) ? setup.duties : [];
+  if (!X.dutyPlaces) { const { data } = await scoped('duty_posts', 'name'); X.dutyPlaces = [...new Set([...DUTY_PLACES, ...((data || []).map(x => x.name))])]; }
+  const { data: sesN } = await scoped('exam_sessions', 'id', q => q.eq('period_id', p.id));
+  pane.innerHTML = `
+    <div class="xs-h"><h4>الملاحظون</h4><p>توزيع الملاحظين على لجان كل جلسة في جدول الاختبارات، بعدالة بين المعلمين ودون تكرار الملاحظ في اللجنة نفسها ما أمكن.</p></div>
+    <div class="xs-grid"><label class="xs-f"><span>عدد لجان الاختبار</span><input type="number" min="1" id="xs-cc" value="${esc(p.committee_count || 1)}"><small class="xs-hint">يُستكمل تسكين الطلاب في الخطوة الخامسة</small></label></div>
+    ${(sesN || []).length ? '<div id="xs-px" class="xs-px"></div>' : '<div class="xs-soon">أكمل جدول الاختبارات في الخطوة الثالثة لتظهر جلسات التوزيع.</div>'}
+
+    <div class="xs-h sub"><h4>المناوبات أثناء فترة الاختبارات</h4><p>موقع كل مناوب قبل بدء الاختبار ووقت انصراف الطلاب. تظهر في النشرة، ويراها المعلم في حسابه بعد التفعيل.</p></div>
+    <div class="xs-grid">
+      <label class="xs-f"><span>المناوبة قبل الاختبار: من</span><input type="time" class="xs-dtm" data-k="before_from" value="${esc(dt.before_from)}"></label>
+      <label class="xs-f"><span>إلى</span><input type="time" class="xs-dtm" data-k="before_to" value="${esc(dt.before_to)}"></label>
+      <label class="xs-f"><span>مناوبة الانصراف: من</span><input type="time" class="xs-dtm" data-k="after_from" value="${esc(dt.after_from)}"></label>
+      <label class="xs-f"><span>إلى</span><input type="time" class="xs-dtm" data-k="after_to" value="${esc(dt.after_to)}"></label>
+    </div>
+    <datalist id="xs-places">${X.dutyPlaces.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <datalist id="xs-staff4">${X.staff.map(x => `<option value="${esc(x.full_name)}">`).join('')}</datalist>
+    <div class="xs-qt xs-du"><div class="xs-qr hd"><span>#</span><span>المناوب</span><span>قبل الاختبار (${esc(t12(dt.before_from))} – ${esc(t12(dt.before_to))})</span><span>الانصراف (${esc(t12(dt.after_from))} – ${esc(t12(dt.after_to))})</span><span>ملاحظة</span><span></span></div>
+      ${duties.map((d, i) => `<div class="xs-qr" data-i="${i}"><span class="xs-num">${i + 1}</span><b>${esc(nameOf(d.t))}</b>
+        <input class="xs-dp" data-k="before" list="xs-places" value="${esc(d.before || '')}" placeholder="الموقع">
+        <input class="xs-dp" data-k="after" list="xs-places" value="${esc(d.after || '')}" placeholder="الموقع">
+        <input class="xs-dp" data-k="note" value="${esc(d.note || '')}" placeholder="مثل: من 7:00 ص إلى 3:00 م">
+        <button type="button" class="xs-mx" aria-label="حذف">✕</button></div>`).join('') || '<p class="xs-note" style="padding:10px 12px">لم يُضف مناوبون بعد.</p>'}
+    </div>
+    <div class="xs-add"><input id="xs-dn" list="xs-staff4" placeholder="اسم المناوب"><input id="xs-dbefore" list="xs-places" placeholder="موقعه قبل الاختبار"><button type="button" class="btn-secondary" id="xs-dadd">إضافة</button></div>
+    <label class="xs-chk"><input type="checkbox" id="xs-susp" ${setup.suspend_duty === false ? '' : 'checked'}> إيقاف المناوبات المعتادة (الصباح والفسحة والصلاة) في أيام الاختبار، وتُستأنف بعد الفترة تلقائيًا</label>
+    ${footer(4)}`;
+  if ($('xs-px')) { const m = await import('./exam-proctors.js?v=' + ASSET_VERSION); await m.renderProctorStep($('xs-px'), p); }
+  const saveSetup = async patch => savePeriod({ setup: { ...(X.period.setup || {}), ...patch } });
+  $('xs-cc').onchange = async e => { const n = Math.max(1, parseInt(e.target.value, 10) || 1); if (await savePeriod({ committee_count: n })) drawStep4(pane); };
+  pane.querySelectorAll('.xs-dtm').forEach(i => i.onchange = async () => { await saveSetup({ duty_times: { ...dt, [i.dataset.k]: i.value } }); drawStep4(pane); });
+  pane.querySelectorAll('.xs-du .xs-qr[data-i]').forEach(row => {
+    const i = +row.dataset.i;
+    row.querySelectorAll('.xs-dp').forEach(inp => inp.onchange = () => { const list = duties.map(x => ({ ...x })); list[i][inp.dataset.k] = inp.value.trim(); saveSetup({ duties: list }); });
+    row.querySelector('.xs-mx').onclick = async () => { await saveSetup({ duties: duties.filter((_, k) => k !== i) }); drawStep4(pane); };
+  });
+  $('xs-dadd').onclick = async () => {
+    const t = X.staff.find(x => x.full_name === $('xs-dn').value.trim());
+    if (!t) { $('xs-dn').classList.add('bad'); $('xs-dn').focus(); return; }
+    if (duties.some(d => d.t === t.id)) { alert('المعلم مضاف في المناوبات'); return; }
+    await saveSetup({ duties: [...duties, { t: t.id, before: $('xs-dbefore').value.trim(), after: $('xs-dbefore').value.trim(), note: '' }] }); drawStep4(pane);
+  };
+  $('xs-dn').oninput = e => e.target.classList.remove('bad');
+  $('xs-susp').onchange = e => saveSetup({ suspend_duty: e.target.checked });
+  bindFooter(pane, async () => {
+    const { data: pr } = await scoped('exam_proctors', 'id', q => q.eq('period_id', p.id).limit(1));
+    if (!(pr && pr.length) && !confirm('لم يُوزَّع الملاحظون بعد. المتابعة على أي حال؟')) return 'وزّع الملاحظين أولًا';
+    return (await savePeriod({ setup: markDone(4) })) ? null : 'تعذر الحفظ';
+  });
+}
+
 /* ---------- الخطوات القادمة ---------- */
 function drawLater(pane) {
   const n = X.step, [t] = STEPS[n - 1];
@@ -716,6 +775,12 @@ function injectCss() {
 .xs-rv .xs-qr.cont{ border-top:1px dashed #EEF2F8; }
 .xs-ra{ display:flex; gap:4px; justify-content:flex-end; }
 .xs-radd{ width:30px; height:30px; margin:0; border:0; border-radius:8px; background:#E1F5EE; color:#0F6E56; font-size:16px; font-weight:800; cursor:pointer; padding:0; }
+.xs-px > .px-card:first-child{ display:none; }
+.xs-px{ margin-top:12px; }
+.xs-du .xs-qr{ grid-template-columns:30px minmax(150px,1.2fr) minmax(140px,1fr) minmax(140px,1fr) minmax(130px,1fr) 30px; }
+.xs-du input{ margin:0; height:34px; padding:4px 8px; font-size:13px; } .xs-num{ font-size:12px; color:var(--slate); font-weight:800; }
+.xs-chk{ display:flex; gap:8px; align-items:center; font-size:13px; margin-top:12px; color:var(--xs-ink); } .xs-chk input{ width:auto; margin:0; }
+@media (max-width:820px){ .xs-du{ overflow-x:auto; } .xs-du .xs-qr{ min-width:720px; } }
 .xs-pairs{ display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; margin-bottom:8px; }
 .xs-pair{ display:grid; grid-template-columns:1fr auto 1fr 30px; gap:8px; align-items:center; border:1.5px solid var(--xs-b); border-radius:12px; padding:7px 10px; }
 .xs-pair span{ display:grid; } .xs-pair small{ font-size:10.5px; color:var(--slate); } .xs-pair b{ font-size:13px; color:var(--xs-ink); } .xs-pair i{ font-style:normal; color:var(--slate); }
