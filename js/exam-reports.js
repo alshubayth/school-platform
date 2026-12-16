@@ -656,14 +656,16 @@ async function loadSavedList() {
   if (error) { listEl.innerHTML = '<p style="color:var(--danger); font-size:12.5px;">تعذر تحميل التقارير</p>'; return 0; }
   // المعلم: تقاريره + تقارير مواده وصفوفه
   if (isScopedTeacher()) {
-    const { myTeachingScope, subjectMatches, gradeFromText } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
+    const { myTeachingScope, subjectMatches, gradeFromText, scopeForSubject } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
     const sc = await myTeachingScope();
     data = (data || []).filter(r => {
       if (r.created_by === currentUserId) return true;
       if (!sc.subjects.length) return false;
-      if (!sc.subjects.some(sj => subjectMatches(r.subject_name || r.title, sj) || subjectMatches(r.title, sj))) return false;
+      const sj = sc.subjects.find(x => subjectMatches(r.subject_name || r.title, x) || subjectMatches(r.title, x));
+      if (!sj) return false;
+      // الصف يُطابَق على صفوف المعلم في هذه المادة تحديدًا (من جدوله)، لا على كل صفوف تخصصاته
       const g = gradeFromText(r.grade_level) || gradeFromText(r.title);
-      return !g || sc.grades.has(g);
+      return !g || scopeForSubject(sc, r.subject_name || sj).grades.has(g);
     });
   }
   erListData = data || [];
@@ -910,7 +912,24 @@ async function openReport(id, startTab = null) {
   const { data: data0, error } = await sb.from('exam_reports').select('*').eq('id', id).single();
   if (error || !data0) { alert('تعذر فتح التقرير'); return; }
   const healed = await healReport(data0);
-  const data = healed.rep;
+  let data = healed.rep;
+  // المعلم يرى في تقرير الإدارة أو زميله طلاب فصوله في هذه المادة فقط، وتُحسب الإحصاءات عليهم
+  if (isScopedTeacher() && data.created_by !== currentUserId && data.raw_data && Array.isArray(data.raw_data.students)) {
+    try {
+      const { myTeachingScope, inMyClasses, gradeFromText, scopeForSubject } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
+      const sc = scopeForSubject(await myTeachingScope(), data.subject_name);
+      if (sc.classes.length || sc.grades.size) {
+        const fg = gradeFromText(data.grade_level) || gradeFromText(data.title);
+        const all = data.raw_data.students;
+        const mine = all.filter(st => { const g = gradeFromText(st.grade || st.grade_level) || fg; return g && inMyClasses(sc, g, st.section != null ? st.section : st.class_section); });
+        if (mine.length !== all.length) {
+          let upd;
+          try { upd = recomputeSavedReport(data, mine); } catch (e) { upd = { raw_data: { ...data.raw_data, students: mine }, students_count: mine.length }; }
+          data = { ...data, ...upd, _scoped: true };
+        }
+      }
+    } catch (e) { console.error('scope report', e); }
+  }
   currentReport = data;
   setSubRoute(id);
   window.scrollTo(0, 0);
@@ -1944,8 +1963,8 @@ async function loadPeriodicData(reportId) {
   // المعلم: فصوله بس
   let scoredF = scored, absentF = absent;
   if (isScopedTeacher()) {
-    const { myTeachingScope, inMyClasses } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
-    const sc = await myTeachingScope();
+    const { myTeachingScope, inMyClasses, scopeForSubject } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
+    const sc = scopeForSubject(await myTeachingScope(), rep.subject_name);
     if (sc.classes.length || sc.grades.size) {
       scoredF = scored.filter(x => x.gl && inMyClasses(sc, x.gl, x.section));
       absentF = absent.filter(x => inMyClasses(sc, x.gl, x.section));

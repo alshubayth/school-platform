@@ -66,3 +66,12 @@ export function inMyClasses(scope, grade, section) {
   if (scope.classes.length) return scope.classes.some(c => c.grade === grade && String(c.section) === String(parseInt(section, 10) || 0));
   return scope.grades.has(grade);
 }
+
+// صفوف المعلم وفصوله في مادة بعينها: من الجدول إن وُجدت له حصص فيها، وإلا من تخصصاته
+export function scopeForSubject(scope, subject) {
+  const ls = subject ? (scope.lessons || []).filter(l => subjectMatches(l.subject, subject)) : [];
+  if (ls.length) return { classes: ls.map(l => ({ grade: l.grade, section: l.section })), grades: new Set(ls.map(l => l.grade)) };
+  const sg = subject ? (scope.subjGrades || []).filter(t => subjectMatches(t.subject, subject)) : [];
+  if (sg.length) return { classes: [], grades: new Set(sg.map(t => t.grade)) };
+  return scope;
+}
