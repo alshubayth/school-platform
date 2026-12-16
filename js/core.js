@@ -117,6 +117,7 @@ export const tiles = [
   { key: 'portal', icon: icons.portal, title: 'بوابة الموظفين',      desc: 'بيانات وملفات الموظفين',       roles: ['admin','deputy'], color: 'diamond-purple', group: 'teachers' },
   { key: 'perms',  icon: icons.perms,  title: 'إدارة الصلاحيات',     desc: 'إضافة مستخدمين وأدوار',        roles: ['admin'], color: 'diamond-navy', group: 'admin' },
   { key: 'duty',   icon: icons.duty,   title: 'المناوبات',   desc: 'توزيع المناوبات الأسبوعي والحضور',      roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'teachers' },
+  { key: 'exam-setup', icon: icons.exams, title: 'إعداد فترة الاختبارات', desc: 'التاريخ واليوم الاختباري ولجان العمل والمهام والمناوبات ونشرة الاختبارات', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exams',  icon: icons.exams,  title: 'اللجان وتسكين الطلاب', desc: 'الاختبارات النهائية: تسكين الطلاب والتوزيع على اللجان', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-purple', group: 'students' },
   { key: 'tracking', icon: icons.tracking, title: 'متابعة سير الاختبارات', desc: 'الاختبارات النهائية: سير ورقة الإجابة وغياب الطلاب', inGroup: 'exams', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
   { key: 'exam-prep', icon: icons.examprep, title: 'إعداد الاختبار', desc: 'الأسئلة ونموذج الإجابة والمهارات، وطباعة أوراق الإجابة والأسئلة', roles: ['admin','deputy','teacher'], color: 'diamond-purple', group: 'students', mod: 'exam-reports', step: 1 },
@@ -292,7 +293,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-16i';
+export const ASSET_VERSION = '2026-12-16j';
 
 /* ===== شريط «إغلاق / طباعة» لنوافذ الطباعة =====
  * التطبيق المثبّت على الجوال يفتح نافذة الطباعة بلا أزرار للمتصفح، فلا يستطيع المستخدم إغلاقها.
@@ -533,7 +534,7 @@ export async function loadProfileAndShowDashboard(userId) {
     isTeacher ? safe(sb.from('operational_plan_members').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('acc_has_assignment')) : null,
     isTeacher ? safe(sb.from('exam_subject_assignments').select('id').eq('responsible_teacher_id', userId).limit(1)) : null,
-    isTeacher ? safe(sb.from('exam_period_teams').select('member_id').eq('member_id', userId).limit(1)) : null,
+    isTeacher ? safe(sb.from('exam_period_teams').select('member_id').eq('member_id', userId).in('team_type', ['kontrol', 'tadqeeq']).limit(1)) : null,
     isTeacher ? safe(sb.from('weekly_tracking_permissions').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('att_follow_level', { p_school: currentSchoolId })) : null,
@@ -699,7 +700,7 @@ export { isoDate as toIsoDate };
 
 // «الاختبارات النهائية»: تبويبا اللجان والتسكين ومتابعة سير الاختبارات (كل منهما بصلاحيته)
 export function finalExamTabs() {
-  return [['exams', 'اللجان وتسكين الطلاب'], ['tracking', 'متابعة سير الاختبارات']]
+  return [['exam-setup', 'إعداد الفترة'], ['exams', 'اللجان وتسكين الطلاب'], ['tracking', 'متابعة سير الاختبارات']]
     .map(([key, title]) => ({ key, title, t: tiles.find(x => x.key === key) })).filter(x => x.t && isTileAllowed(x.t));
 }
 function renderFinalExamTabs(moduleId, active) {
@@ -859,6 +860,7 @@ export function hideAllModules() {
   document.getElementById('opplan-module').classList.add('hidden');
   document.getElementById('duty-module').classList.add('hidden');
   document.getElementById('exams-module').classList.add('hidden');
+  const xsm = document.getElementById('exam-setup-module'); if (xsm) xsm.classList.add('hidden');
   document.getElementById('exam-tracking-module').classList.add('hidden');
   document.getElementById('exam-reports-module').classList.add('hidden');
   document.getElementById('schedule-module').classList.add('hidden');
@@ -951,6 +953,11 @@ export async function openTile(key, title, sub = null) {
   } else if (key === 'final-exams') {
     const first = finalExamTabs()[0];
     if (first) { history.replaceState({ key: first.key }, '', '#/' + first.key); return openTile(first.key, null, sub); }
+  } else if (key === 'exam-setup') {
+    renderFinalExamTabs('exam-setup-module', 'exam-setup');
+    document.getElementById('exam-setup-module').classList.remove('hidden');
+    const { loadExamSetupModule } = await import('./exam-setup.js?v=' + ASSET_VERSION);
+    loadExamSetupModule(sub);
   } else if (key === 'exams') {
     renderFinalExamTabs('exams-module', 'exams');
     document.getElementById('exams-module').classList.remove('hidden');

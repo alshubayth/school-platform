@@ -133,12 +133,12 @@ document.getElementById('exam-teams-save').addEventListener('click', async () =>
   const checkedKontrol = Array.from(document.querySelectorAll('.kontrol-check:checked')).map(c => c.value);
   const checkedTadqeeq = Array.from(document.querySelectorAll('.tadqeeq-check:checked')).map(c => c.value);
 
-  await sb.from('exam_period_teams').delete().eq('period_id', trackingPeriodId).eq('team_type', 'kontrol');
-  await sb.from('exam_period_teams').delete().eq('period_id', trackingPeriodId).eq('team_type', 'tadqeeq');
-
+  // حذف من أُلغي اختياره وإضافة الجديد فقط، حتى تبقى صفات الأعضاء المحددة في «إعداد الفترة»
+  const gone = [...kontrolIds.filter(id => !checkedKontrol.includes(id)).map(id => ['kontrol', id]), ...tadqeeqIds.filter(id => !checkedTadqeeq.includes(id)).map(id => ['tadqeeq', id])];
+  for (const [t, id] of gone) await sb.from('exam_period_teams').delete().eq('period_id', trackingPeriodId).eq('team_type', t).eq('member_id', id);
   const rows = [
-    ...checkedKontrol.map(id => ({ period_id: trackingPeriodId, team_type: 'kontrol', member_id: id })),
-    ...checkedTadqeeq.map(id => ({ period_id: trackingPeriodId, team_type: 'tadqeeq', member_id: id })),
+    ...checkedKontrol.filter(id => !kontrolIds.includes(id)).map(id => ({ period_id: trackingPeriodId, team_type: 'kontrol', member_id: id, role: 'عضو' })),
+    ...checkedTadqeeq.filter(id => !tadqeeqIds.includes(id)).map(id => ({ period_id: trackingPeriodId, team_type: 'tadqeeq', member_id: id, role: 'عضو' })),
   ];
   if (rows.length > 0) await writeWithSchool(extra => sb.from('exam_period_teams').insert(rows.map(r => ({ ...r, ...extra }))));
 

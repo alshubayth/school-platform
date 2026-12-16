@@ -1,0 +1,460 @@
+/* =========================================================================
+ * إعداد فترة الاختبارات (للإدارة: المالك والمدير والوكلاء)
+ * معالج بخطوات: بيانات الفترة واليوم الاختباري ← لجان العمل والمهام ← جدول الاختبارات
+ * ← الملاحظون والمناوبات ← لجان الطلاب ← المراجعة وطباعة النشرة.
+ * الفترة مسودة حتى تُفعَّل؛ والتفعيل في الخطوة الأخيرة.
+ * ========================================================================= */
+import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles } from './core.js';
+
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+const scoped = (table, cols, fn) => readScopedBySchool(sc => { let q = sb.from(table).select(cols); if (fn) q = fn(q); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; });
+
+/* ---------- لجان العمل كما في نشرة الاختبارات، بمهامها الافتراضية (قابلة للتعديل) ---------- */
+export const TEAMS = [
+  { key: 'kontrol', title: 'لجنة التحكم والضبط', roles: ['نائب الرئيس', 'مقرر', 'عضو'], tasks: [
+    'التواجد يوميًا عند الساعة {arrive} صباحًا لفرز أوراق الاختبارات حسب اللجان.',
+    'تسليم مراقبي اللجان أوراق الإجابة عند الساعة {distribute} صباحًا.',
+    'فتح مظاريف الأسئلة بحضور المعلم وتوزيعها حسب اللجان قبل الاختبار بخمس عشرة دقيقة.',
+    'استلام أوراق الطلاب من مراقبي اللجان بعد نهاية الفترة، وتسليمها للمصححين حسب كشف التسليم بالعدد.',
+    'إعداد محاضر الغش والغياب وعهد الطالب المتأخر، وتصوير الكمية اللازمة للاختبار.',
+    'إعداد وتجهيز أوراق الأسئلة والإجابة يوميًا قبل خروجها إلى اللجان، ووضعها في ملف لكل لجنة حسب العدد الفعلي.',
+    'ترتيب غرفة التحكم والضبط، وحفظ الأوراق بعد تغليفها في مكان آمن.',
+    'إعداد ملف لأصل الأسئلة وأصل الإجابة، وملف لكشوف استلام أوراق الإجابة وكشوف الملاحظة اليومية.',
+    'تسليم المصحح مظروف إجابات الطلاب مع صور الإجابة النموذجية وكشوف الرصد، والتوقيع بالاستلام.',
+    'استلام أوراق الإجابة من المصححين والمراجعين بعد عدّها ومطابقتها مع كشف الرصد، وأخذ التوقيع على الاستلام.',
+    'إعداد كشوف لمتابعة سير أعمال التصحيح والمراجعة، وحفظ أوراق الإجابة بعد تصحيحها.',
+  ] },
+  { key: 'supervision', title: 'لجنة الإشراف والملاحظة', roles: ['نائب الرئيس', 'مراقب لجان', 'مراقب اللجنة الخاصة'], scope: 'اللجان', tasks: [
+    'متابعة تجهيز الفصول للاختبارات، وإزالة الوسائل المتعلقة بالمواد، وترتيب الطاولات وأرقام الجلوس، وتعليق جدول الاختبار ورقم اللجنة وأسماء الطلاب على مدخلها.',
+    'متابعة حالات التأخر والغياب قبل بدء الاختبار بالتعاون مع الموجه الطلابي.',
+    'إدخال الطلاب إلى قاعة الاختبار والتأكد من وجود الملاحظين في مواقعهم، وإبلاغ الإدارة فورًا عند خلو أي قاعة من الملاحظ.',
+    'متابعة الملاحظين في تنفيذ الواجبات المنوطة بهم، وإبلاغ إدارة المدرسة عند ملاحظة أي إخلال.',
+    'استلام أوراق الأسئلة أو الإجابة الزائدة من الملاحظين، وتسليمهم نماذج محاضر غياب الطلاب لتعبئتها.',
+    'استلام أوراق الإجابة من الملاحظين بعد عدّها ومطابقتها مع الكشف بالتسلسل، والتأكد من توقيع كل طالب بتسليم ورقته.',
+    'تحرير محضر عند حدوث حالة غش، والتأكد من توقيع الملاحظين والمراقب عليه.',
+    'كتابة تقرير يومي عن سير الاختبارات وتسليمه للجنة الإشراف والملاحظة.',
+    'إعداد بيان بأسماء الطلاب الغائبين موضحًا فيه الصف والمادة واسم معلم المادة.',
+  ] },
+  { key: 'internal_review', title: 'لجنة المراجعة الداخلية أثناء الاختبار', roles: ['عضو'], scope: 'اللجان', tasks: [
+    'التأكد من تظليل المعلومات الأساسية.',
+    'التأكد من كتابة الاسم في ورقة الأسئلة.',
+    'مطابقة توزيع الأسئلة والإجابة حسب الصف.',
+    'التأكد من مطابقة ورقة الإجابة لبيانات الطاولة وأنها تخص الطالب نفسه.',
+    'التأكد من مطابقة ورقة الأسئلة لبيانات الطاولة وأنها تخص الصف أو المرحلة.',
+  ] },
+  { key: 'tadqeeq', title: 'لجنة تدقيق الدرجات في نظام نور', roles: ['نائب الرئيس', 'عضو'], tasks: [
+    'التأكد من تصحيح السؤال المقالي وتظليله في أوراق الإجابة بعد الانتهاء من التصحيح والمراجعة لكل مادة.',
+    'تدقيق الكشوف بعد انتهاء معلم المادة من المراجعة، ولا تبدأ لجنة التدقيق قبل معلم المادة مهما كانت الأسباب.',
+    'مطابقة الكشوف المخرجة من نظام نور مع كشف التصحيح الآلي.',
+    'تعبئة النموذج الخاص بلجنة التدقيق عند وجود خطأ، وتسليمه للجنة الرصد لتعديله في نظام نور.',
+    'توقيع عضو كل مرحلة داخل الختم المخصص (الاسم الثلاثي والتوقيع والتاريخ).',
+    'وضع الكشوف في الملفات المخصصة، وكتابة اسم المدقق والتوقيع على ورقة إجابة الطالب.',
+  ] },
+  { key: 'noor', title: 'لجنة نظام نور والتصحيح الآلي', roles: ['نائب الرئيس', 'منسق اللجنة', 'عضو'], scope: 'الصفوف', tasks: [
+    'القيام بمهام التصحيح الآلي.',
+    'استلام أوراق إجابات الطلاب من لجنة الإشراف والملاحظة للتصحيح كلٌّ حسب مرحلته وإعادتها لهم.',
+    'إجراء التصحيح الآلي والرصد في نظام نور، وتسليم كشف الدرجات للجنة التدقيق.',
+    'استخراج التقارير المطلوبة لتحليل نتائج الاختبارات، وإرسال نسخة لمعلم المادة، وتزويد مدير المدرسة والإشراف التربوي بنسخة إلكترونية.',
+    'طباعة كشوف الدرجات وحفظها بصيغة PDF، وحفظ كشوف المعلم ولجان التدقيق في ملفات مستقلة.',
+    'تجهيز بيانات المعلمين في نظام نور، وطباعة كشوف المواد وتسليمها مع كشوف التصحيح الآلي للجان التدقيق للمطابقة.',
+    'عدم تعديل أي درجة بعد الإدخال إلا بعد موافقة رئيس اللجنة.',
+    'إغلاق الدرجات وإرسال ملف الدرجات في الموعد المحدد.',
+  ] },
+  { key: 'student_supervision', title: 'لجنة الإشراف على الطلاب أثناء فترة الاختبارات', roles: ['رئيس اللجنة', 'نائب الرئيس', 'عضو'], tasks: [
+    'الإشراف على الطلاب قبل بدء الاختبار وبعد خروجهم من اللجان.',
+    'متابعة المناوبين في مواقعهم قبل الاختبار ووقت الانصراف.',
+    'تنظيم خروج الطلاب وعدم السماح لهم بالبقاء في أماكن أداء الاختبار.',
+  ] },
+];
+export const teamTitle = k => (TEAMS.find(t => t.key === k) || {}).title || k;
+
+const STEPS = [
+  ['بيانات الفترة', 'التاريخ واليوم الاختباري'],
+  ['لجان العمل والمهام', 'الأعضاء وصفاتهم'],
+  ['جدول الاختبارات', 'المواد والأسئلة'],
+  ['الملاحظون والمناوبات', 'التوزيع والمواقع'],
+  ['لجان الطلاب', 'التسكين وأرقام الجلوس'],
+  ['المراجعة والنشرة', 'الطباعة والتفعيل'],
+];
+const DEF_PLAN = { arrive: '06:45', distribute: '07:15', slots: [{ start: '07:30', minutes: 120 }], break_minutes: 30, days_off: [] };
+const STATUS = { draft: ['مسودة', 'dr'], active: ['مفعّلة', 'on'], closed: ['منتهية', 'off'] };
+
+let X = { periods: [], period: null, step: 1, staff: [], members: [] };
+
+/* ---------- أدوات الوقت والتاريخ ---------- */
+const toMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const toTime = n => `${String(Math.floor(n / 60) % 24).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const t12 = t => { const n = toMin(t), h = Math.floor(n / 60), m = n % 60; return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; };
+const durTxt = m => { const h = Math.floor(m / 60), r = m % 60; return [h ? (h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : `${h} ساعات`) : '', r ? `${r} دقيقة` : ''].filter(Boolean).join(' و'); };
+const hijri = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+const dayName = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA', { weekday: 'long' }); } catch (e) { return ''; } };
+const greg = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long' }); } catch (e) { return d; } };
+// أيام الدوام (الأحد إلى الخميس) بين تاريخين
+function workDays(a, b) {
+  if (!a || !b || a > b) return [];
+  const out = []; const d = new Date(a + 'T12:00:00'), end = new Date(b + 'T12:00:00');
+  for (let i = 0; d <= end && i < 120; i++) { const w = d.getDay(); if (w !== 5 && w !== 6) out.push(d.toISOString().slice(0, 10)); d.setDate(d.getDate() + 1); }
+  return out;
+}
+// جدول اليوم الاختباري من إعداد الفترة
+export function dayTimeline(plan) {
+  const p = { ...DEF_PLAN, ...(plan || {}) }, rows = [];
+  rows.push({ t: p.arrive, label: 'حضور لجنة التحكم والضبط وفرز الأوراق' });
+  rows.push({ t: p.distribute, label: 'تسليم مراقبي اللجان أوراق الإجابة' });
+  (p.slots || []).forEach((s, i) => {
+    const st = toMin(s.start), en = st + Number(s.minutes || 0);
+    rows.push({ t: s.start, end: toTime(en), label: (p.slots.length > 1 ? (i ? 'الفترة الثانية' : 'الفترة الأولى') : 'الاختبار'), slot: true, minutes: Number(s.minutes || 0) });
+    if (i === 0 && p.slots.length > 1 && Number(p.break_minutes) > 0) rows.push({ t: toTime(en), end: toTime(en + Number(p.break_minutes)), label: 'استراحة', brk: true, minutes: Number(p.break_minutes) });
+  });
+  return rows;
+}
+
+/* =========================================================================
+ * الدخول للقسم
+ * ========================================================================= */
+export async function loadExamSetupModule(sub = null) {
+  injectCss();
+  const bk = $('back-to-tiles-xs'); if (bk) bk.onclick = backToTiles;
+  const root = $('xs-root');
+  root.innerHTML = '<div class="xs-loading">جارٍ التحميل...</div>';
+  await Promise.all([loadPeriods(), loadStaff()]);
+  const p = sub && X.periods.find(x => String(x.id) === String(sub));
+  if (p) openPeriod(p); else drawList();
+}
+
+async function loadPeriods() {
+  const { data } = await scoped('exam_periods', '*', q => q.order('created_at', { ascending: false }));
+  X.periods = data || [];
+}
+async function loadStaff() {
+  const { data } = await scoped('profiles', 'id, full_name, role', q => q.in('role', ['admin', 'deputy', 'teacher']));
+  let list = data || [];
+  if (currentProfile && currentProfile.role === 'owner' && !list.some(x => x.id === currentUserId)) list.push({ id: currentUserId, full_name: currentProfile.full_name, role: 'owner' });
+  X.staff = list.filter(x => x.full_name).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+}
+const nameOf = id => (X.staff.find(s => s.id === id) || {}).full_name || '—';
+
+/* ---------- قائمة الفترات ---------- */
+function drawList() {
+  X.period = null;
+  setSubRoute(null, true);
+  const root = $('xs-root');
+  root.innerHTML = `
+    <div class="xs-head"><div><h3>فترات الاختبارات</h3><p>أعدّ الفترة خطوة بخطوة، ثم اطبع النشرة وفعّلها عند بدء الاختبارات.</p></div>
+      <button type="button" class="btn-primary xs-new" id="xs-new">+ إعداد فترة جديدة</button></div>
+    <div class="xs-plist">${X.periods.map(p => {
+      const st = STATUS[p.status] || STATUS.draft, done = doneSteps(p);
+      return `<button type="button" class="xs-pcard" data-id="${p.id}">
+        <div class="xs-pc-top"><b>${esc(p.name)}</b><i class="xs-st ${st[1]}">${st[0]}</i></div>
+        <span>${[p.semester, p.academic_year].filter(Boolean).map(esc).join(' · ')}</span>
+        <span>${p.start_date ? `${esc(hijri(p.start_date))} ← ${esc(hijri(p.end_date || p.start_date))}` : 'لم يُحدَّد التاريخ بعد'}</span>
+        <div class="xs-pc-bar"><i style="width:${Math.round(done / 6 * 100)}%"></i></div><small>اكتمل ${done} من 6</small></button>`;
+    }).join('') || '<div class="xs-empty">لا توجد فترات بعد. ابدأ بإعداد فترة جديدة.</div>'}</div>`;
+  $('xs-new').onclick = () => newPeriod();
+  root.querySelectorAll('.xs-pcard').forEach(b => b.onclick = () => openPeriod(X.periods.find(p => p.id === b.dataset.id)));
+}
+function doneSteps(p) {
+  const s = (p.setup && p.setup.done) || {};
+  return [1, 2, 3, 4, 5, 6].filter(n => s[n]).length;
+}
+
+async function newPeriod() {
+  const prev = X.periods[0];
+  const row = {
+    name: 'اختبارات نهاية الفصل الدراسي', semester: prev ? prev.semester : 'الفصل الثاني', academic_year: prev ? prev.academic_year : '',
+    committee_count: prev ? prev.committee_count : 24, day_plan: prev && prev.day_plan && prev.day_plan.slots ? { ...prev.day_plan, days_off: [] } : DEF_PLAN,
+    setup: prev && prev.setup && prev.setup.tasks ? { tasks: prev.setup.tasks } : {}, status: 'draft', created_by: currentUserId,
+    seat_start_first: prev ? prev.seat_start_first : 1, seat_start_second: prev ? prev.seat_start_second : 1, seat_start_third: prev ? prev.seat_start_third : 1, special_seat_start: prev ? prev.special_seat_start : 1,
+  };
+  const { data, error } = await writeWithSchool(extra => sb.from('exam_periods').insert({ ...row, ...extra }).select('*').single());
+  if (error) { alert('تعذر إنشاء الفترة: ' + error.message); return; }
+  X.periods.unshift(data);
+  openPeriod(data, 1);
+}
+
+/* =========================================================================
+ * المعالج
+ * ========================================================================= */
+async function openPeriod(p, step = null) {
+  X.period = p;
+  setSubRoute(p.id, true);
+  const { data } = await scoped('exam_period_teams', 'id, team_type, member_id, role, scope, sort_order', q => q.eq('period_id', p.id));
+  X.members = data || [];
+  const done = (p.setup && p.setup.done) || {};
+  X.step = step || ([1, 2, 3, 4, 5, 6].find(n => !done[n]) || 6);
+  drawWizard();
+}
+
+function drawWizard() {
+  const p = X.period, st = STATUS[p.status] || STATUS.draft, done = (p.setup && p.setup.done) || {};
+  const root = $('xs-root');
+  root.innerHTML = `
+    <div class="xs-wtop">
+      <button type="button" class="xs-back" id="xs-back">→ الفترات</button>
+      <div class="xs-wt"><b>${esc(p.name)}</b><span>${[p.semester, p.academic_year].filter(Boolean).map(esc).join(' · ')} · اكتمل ${doneSteps(p)} من 6</span></div>
+      <i class="xs-st ${st[1]}">${st[0]}</i>
+    </div>
+    <div class="xs-wrap">
+      <nav class="xs-steps">${STEPS.map(([t, d], i) => { const n = i + 1; return `<button type="button" class="xs-sb ${n === X.step ? 'cur' : ''} ${done[n] ? 'done' : ''}" data-n="${n}"><span class="xs-n">${done[n] ? '✓' : n}</span><span><b>${t}</b><small>${d}</small></span></button>`; }).join('')}</nav>
+      <section class="xs-pane" id="xs-pane"></section>
+    </div>`;
+  $('xs-back').onclick = async () => { await loadPeriods(); drawList(); };
+  root.querySelectorAll('.xs-sb').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
+  const pane = $('xs-pane');
+  if (X.step === 1) drawStep1(pane);
+  else if (X.step === 2) drawStep2(pane);
+  else drawLater(pane);
+}
+
+async function savePeriod(patch) {
+  const { data, error } = await sb.from('exam_periods').update(patch).eq('id', X.period.id).select('*').single();
+  if (error) { alert('تعذر الحفظ: ' + error.message); return false; }
+  X.period = data;
+  const i = X.periods.findIndex(x => x.id === data.id); if (i >= 0) X.periods[i] = data;
+  return true;
+}
+const markDone = (n, v = true) => ({ ...(X.period.setup || {}), done: { ...((X.period.setup || {}).done || {}), [n]: v } });
+const footer = (n) => `<div class="xs-foot">${n > 1 ? `<button type="button" class="btn-secondary xs-prev" data-n="${n - 1}">→ السابق</button>` : '<span></span>'}<span class="xs-msg" id="xs-msg"></span><button type="button" class="btn-primary xs-save" id="xs-save">حفظ والمتابعة ←</button></div>`;
+
+/* ---------- الخطوة ١: بيانات الفترة واليوم الاختباري ---------- */
+function drawStep1(pane) {
+  const p = X.period, plan = { ...DEF_PLAN, ...(p.day_plan || {}) };
+  const two = (plan.slots || []).length > 1;
+  pane.innerHTML = `
+    <div class="xs-h"><h4>بيانات الفترة</h4><p>اسم الفترة وتاريخها، وشكل اليوم الاختباري الذي يُبنى عليه جدول الاختبارات والمناوبات.</p></div>
+    <div class="xs-grid">
+      <label class="xs-f wide"><span>اسم الفترة</span><input id="xs-name" value="${esc(p.name)}"></label>
+      <label class="xs-f"><span>الفصل الدراسي</span><select id="xs-sem">${['الفصل الأول', 'الفصل الثاني', 'الفصل الثالث'].map(s => `<option ${s === p.semester ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <label class="xs-f"><span>العام الدراسي</span><input id="xs-year" value="${esc(p.academic_year || '')}" placeholder="1447هـ"></label>
+      <label class="xs-f"><span>أول يوم اختبار</span><input type="date" id="xs-start" value="${esc(p.start_date || '')}"><small id="xs-start-h">${p.start_date ? esc(hijri(p.start_date)) : ''}</small></label>
+      <label class="xs-f"><span>آخر يوم اختبار</span><input type="date" id="xs-end" value="${esc(p.end_date || '')}"><small id="xs-end-h">${p.end_date ? esc(hijri(p.end_date)) : ''}</small></label>
+      <label class="xs-f wide"><span>رئيس لجان الاختبارات</span><input id="xs-chair" value="${esc((p.setup && p.setup.chair) || '')}" placeholder="مدير المدرسة"></label>
+    </div>
+    <div class="xs-days" id="xs-days"></div>
+
+    <div class="xs-h sub"><h4>اليوم الاختباري</h4><p>عدد الفترات في اليوم ومدة كل فترة، وهل بينهما استراحة.</p></div>
+    <div class="xs-seg" id="xs-nslots"><button type="button" data-v="1" class="${two ? '' : 'on'}">فترة واحدة</button><button type="button" data-v="2" class="${two ? 'on' : ''}">فترتان</button></div>
+    <div class="xs-grid">
+      <label class="xs-f"><span>حضور لجنة التحكم</span><input type="time" id="xs-arrive" value="${esc(plan.arrive)}"></label>
+      <label class="xs-f"><span>تسليم أوراق الإجابة للمراقبين</span><input type="time" id="xs-dist" value="${esc(plan.distribute)}"></label>
+      <label class="xs-f"><span>بداية ${two ? 'الفترة الأولى' : 'الاختبار'}</span><input type="time" id="xs-s1" value="${esc(plan.slots[0].start)}"></label>
+      <label class="xs-f"><span>مدة ${two ? 'الفترة الأولى' : 'الاختبار'} (دقيقة)</span><input type="number" min="15" step="5" id="xs-m1" value="${esc(plan.slots[0].minutes)}"></label>
+      ${two ? `
+      <label class="xs-f"><span>استراحة بين الفترتين</span><select id="xs-brk"><option value="1" ${Number(plan.break_minutes) > 0 ? 'selected' : ''}>نعم</option><option value="0" ${Number(plan.break_minutes) > 0 ? '' : 'selected'}>لا</option></select></label>
+      <label class="xs-f ${Number(plan.break_minutes) > 0 ? '' : 'hide'}" id="xs-brkm-w"><span>مدة الاستراحة (دقيقة)</span><input type="number" min="5" step="5" id="xs-brkm" value="${esc(Number(plan.break_minutes) || 30)}"></label>
+      <label class="xs-f"><span>مدة الفترة الثانية (دقيقة)</span><input type="number" min="15" step="5" id="xs-m2" value="${esc((plan.slots[1] || {}).minutes || 90)}"></label>` : ''}
+    </div>
+    <div class="xs-tl" id="xs-tl"></div>
+    ${footer(1)}`;
+  const readPlan = () => {
+    const n = pane.querySelector('#xs-nslots .on').dataset.v === '2' ? 2 : 1;
+    const s1 = $('xs-s1').value || '07:30', m1 = Math.max(15, Number($('xs-m1').value) || 120);
+    const slots = [{ start: s1, minutes: m1 }];
+    let brk = 0;
+    if (n === 2) {
+      brk = $('xs-brk') && $('xs-brk').value === '1' ? Math.max(0, Number($('xs-brkm').value) || 0) : 0;
+      slots.push({ start: toTime(toMin(s1) + m1 + brk), minutes: Math.max(15, Number(($('xs-m2') || {}).value) || 90) });
+    }
+    return { arrive: $('xs-arrive').value || '06:45', distribute: $('xs-dist').value || '07:15', slots, break_minutes: brk, days_off: X._daysOff || [] };
+  };
+  X._daysOff = [...(plan.days_off || [])];
+  const drawDays = () => {
+    const a = $('xs-start').value, b = $('xs-end').value || a;
+    $('xs-start-h').textContent = a ? hijri(a) : ''; $('xs-end-h').textContent = $('xs-end').value ? hijri($('xs-end').value) : '';
+    const days = workDays(a, b);
+    $('xs-days').innerHTML = days.length ? `<div class="xs-dh">أيام الاختبار <small>اضغط على اليوم لاستبعاده (إجازة أو يوم بلا اختبار)</small></div><div class="xs-dl">${days.map(d => `<button type="button" class="xs-day ${X._daysOff.includes(d) ? 'off' : ''}" data-d="${d}"><b>${esc(dayName(d))}</b><span>${esc(hijri(d))}</span><small>${esc(greg(d))}</small></button>`).join('')}</div><p class="xs-note">${days.length - X._daysOff.filter(d => days.includes(d)).length} يوم اختبار</p>` : '';
+    $('xs-days').querySelectorAll('.xs-day').forEach(b2 => b2.onclick = () => { const d = b2.dataset.d; X._daysOff = X._daysOff.includes(d) ? X._daysOff.filter(x => x !== d) : [...X._daysOff, d]; drawDays(); });
+  };
+  const drawTl = () => {
+    const rows = dayTimeline(readPlan());
+    const lastEnd = rows.filter(r => r.end).pop();
+    $('xs-tl').innerHTML = `<div class="xs-dh">معاينة اليوم الاختباري</div>${rows.map(r => `<div class="xs-tr ${r.slot ? 'slot' : ''} ${r.brk ? 'brk' : ''}"><span class="xs-tt">${esc(t12(r.t))}${r.end ? ` – ${esc(t12(r.end))}` : ''}</span><b>${esc(r.label)}</b>${r.minutes ? `<small>${esc(durTxt(r.minutes))}</small>` : ''}</div>`).join('')}${lastEnd ? `<p class="xs-note">ينتهي آخر اختبار الساعة ${esc(t12(lastEnd.end))}.</p>` : ''}`;
+  };
+  pane.querySelectorAll('#xs-nslots button').forEach(b => b.onclick = () => {
+    const n = +b.dataset.v, cur = readPlan();
+    if (n === 2 && cur.slots.length < 2) cur.slots.push({ start: toTime(toMin(cur.slots[0].start) + cur.slots[0].minutes + 30), minutes: 90 }), cur.break_minutes = 30;
+    if (n === 1) cur.slots = cur.slots.slice(0, 1);
+    X.period = { ...X.period, name: $('xs-name').value, semester: $('xs-sem').value, academic_year: $('xs-year').value, start_date: $('xs-start').value || null, end_date: $('xs-end').value || null, day_plan: cur, setup: { ...(X.period.setup || {}), chair: $('xs-chair').value } };
+    drawStep1(pane);
+  });
+  pane.oninput = e => { if (e.target.closest('.xs-grid')) { if (e.target.id === 'xs-start' || e.target.id === 'xs-end') drawDays(); drawTl(); } };
+  pane.onchange = e => { if (e.target.id === 'xs-brk') { $('xs-brkm-w').classList.toggle('hide', e.target.value !== '1'); drawTl(); } };
+  drawDays(); drawTl();
+  bindFooter(pane, async () => {
+    const name = $('xs-name').value.trim(), a = $('xs-start').value, b = $('xs-end').value || a;
+    if (!name) return 'اكتب اسم الفترة';
+    if (!a) return 'حدّد أول يوم اختبار';
+    if (b < a) return 'آخر يوم اختبار قبل أوله';
+    const plan2 = readPlan();
+    plan2.days_off = X._daysOff.filter(d => workDays(a, b).includes(d));
+    const ok = await savePeriod({ name, semester: $('xs-sem').value, academic_year: $('xs-year').value.trim(), start_date: a, end_date: b, day_plan: plan2, setup: { ...markDone(1), chair: $('xs-chair').value.trim() } });
+    return ok ? null : 'تعذر الحفظ';
+  });
+}
+
+function bindFooter(pane, save) {
+  pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
+  $('xs-save').onclick = async () => {
+    const btn = $('xs-save'); btn.disabled = true; $('xs-msg').textContent = '';
+    const err = await save();
+    btn.disabled = false;
+    if (err) { $('xs-msg').textContent = err; $('xs-msg').className = 'xs-msg err'; return; }
+    X.step = Math.min(6, X.step + 1); drawWizard();
+  };
+}
+
+/* ---------- الخطوة ٢: لجان العمل والمهام ---------- */
+function teamTasks(key) {
+  const t = TEAMS.find(x => x.key === key), saved = X.period.setup && X.period.setup.tasks && X.period.setup.tasks[key];
+  const plan = { ...DEF_PLAN, ...(X.period.day_plan || {}) };
+  return (Array.isArray(saved) ? saved : t.tasks).map(s => s.replace('{arrive}', t12(plan.arrive)).replace('{distribute}', t12(plan.distribute)));
+}
+function drawStep2(pane) {
+  const load = new Map(); X.members.forEach(m => load.set(m.member_id, (load.get(m.member_id) || 0) + 1));
+  pane.innerHTML = `
+    <div class="xs-h"><h4>لجان العمل والمهام</h4><p>أضف أعضاء كل لجنة وصفة كل عضو. المهام من نشرة الاختبارات وتستطيع تعديلها، وتظهر لكل عضو في حسابه بعد تفعيل الفترة.</p></div>
+    <label class="xs-f wide xs-chair"><span>رئيس لجان الاختبارات</span><b>${esc((X.period.setup && X.period.setup.chair) || 'مدير المدرسة')}</b></label>
+    <datalist id="xs-staff">${X.staff.map(s => `<option value="${esc(s.full_name)}">`).join('')}</datalist>
+    ${TEAMS.map(t => {
+      const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
+      return `<div class="xs-team" data-t="${t.key}">
+        <div class="xs-th"><b>${esc(t.title)}</b><span>${ms.length ? `${ms.length} ${ms.length === 1 ? 'عضو' : ms.length === 2 ? 'عضوان' : ms.length <= 10 ? 'أعضاء' : 'عضوًا'}` : 'لم يُضف أعضاء'}</span></div>
+        <div class="xs-ms">${ms.map(m => `<div class="xs-m" data-id="${m.id}">
+          <span class="xs-mn">${esc(nameOf(m.member_id))}${load.get(m.member_id) > 1 ? `<i class="xs-ld" title="عضو في أكثر من لجنة">${load.get(m.member_id) === 2 ? 'لجنتان' : load.get(m.member_id) + ' لجان'}</i>` : ''}</span>
+          <select class="xs-mr">${t.roles.map(r => `<option ${r === m.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
+          ${t.scope ? `<input class="xs-msc" value="${esc(m.scope || '')}" placeholder="${t.scope === 'اللجان' ? 'اللجان: 1 – 8' : 'الصفوف'}">` : '<span></span>'}
+          <button type="button" class="xs-mx" aria-label="حذف">✕</button></div>`).join('')}</div>
+        <div class="xs-add"><input class="xs-an" list="xs-staff" placeholder="اكتب اسم المعلم لإضافته"><select class="xs-ar">${t.roles.map(r => `<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn-secondary xs-ab">إضافة</button></div>
+        <details class="xs-tasks"><summary>مهام اللجنة (${teamTasks(t.key).length})</summary>
+          <textarea class="xs-tt-ed" rows="${Math.min(14, teamTasks(t.key).length + 2)}">${esc(teamTasks(t.key).join('\n'))}</textarea>
+          <div class="xs-tk-a"><small>كل سطر مهمة.</small><button type="button" class="text-action-btn xs-tk-reset">استعادة نص النشرة</button><button type="button" class="btn-secondary xs-tk-save">حفظ المهام</button></div></details>
+      </div>`;
+    }).join('')}
+    ${footer(2)}`;
+  pane.querySelectorAll('.xs-team').forEach(box => {
+    const key = box.dataset.t;
+    box.querySelector('.xs-ab').onclick = async () => {
+      const nm = box.querySelector('.xs-an').value.trim(); const s = X.staff.find(x => x.full_name === nm);
+      if (!s) { box.querySelector('.xs-an').focus(); box.querySelector('.xs-an').classList.add('bad'); return; }
+      if (X.members.some(m => m.team_type === key && m.member_id === s.id)) { alert('المعلم مضاف في هذه اللجنة'); return; }
+      const row = { period_id: X.period.id, team_type: key, member_id: s.id, role: box.querySelector('.xs-ar').value, sort_order: X.members.filter(m => m.team_type === key).length };
+      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order').single());
+      if (error) { alert('تعذر الإضافة: ' + error.message); return; }
+      X.members.push(data); drawStep2(pane);
+    };
+    box.querySelector('.xs-an').oninput = e => e.target.classList.remove('bad');
+    box.querySelector('.xs-an').onkeydown = e => { if (e.key === 'Enter') box.querySelector('.xs-ab').click(); };
+    box.querySelectorAll('.xs-m').forEach(row => {
+      const id = row.dataset.id, m = X.members.find(x => x.id === id);
+      row.querySelector('.xs-mx').onclick = async () => { const { error } = await sb.from('exam_period_teams').delete().eq('id', id); if (error) { alert(error.message); return; } X.members = X.members.filter(x => x.id !== id); drawStep2(pane); };
+      row.querySelector('.xs-mr').onchange = async e => { const { error } = await sb.from('exam_period_teams').update({ role: e.target.value }).eq('id', id); if (!error) m.role = e.target.value; };
+      const sc = row.querySelector('.xs-msc'); if (sc) sc.onchange = async e => { const v = e.target.value.trim() || null; const { error } = await sb.from('exam_period_teams').update({ scope: v }).eq('id', id); if (!error) m.scope = v; };
+    });
+    box.querySelector('.xs-tk-save').onclick = async () => {
+      const pl = { ...DEF_PLAN, ...(X.period.day_plan || {}) };
+      // الأوقات تُحفظ متغيّرات حتى تتبع وقت اليوم الاختباري إذا تغيّر
+      const lines = box.querySelector('.xs-tt-ed').value.split('\n').map(s => s.trim()).filter(Boolean).map(s => s.split(t12(pl.arrive)).join('{arrive}').split(t12(pl.distribute)).join('{distribute}'));
+      const setup = { ...(X.period.setup || {}), tasks: { ...((X.period.setup || {}).tasks || {}), [key]: lines } };
+      if (await savePeriod({ setup })) { const b = box.querySelector('.xs-tk-save'); b.textContent = 'تم الحفظ ✓'; setTimeout(() => { b.textContent = 'حفظ المهام'; }, 1500); }
+    };
+    box.querySelector('.xs-tk-reset').onclick = async () => {
+      const tasks = { ...((X.period.setup || {}).tasks || {}) }; delete tasks[key];
+      if (await savePeriod({ setup: { ...(X.period.setup || {}), tasks } })) drawStep2(pane);
+    };
+  });
+  bindFooter(pane, async () => {
+    const empty = TEAMS.filter(t => !X.members.some(m => m.team_type === t.key));
+    if (empty.length && !confirm(`لم يُضف أعضاء في: ${empty.map(t => t.title).join('، ')}.\nالمتابعة على أي حال؟`)) return 'أكمل أعضاء اللجان';
+    return (await savePeriod({ setup: markDone(2) })) ? null : 'تعذر الحفظ';
+  });
+}
+
+/* ---------- الخطوات القادمة ---------- */
+function drawLater(pane) {
+  const n = X.step, [t] = STEPS[n - 1];
+  const what = {
+    3: 'أيام الاختبار ومادة كل صف في كل فترة، والمعلم المكلّف بإعداد أسئلة كل مادة، وجدول تصوير الأسئلة، وأزواج المصحح والمراجع.',
+    4: 'توزيع الملاحظين على اللجان في كل جلسة، ومواقع المناوبين قبل الاختبار ووقت الانصراف، وإيقاف المناوبات المعتادة خلال الفترة.',
+    5: 'عدد اللجان ومقارها، وأرقام الجلوس، واللجنة الخاصة، وتوزيع الطلاب. هذه الخطوة موجودة حاليًا في «اللجان وتسكين الطلاب» وستُربط هنا.',
+    6: 'فحص اكتمال البيانات، ومعاينة النشرة وطباعتها، وتفعيل الفترة وإشعار المعلمين بمهامهم.',
+  }[n];
+  pane.innerHTML = `<div class="xs-h"><h4>${esc(t)}</h4><p>${esc(what)}</p></div>
+    <div class="xs-soon">هذه الخطوة في المرحلة التالية من البناء.${n === 5 ? '<br><button type="button" class="btn-secondary" id="xs-go-com">فتح اللجان وتسكين الطلاب</button>' : ''}</div>
+    <div class="xs-foot"><button type="button" class="btn-secondary xs-prev" data-n="${n - 1}">→ السابق</button><span></span>${n < 6 ? `<button type="button" class="btn-secondary xs-prev" data-n="${n + 1}">التالي ←</button>` : '<span></span>'}</div>`;
+  pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
+  const g = $('xs-go-com'); if (g) g.onclick = () => openTile('exams', null, X.period.id);
+}
+
+/* ---------- التنسيق ---------- */
+function injectCss() {
+  if ($('xs-css')) return;
+  const s = document.createElement('style'); s.id = 'xs-css';
+  s.textContent = `
+#xs-root{ --xs-b:#E3E9F3; --xs-ink:#13233F; --xs-acc:#2C4A7C; }
+.xs-loading,.xs-empty{ padding:40px; text-align:center; color:var(--slate); }
+.xs-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.xs-head h3{ margin:0; color:var(--xs-ink); } .xs-head p{ margin:4px 0 0; color:var(--slate); font-size:13px; }
+.xs-new{ width:auto !important; padding:10px 16px !important; }
+.xs-plist{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
+.xs-pcard{ text-align:right; background:#fff; border:1.5px solid var(--xs-b); border-radius:16px; padding:14px 16px; display:grid; gap:5px; cursor:pointer; font-family:inherit; width:auto; height:auto; margin:0; color:inherit; transition:border-color .15s, transform .15s; }
+.xs-pcard:hover{ border-color:#9DB4DA; transform:translateY(-1px); }
+.xs-pc-top{ display:flex; justify-content:space-between; gap:8px; align-items:center; } .xs-pc-top b{ font-size:15px; color:var(--xs-ink); }
+.xs-pcard > span{ font-size:12.5px; color:var(--slate); } .xs-pcard small{ font-size:11.5px; color:var(--slate); }
+.xs-pc-bar{ height:6px; border-radius:6px; background:#EEF2F8; overflow:hidden; margin-top:4px; } .xs-pc-bar i{ display:block; height:100%; background:#1D9E75; border-radius:6px; }
+.xs-st{ font-style:normal; font-size:11.5px; font-weight:800; padding:3px 10px; border-radius:20px; white-space:nowrap; }
+.xs-st.dr{ background:#FAEEDA; color:#633806; } .xs-st.on{ background:#E1F5EE; color:#085041; } .xs-st.off{ background:#EFEFEF; color:#444; }
+.xs-wtop{ display:flex; align-items:center; gap:12px; background:#fff; border:1.5px solid var(--xs-b); border-radius:16px; padding:12px 16px; margin-bottom:12px; }
+.xs-back{ width:auto; height:auto; margin:0; border:0; background:#F1F5FB; color:var(--xs-acc); font-family:inherit; font-weight:800; font-size:13px; padding:8px 12px; border-radius:10px; cursor:pointer; }
+.xs-wt{ flex:1; display:grid; } .xs-wt b{ font-size:16px; color:var(--xs-ink); } .xs-wt span{ font-size:12.5px; color:var(--slate); }
+.xs-wrap{ display:grid; grid-template-columns:230px minmax(0,1fr); gap:12px; align-items:start; }
+.xs-steps{ display:grid; gap:6px; position:sticky; top:12px; }
+.xs-sb{ display:flex; align-items:center; gap:10px; text-align:right; width:100%; height:auto; margin:0; background:#fff; border:1.5px solid var(--xs-b); border-radius:12px; padding:9px 11px; cursor:pointer; font-family:inherit; color:inherit; }
+.xs-sb b{ display:block; font-size:13.5px; color:var(--xs-ink); } .xs-sb small{ font-size:11.5px; color:var(--slate); }
+.xs-n{ flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:12.5px; font-weight:800; background:#EEF2F8; color:var(--xs-acc); }
+.xs-sb.done .xs-n{ background:#E1F5EE; color:#0F6E56; }
+.xs-sb.cur{ border-color:var(--xs-acc); background:#F3F7FD; } .xs-sb.cur .xs-n{ background:var(--xs-acc); color:#fff; }
+.xs-pane{ background:#fff; border:1.5px solid var(--xs-b); border-radius:16px; padding:16px 18px; min-width:0; }
+.xs-h h4{ margin:0; font-size:16px; color:var(--xs-ink); } .xs-h p{ margin:4px 0 12px; font-size:13px; color:var(--slate); }
+.xs-h.sub{ margin-top:18px; padding-top:14px; border-top:1px dashed var(--xs-b); }
+.xs-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px 12px; }
+.xs-f{ display:grid; gap:4px; } .xs-f.wide{ grid-column:1/-1; } .xs-f.hide{ display:none; }
+.xs-f > span{ font-size:12.5px; font-weight:700; color:var(--slate); } .xs-f input,.xs-f select{ margin:0; } .xs-f small{ font-size:11.5px; color:#0F6E56; min-height:14px; }
+.xs-dh{ font-size:13px; font-weight:800; color:var(--xs-ink); margin:14px 0 8px; } .xs-dh small{ font-weight:600; color:var(--slate); }
+.xs-dl{ display:flex; flex-wrap:wrap; gap:8px; }
+.xs-day{ width:auto; height:auto; margin:0; display:grid; gap:1px; text-align:center; font-family:inherit; background:#F3F7FD; border:1.5px solid #CFDDF1; border-radius:12px; padding:7px 12px; cursor:pointer; color:var(--xs-ink); }
+.xs-day b{ font-size:13px; } .xs-day span{ font-size:11.5px; } .xs-day small{ font-size:10.5px; color:var(--slate); }
+.xs-day.off{ background:#fff; border-style:dashed; border-color:#D1D1D1; color:#9AA3B2; text-decoration:line-through; }
+.xs-note{ font-size:12px; color:var(--slate); margin:6px 0 0; }
+.xs-seg{ display:inline-flex; background:#EEF2F8; border-radius:12px; padding:4px; gap:4px; margin-bottom:12px; }
+.xs-seg button{ width:auto; height:auto; margin:0; border:0; background:transparent; font-family:inherit; font-weight:800; font-size:13px; padding:8px 16px; border-radius:9px; cursor:pointer; color:var(--slate); }
+.xs-seg button.on{ background:#fff; color:var(--xs-acc); box-shadow:0 1px 3px rgba(19,35,63,.12); }
+.xs-tl{ margin-top:6px; border:1.5px solid var(--xs-b); border-radius:14px; padding:4px 14px 12px; background:#FBFCFE; }
+.xs-tr{ display:grid; grid-template-columns:150px 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid #EEF2F8; font-size:13px; }
+.xs-tr:last-of-type{ border-bottom:0; } .xs-tt{ font-weight:800; color:var(--xs-acc); direction:rtl; } .xs-tr small{ color:var(--slate); }
+.xs-tr.slot b{ color:#085041; } .xs-tr.slot{ background:#F2FBF7; margin:0 -14px; padding:8px 14px; }
+.xs-tr.brk b{ color:#854F0B; }
+.xs-foot{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; padding-top:14px; border-top:1.5px solid var(--xs-b); }
+.xs-foot .btn-primary,.xs-foot .btn-secondary{ width:auto; padding:10px 18px; margin:0; }
+.xs-msg{ font-size:12.5px; flex:1; text-align:center; } .xs-msg.err{ color:#A32D2D; }
+.xs-chair{ background:#F3F7FD; border-radius:12px; padding:10px 12px; margin-bottom:12px; } .xs-chair b{ color:var(--xs-ink); }
+.xs-team{ border:1.5px solid var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+.xs-th{ display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; } .xs-th b{ color:var(--xs-ink); font-size:14.5px; } .xs-th span{ font-size:12px; color:var(--slate); }
+.xs-ms{ display:grid; gap:6px; }
+.xs-m{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 34px; gap:8px; align-items:center; background:#FBFCFE; border:1px solid #EEF2F8; border-radius:10px; padding:6px 8px; }
+.xs-m select,.xs-m input{ margin:0; height:34px; padding:4px 8px; font-size:13px; }
+.xs-mn{ font-size:13.5px; font-weight:700; color:var(--xs-ink); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.xs-ld{ font-style:normal; font-size:10.5px; font-weight:800; background:#FAEEDA; color:#633806; padding:1px 7px; border-radius:20px; }
+.xs-mx{ width:30px; height:30px; margin:0; border:0; border-radius:8px; background:#FCEBEB; color:#A32D2D; cursor:pointer; font-size:13px; padding:0; }
+.xs-add{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto; gap:8px; margin-top:8px; }
+.xs-add input,.xs-add select{ margin:0; height:38px; } .xs-add select{ padding:4px 8px; } .xs-add .btn-secondary{ width:auto; margin:0; padding:8px 14px; }
+.xs-add input.bad{ border-color:#E24B4A; }
+.xs-tasks{ margin-top:8px; } .xs-tasks summary{ cursor:pointer; font-size:12.5px; font-weight:800; color:var(--xs-acc); }
+.xs-tasks textarea{ width:100%; margin:8px 0 6px; font-size:13px; line-height:1.8; }
+.xs-tk-a{ display:flex; gap:10px; align-items:center; } .xs-tk-a small{ flex:1; color:var(--slate); } .xs-tk-a .btn-secondary{ width:auto; margin:0; padding:7px 14px; }
+.xs-soon{ background:#F3F7FD; border:1.5px dashed #CFDDF1; border-radius:14px; padding:22px; text-align:center; color:var(--slate); font-size:13.5px; line-height:2; }
+.xs-soon .btn-secondary{ width:auto; margin-top:8px; padding:8px 16px; }
+@media (max-width:820px){ .xs-wrap{ grid-template-columns:1fr; } .xs-steps{ position:static; grid-auto-flow:column; grid-auto-columns:minmax(150px,1fr); overflow-x:auto; } .xs-m{ grid-template-columns:1fr 1fr; } .xs-m .xs-mn{ grid-column:1/-1; } .xs-add{ grid-template-columns:1fr 1fr; } .xs-add input{ grid-column:1/-1; } .xs-tr{ grid-template-columns:120px 1fr; } .xs-tr small{ grid-column:2; } }
+`;
+  document.head.appendChild(s);
+}
