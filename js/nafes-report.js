@@ -8,6 +8,7 @@
  * ========================================================================= */
 import { sb, printOrgName, printLogo, ASSET_VERSION, currentSchoolId, readScopedBySchool, gradeLabels, currentProfile, currentUserId } from './core.js';
 import { letterFor } from './grading-core.js';
+import { loadJSZip } from './lib-loader.js';
 import { certFromData, CERT_CSS } from './nafes-cert.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -285,6 +286,7 @@ function draw() {
   const both = (id, fn) => { const a = ov.querySelector('#nr-print' + id), b = ov.querySelector('#nr-pdf' + id); if (a) a.onclick = () => fn('print'); if (b) b.onclick = () => fn('pdf'); };
   both('-certs', m => printDoc(m === 'pdf' ? 'شهادات نافس' + (V.sec !== 'all' ? ' - فصل ' + V.sec : '') : 'شهادات نافس', filteredStudents().map(certHtml).join(''), true, m));
   both('-teacher', m => { const t = D.teachers.find(x => x.id + '|' + x.subj === V.teacher); if (t) printDoc('تقرير المعلم - ' + t.name, teacherDetail(t, true), false, m); });
+  { const z = ov.querySelector('#nr-zip-teachers'); if (z) z.onclick = () => saveTeachersZip(); }
   both('-teachers', m => printDoc('تقارير المعلمين', D.teachers.map(t => `<div class="nr-page">${teacherDetail(t, true)}</div>`).join(''), true, m));
   both('', m => printDoc((m === 'pdf' ? 'تقرير نافس - ' : '') + TABS.find(t => t[0] === V.tab)[1], ov.querySelector('#nr-main').innerHTML, false, m));
 }
@@ -529,7 +531,7 @@ function viewTeachers() {
     }).join('')}</div></section>`;
   }).join('');
   const t = V.teacher && D.teachers.find(x => x.id + '|' + x.subj === V.teacher);
-  return `<div class="nr-sbar"><p class="nr-hint">اختر معلمًا لعرض تحليل طلاب فصوله التي يدرّسها (من الجدول المدرسي).</p><button type="button" class="nr-btn" id="nr-print-teachers">🖨 طباعة تقارير جميع المعلمين</button><button type="button" class="nr-btn pdf" id="nr-pdf-teachers">⬇ PDF</button></div>${cards}${t ? teacherDetail(t) : ''}`;
+  return `<div class="nr-sbar"><p class="nr-hint">اختر معلمًا لعرض تحليل طلاب فصوله التي يدرّسها (من الجدول المدرسي).</p><button type="button" class="nr-btn" id="nr-print-teachers">🖨 طباعة تقارير جميع المعلمين</button><button type="button" class="nr-btn pdf" id="nr-pdf-teachers">⬇ PDF</button><button type="button" class="nr-btn pdf" id="nr-zip-teachers" title="ملف PDF مستقل لكل معلم داخل ملف مضغوط">⬇ ملف لكل معلم</button></div>${cards}${t ? teacherDetail(t) : ''}`;
 }
 
 /* =========================================================================
@@ -743,8 +745,28 @@ function busy(text) {
   if (!el) { el = document.createElement('div'); el.id = 'nr-busy'; el.className = 'nr-busy'; (document.getElementById('nr-ov') || document.body).appendChild(el); }
   el.innerHTML = `<div><span class="nr-spin"></span><b>${esc(text)}</b></div>`;
 }
-async function savePdf(title, body, paged) {
-  busy('جارٍ تجهيز ملف PDF...');
+// ملف PDF مستقل لكل معلم، مجمّعة في ملف مضغوط واحد
+async function saveTeachersZip() {
+  if (!D.teachers.length) return;
+  const fname = x => String(x).replace(/[\\/:*?"<>|]/g, '-').trim();
+  try {
+    const JSZip = await loadJSZip();
+    const zip = new JSZip(), used = new Set();
+    for (let i = 0; i < D.teachers.length; i++) {
+      const t = D.teachers[i];
+      const blob = await savePdf('تقرير المعلم - ' + t.name, teacherDetail(t, true), false, { blob: true, label: `جارٍ تجهيز تقارير المعلمين... ${i + 1} من ${D.teachers.length}` });
+      let n = fname(`${t.name} - ${t.subj}`), k = 2; while (used.has(n)) n = fname(`${t.name} - ${t.subj} (${k++})`); used.add(n);
+      zip.file(n + '.pdf', blob);
+    }
+    busy('جارٍ ضغط الملفات...');
+    const out = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = fname('تقارير معلمي نافس - ' + (gradeLabels[D.rep.grade_level] || D.rep.grade_level || '')) + '.zip';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { console.error(e); alert('تعذر تجهيز ملفات المعلمين: ' + (e.message || e)); }
+  finally { busy(null); }
+}
+async function savePdf(title, body, paged, opt = {}) {
+  busy(opt.label || 'جارٍ تجهيز ملف PDF...');
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
   iframe.style.cssText = 'position:fixed;top:0;left:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none;z-index:-1;';
@@ -769,7 +791,7 @@ async function savePdf(title, body, paged) {
     const PW = 210, PH = 297, scale = paged ? (blocks.length > 40 ? 1.3 : 1.6) : 2, q = paged ? 0.82 : 0.9;
     let first = true;
     for (let bi = 0; bi < blocks.length; bi++) {
-      if (blocks.length > 1) busy(`جارٍ تجهيز ملف PDF... ${bi + 1} من ${blocks.length}`);
+      if (blocks.length > 1 && !opt.blob) busy(`جارٍ تجهيز ملف PDF... ${bi + 1} من ${blocks.length}`);
       const el = blocks[bi], rect = el.getBoundingClientRect();
       const canvas = await window.html2canvas(el, { scale, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: W, windowHeight: Math.max(1123, el.scrollHeight) });
       const pxPerMm = canvas.width / PW, pageH = Math.floor(PH * pxPerMm);
@@ -787,9 +809,10 @@ async function savePdf(title, body, paged) {
         start = end;
       }
     }
+    if (opt.blob) return pdf.output('blob');
     pdf.save(title.replace(/[\\/:*?"<>|]/g, '-') + '.pdf');
-  } catch (e) { console.error(e); alert('تعذر إنشاء ملف PDF: ' + (e.message || e)); }
-  finally { iframe.remove(); busy(null); }
+  } catch (e) { console.error(e); if (opt.blob) throw e; alert('تعذر إنشاء ملف PDF: ' + (e.message || e)); }
+  finally { iframe.remove(); if (!opt.blob) busy(null); }
 }
 
 /* ---------- التنسيق ---------- */
