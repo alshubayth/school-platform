@@ -6289,3 +6289,6 @@ body.xl-lock{ overflow:hidden; }
 .xl-gk.on{ border-color:#5DCAA5; background:#E1F5EE; color:#085041; }
 .xl-gate-st{ font-size:12px; }
 .xl-gate-st.ok{ color:#0F6E56; } .xl-gate-st.err{ color:#A32D2D; }
+.er-res-print{ border:1.5px solid #CFDDF1; background:#F3F7FD; color:#2C4A7C; font-family:inherit; font-weight:800; font-size:13px; border-radius:10px; padding:7px 12px; cursor:pointer; width:auto; height:auto; margin:0 0 0 8px; flex-shrink:0; white-space:nowrap; }
+.er-res-print:hover{ background:#E6F1FB; }
+.er-res-print.one{ padding:3px 8px; font-size:12px; margin:0 8px 0 0; }

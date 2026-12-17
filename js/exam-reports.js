@@ -2304,6 +2304,57 @@ function printAbsenceReport(win, tests, { gl, sec, mode, nPicked }) {
 }
 
 
+// كشف نتائج الاختبار الفتري: صفحة لكل فصل، الطلاب بالترتيب الأبجدي، والغائب مكتوب غائب
+async function printResultsSheet(d, groups) {
+  const win = window.open('', '_blank');
+  if (!win) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+  win.document.write('<p style="font:16px Tahoma;padding:30px;text-align:center" dir="rtl">جارٍ تجهيز الكشف...</p>');
+  // معلم المادة لكل فصل من الجدول المدرسي
+  const teacherOf = new Map();
+  try {
+    const { data } = await readScopedBySchool(sc => { let q = sb.from('class_schedules').select('teacher_name, grade_level, class_section, subject_name'); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; });
+    (data || []).forEach(r => { if (r.teacher_name && subjectMatches(r.subject_name, d.rep.subject_name)) { const k = r.grade_level + '|' + Number(r.class_section); if (!teacherOf.has(k)) teacherOf.set(k, r.teacher_name); } });
+  } catch (e) { /* بلا جدول: يُترك اسم المعلم فارغًا */ }
+  const full = d.nMcq + d.nTf + (d.essayMax || 0);
+  const tot = x => x.mcq + x.tf + (x.essay || 0);
+  const f1 = n => (Math.round(n * 10) / 10).toString();
+  const cols = [d.nMcq ? ['اختيار من متعدد', d.nMcq, x => f1(x.mcq)] : null, d.nTf ? ['صح وخطأ', d.nTf, x => f1(x.tf)] : null, d.hasEssay ? ['المقالي', d.essayMax, x => (x.essay == null ? '—' : f1(x.essay))] : null].filter(Boolean);
+  const logo = printLogo();
+  const subj = d.rep.subject_name || '';
+  const pages = groups.map(g => {
+    const rows = g.rows.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ar'));
+    const pres = rows.filter(x => !x.absent), avg = pres.length ? pres.reduce((a, x) => a + tot(x), 0) / pres.length : 0;
+    const passN = full ? pres.filter(x => tot(x) >= full / 2).length : 0;
+    const cls = g.gl ? (gradeLabels[g.gl] || '') + (g.section ? ' / فصل ' + g.section : '') : 'غير محدد الفصل';
+    const tName = (g.gl && teacherOf.get(g.gl + '|' + Number(g.section))) || '';
+    return `<section class="pg">
+      <div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div class="t"><h1>كشف نتائج ${esc(d.rep.title)}</h1><div class="sub">${esc(printOrgName())}</div></div></div>
+      <div class="meta"><span>المادة: <b>${esc(subj)}</b></span><span>الصف: <b>${esc(cls)}</b></span><span>الدرجة الكاملة: <b>${full || '—'}</b></span><span>عدد الطلاب: <b>${rows.length}</b></span></div>
+      <table><thead><tr><th class="c-n">م</th><th>اسم الطالب</th><th class="c-id">رقم الهوية</th>${cols.map(c => `<th>${c[0]}${c[1] ? `<small>من ${c[1]}</small>` : ''}</th>`).join('')}<th class="c-t">المجموع${full ? `<small>من ${full}</small>` : ''}</th></tr></thead><tbody>
+      ${rows.map((x, i) => x.absent
+        ? `<tr class="ab"><td>${i + 1}</td><td class="nm">${esc(x.name)}</td><td>${esc(x.id)}</td><td colspan="${cols.length + 1}">غائب</td></tr>`
+        : `<tr${full && tot(x) < full / 2 ? ' class="lo"' : ''}><td>${i + 1}</td><td class="nm">${esc(x.name || x.id)}</td><td>${esc(x.id)}</td>${cols.map(c => `<td>${c[2](x)}</td>`).join('')}<td class="tt">${f1(tot(x))}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="sum"><span>الحاضرون: <b>${pres.length}</b></span><span>الغائبون: <b>${rows.length - pres.length}</b></span><span>المتوسط: <b>${f1(avg)}${full ? ' / ' + full : ''}</b></span>${full ? `<span>نسبة الحاصلين على نصف الدرجة فأكثر: <b>${pres.length ? Math.round(passN / pres.length * 100) : 0}%</b></span>` : ''}</div>
+      <div class="sig"><div><b>معلم المادة</b><span>الاسم: ${tName ? esc(tName) : '..............................'}</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ..............................</span><span>التوقيع: ....................</span></div></div>
+    </section>`;
+  }).join('');
+  win.document.open();
+  win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف نتائج ${esc(d.rep.title)}</title>
+  <style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#152238;font-size:12px}
+  .pg{break-after:page;padding:4px}.pg:last-child{break-after:auto}
+  .hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:8px;margin-bottom:10px}.hd img{height:54px}.t h1{font-size:16px;margin:0 0 3px}.sub{color:#555;font-size:12px}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;margin:6px 0 10px;color:#333}
+  table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa3b2;padding:4px 6px;text-align:center}th{background:#152238;color:#fff;font-size:11.5px;font-weight:700}th small{display:block;font-weight:400;font-size:10px;opacity:.85}
+  td.nm{text-align:right;white-space:nowrap}td.tt{font-weight:700}.c-n{width:26px}.c-id{width:86px}.c-t{width:70px}
+  tr:nth-child(even) td{background:#f5f6f8}tr.ab td{color:#8a1c1c;font-weight:700}tr.lo td.tt{color:#a32d2d}tr{break-inside:avoid}
+  .sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:12px}
+  .sig{display:flex;justify-content:space-between;margin-top:26px}.sig div{display:grid;gap:7px;min-width:220px}.sig b{font-size:12.5px}
+  @media print{th{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr:nth-child(even) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}
+  <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`);
+  win.document.close();
+}
+
 /* =========================================================================
  * إضافة ورقة طالب يدويًا لتقرير مرفوع (Remark): تختار الطالب وتظلل إجاباته
  * والتقرير ينحسب من جديد. المعلم يختار من طلاب فصوله بس.
@@ -2560,14 +2611,14 @@ async function showResults(reportId) {
   const back = document.createElement('div');
   back.className = 'er-abs-back';
   back.innerHTML = `<div class="er-abs er-res" role="dialog" aria-modal="true" aria-label="النتائج">
-    <div class="er-abs-h"><div><b>النتائج — ${esc(d.rep.title)}</b><span>${d.scored.length} طالب${full ? ` · الدرجة من ${full}` : ''}${d.absent.length ? ` · ${d.absent.length} غائب` : ''}</span></div><button type="button" class="er-abs-x" aria-label="إغلاق">✕</button></div>
+    <div class="er-abs-h"><div><b>النتائج — ${esc(d.rep.title)}</b><span>${d.scored.length} طالب${full ? ` · الدرجة من ${full}` : ''}${d.absent.length ? ` · ${d.absent.length} غائب` : ''}</span></div>${isTeacherView() ? '' : '<button type="button" class="er-res-print" title="طباعة كشف النتائج لكل فصل">🖨 طباعة الكشف</button>'}<button type="button" class="er-abs-x" aria-label="إغلاق">✕</button></div>
     <div class="er-abs-body">
       ${list.map((g, gi) => {
         const pres = g.rows.filter(x => !x.absent);
         const avg = pres.length ? pres.reduce((a, x) => a + totalOfX(x), 0) / pres.length : 0;
         const rows = g.rows.slice().sort((a, b) => ((a.absent ? 1 : 0) - (b.absent ? 1 : 0)) || (a.absent ? 0 : totalOfX(b) - totalOfX(a)) || String(a.name).localeCompare(String(b.name), 'ar'));
         return `<details class="er-abs-sec"${gi === 0 ? ' open' : ''}>
-          <summary><span class="er-abs-name">${g.gl ? esc((SHORT_GRADE[g.gl] || gradeLabels[g.gl] || '') + ' ' + (g.section || '')) : 'غير محدد الفصل'}</span><span class="er-abs-of">${pres.length} طالب · المتوسط ${fmtN(avg)}${full ? ' / ' + full : ''}</span></summary>
+          <summary><span class="er-abs-name">${g.gl ? esc((SHORT_GRADE[g.gl] || gradeLabels[g.gl] || '') + ' ' + (g.section || '')) : 'غير محدد الفصل'}</span><span class="er-abs-of">${pres.length} طالب · المتوسط ${fmtN(avg)}${full ? ' / ' + full : ''}</span>${isTeacherView() ? '' : `<button type="button" class="er-res-print one" data-g="${gi}" title="طباعة كشف هذا الفصل">🖨</button>`}</summary>
           <table class="er-res-t"><thead><tr><th>#</th><th>الطالب</th>${d.nMcq ? '<th>اختيار</th>' : ''}${d.nTf ? '<th>ص/خ</th>' : ''}${d.hasEssay ? '<th>مقالي</th>' : ''}<th>المجموع</th><th class="er-res-ed-h"><span class="sr-only">تعديل</span></th></tr></thead><tbody>
           ${rows.map((x, i) => x.absent
             ? `<tr class="abs"><td>${i + 1}</td><td>${esc(x.name)}</td><td colspan="${(d.nMcq ? 1 : 0) + (d.nTf ? 1 : 0) + (d.hasEssay ? 1 : 0) + 1}">غائب</td><td><button type="button" class="er-res-ed" data-id="${esc(x.id)}" title="إضافة ورقة للطالب" aria-label="إضافة ورقة ${esc(x.name)}">＋</button></td></tr>`
@@ -2583,6 +2634,11 @@ async function showResults(reportId) {
   document.addEventListener('keydown', onKey);
   back.addEventListener('click', e => { if (e.target === back) close(); });
   back.querySelector('.er-abs-x').onclick = close;
+  // طباعة الكشف (للإدارة): كل الفصول أو فصل واحد
+  back.querySelectorAll('.er-res-print').forEach(b => b.addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    printResultsSheet(d, b.dataset.g != null ? [list[+b.dataset.g]] : list);
+  }));
   // تعديل ورقة طالب (أو إضافة ورقة لطالب غائب) من نافذة النتائج
   back.querySelectorAll('.er-res-ed').forEach(btn => btn.addEventListener('click', async () => {
     btn.disabled = true;
