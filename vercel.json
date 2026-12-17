@@ -28,5 +28,34 @@
       "source": "/c/:k",
       "destination": "/consent.html?k=:k"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(index.html|styles.css|sw.js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/js/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
   ]
 }
