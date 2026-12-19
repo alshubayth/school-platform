@@ -1131,7 +1131,8 @@ const LABEL_STRIP_COLORS = {
 };
 
 function studentLabelHtml(r) {
-  const stripColor = LABEL_STRIP_COLORS[r.grade_level] || '#538135';
+  // اللجنة الخاصة شريطها أحمر أيًّا كانت المرحلة
+  const stripColor = r.special ? '#C0392B' : (LABEL_STRIP_COLORS[r.grade_level] || '#538135');
   return `
     <div class="label-card">
       <div class="label-strip" style="background:${stripColor};"><img src="data:image/png;base64,${LABEL_LOGO_B64}"></div>
@@ -1236,6 +1237,7 @@ async function printStudentLabels() {
     grade_label: r.students ? (gradeLabels[r.students.grade_level] || '') : '',
     seat_number: r.seat_number,
     committee_label: r.is_special ? 'لجنة خاصة' : ('لجنة رقم \u200F' + r.committee_number),
+    special: !!r.is_special,
     _committee_key: r.is_special ? 'special' : r.committee_number,
   }));
 
@@ -1266,6 +1268,7 @@ async function printStudentLabelsByGrade() {
     grade_label: r.students ? (gradeLabels[r.students.grade_level] || '') : '',
     seat_number: r.seat_number,
     committee_label: r.is_special ? 'لجنة خاصة' : ('لجنة رقم \u200F' + r.committee_number),
+    special: !!r.is_special,
   })).sort((a, b) => GRADE_ORDER.indexOf(a.grade_level) - GRADE_ORDER.indexOf(b.grade_level));
 
   // كل مرحلة (أول متوسط، ثاني متوسط، ثالث متوسط) تبدأ بصفحة جديدة مستقلة
