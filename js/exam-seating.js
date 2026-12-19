@@ -5,7 +5,7 @@ const GSHORT = { first_intermediate: 'أول', second_intermediate: 'ثاني', 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // كل عمود لمرحلة واحدة، بدءًا من عمود الباب: ثالث، ثاني، أول، ثم يتكرر.
-// يُملأ العمود من الأمام إلى الخلف بترتيب أرقام الجلوس، وما زاد عن أعمدة المرحلة يُوضع في المقاعد الفارغة.
+// يُملأ العمود من الأمام إلى الخلف بترتيب أرقام الجلوس، والمقاعد الفارغة في العمود غير المكتمل من جهة السبورة.
 const COL_ORDER = ['third_intermediate', 'second_intermediate', 'first_intermediate'];
 export function seatLayout(rows, cols = 6) {
   const C = Math.max(1, Math.min(12, cols || 6));
@@ -22,9 +22,11 @@ export function seatLayout(rows, cols = 6) {
   const need = Math.max(R0, ...order.map(g => Math.ceil(pools.get(g).length / nCols(g))));
   const R = need <= Math.max(R0, 7) ? need : Math.max(R0, 7);
   const grid = Array.from({ length: R }, () => Array(C).fill(null));
+  // العمود غير المكتمل تبقى مقاعده الفارغة من جهة السبورة، ويبدأ طلابه بعدها بترتيب أرقام الجلوس
   for (let c = 0; c < C; c++) {
     const g = colGrade[c]; if (!g) continue;
-    for (let r = 0; r < R && pools.get(g).length; r++) grid[r][c] = { g, row: pools.get(g).shift() };
+    const take = pools.get(g).splice(0, R), start = R - take.length;
+    take.forEach((row, i) => { grid[start + i][c] = { g, row }; });
   }
   // ما تبقّى (عند زيادة مرحلة عن أعمدتها) في أول المقاعد الفارغة من الأمام
   const rest = order.flatMap(g => pools.get(g).map(row => ({ g, row })));
