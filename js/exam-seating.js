@@ -1,10 +1,12 @@
-/* خريطة الجلوس داخل اللجنة
- * المقاعد صفوف وأعمدة، والصفوف الدراسية تتناوب بحيث لا يجلس طالبان من الصف نفسه
- * متجاورين يمينًا ويسارًا أو أمامًا وخلفًا (ما أمكن ذلك حسب أعداد كل صف). */
+/* خريطة الجلوس داخل اللجنة: الباب على الجدار الأيمن أمام الصف الأول، والسبورة في منتصف الجدار الأمامي،
+ * وكل عمود لمرحلة (ثالث، ثاني، أول) بالتناوب بدءًا من عمود الباب. */
 const GR = ['first_intermediate', 'second_intermediate', 'third_intermediate'];
 const GSHORT = { first_intermediate: 'أول', second_intermediate: 'ثاني', third_intermediate: 'ثالث' };
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// كل عمود لمرحلة واحدة، بدءًا من عمود الباب: ثالث، ثاني، أول، ثم يتكرر.
+// يُملأ العمود من الأمام إلى الخلف بترتيب أرقام الجلوس، وما زاد عن أعمدة المرحلة يُوضع في المقاعد الفارغة.
+const COL_ORDER = ['third_intermediate', 'second_intermediate', 'first_intermediate'];
 export function seatLayout(rows, cols = 6) {
   const C = Math.max(1, Math.min(12, cols || 6));
   const pools = new Map();
@@ -13,25 +15,22 @@ export function seatLayout(rows, cols = 6) {
     if (!pools.has(g)) pools.set(g, []);
     pools.get(g).push(r);
   });
-  const grades = [...pools.keys()].sort((a, b) => pools.get(b).length - pools.get(a).length);
-  const R = Math.ceil(rows.length / C), grid = Array.from({ length: R }, () => Array(C).fill(null));
-  let placed = 0;
-  for (let r = 0; r < R && placed < rows.length; r++) {
-    for (let c = 0; c < C && placed < rows.length; c++) {
-      const avoid = new Set();
-      if (c > 0 && grid[r][c - 1]) avoid.add(grid[r][c - 1].g);
-      if (r > 0 && grid[r - 1][c]) avoid.add(grid[r - 1][c].g);
-      const left = grades.filter(g => pools.get(g).length);
-      const pref = grades[(r + c) % grades.length];
-      const ok = left.filter(g => !avoid.has(g));
-      const pick = ok.includes(pref) && pools.get(pref).length ? pref
-        : (ok.length ? ok : left).sort((a, b) => pools.get(b).length - pools.get(a).length)[0];
-      grid[r][c] = { g: pick, row: pools.get(pick).shift() };
-      placed++;
-    }
+  const order = [...COL_ORDER.filter(g => pools.has(g)), ...[...pools.keys()].filter(g => !COL_ORDER.includes(g))];
+  const colGrade = Array.from({ length: C }, (_, c) => order.length ? order[c % order.length] : null);
+  const nCols = g => colGrade.filter(x => x === g).length || 1;
+  const R0 = Math.max(1, Math.ceil(rows.length / C));
+  const need = Math.max(R0, ...order.map(g => Math.ceil(pools.get(g).length / nCols(g))));
+  const R = need <= Math.max(R0, 7) ? need : Math.max(R0, 7);
+  const grid = Array.from({ length: R }, () => Array(C).fill(null));
+  for (let c = 0; c < C; c++) {
+    const g = colGrade[c]; if (!g) continue;
+    for (let r = 0; r < R && pools.get(g).length; r++) grid[r][c] = { g, row: pools.get(g).shift() };
   }
+  // ما تبقّى (عند زيادة مرحلة عن أعمدتها) في أول المقاعد الفارغة من الأمام
+  const rest = order.flatMap(g => pools.get(g).map(row => ({ g, row })));
+  for (let r = 0; r < R && rest.length; r++) for (let c = 0; c < C && rest.length; c++) if (!grid[r][c]) grid[r][c] = rest.shift();
   let clash = 0;
-  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = grid[r][c]; if (!x) continue; if (c > 0 && grid[r][c - 1] && grid[r][c - 1].g === x.g) clash++; if (r > 0 && grid[r - 1][c] && grid[r - 1][c].g === x.g) clash++; }
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = grid[r][c]; if (x && c > 0 && grid[r][c - 1] && grid[r][c - 1].g === x.g) clash++; }
   return { grid, R, C, clash };
 }
 
