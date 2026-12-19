@@ -5,7 +5,7 @@
  * الفترة مسودة حتى تُفعَّل؛ والتفعيل في الخطوة الأخيرة.
  * ========================================================================= */
 import { subjectMatches } from './teacher-scope.js';
-import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles, ASSET_VERSION } from './core.js';
+import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles, ASSET_VERSION, printOrgName, printLogo } from './core.js';
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -228,6 +228,8 @@ function drawWizard() {
   else if (X.step === 2) drawStep2(pane);
   else if (X.step === 3) drawStep3(pane);
   else if (X.step === 4) drawStep4(pane);
+  else if (X.step === 5) drawStep5(pane);
+  else if (X.step === 6) drawStep6(pane);
   else drawLater(pane);
 }
 
@@ -730,6 +732,192 @@ function bindZones(pane) {
   };
 }
 
+/* ---------- الخطوة ٥: لجان الطلاب (ملخص التوزيع من «اللجان وتسكين الطلاب») ---------- */
+async function committeeStats() {
+  const [{ data: asg }, { data: locs }, { data: sp }] = await Promise.all([
+    scoped('exam_committee_assignments', 'committee_number, is_special, students(grade_level)', q => q.eq('period_id', X.period.id)),
+    scoped('exam_committee_locations', 'committee_number, location', q => q.eq('period_id', X.period.id)),
+    scoped('exam_special_members', 'id', q => q.eq('period_id', X.period.id)),
+  ]);
+  const rows = asg || [], by = new Map(); let special = 0;
+  rows.forEach(r => { if (r.is_special) { special++; return; } const k = r.committee_number; if (!by.has(k)) by.set(k, { n: 0, g: {} }); const x = by.get(k); x.n++; const g = r.students && r.students.grade_level; x.g[g] = (x.g[g] || 0) + 1; });
+  const loc = new Map((locs || []).map(l => [l.committee_number, l.location]));
+  return { total: rows.length, special, specialMembers: (sp || []).length, by, loc, noLoc: [...by.keys()].filter(k => !loc.get(k)).length };
+}
+async function drawStep5(pane) {
+  pane.innerHTML = '<div class="xs-loading">جارٍ التحميل...</div>';
+  const st = await committeeStats(), p = X.period;
+  const gen = p.generated_at ? new Date(p.generated_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
+  const counts = [...st.by.values()].map(x => x.n);
+  pane.innerHTML = `
+    <div class="xs-h"><h4>لجان الطلاب</h4><p>تسكين الطلاب في اللجان وأرقام الجلوس واللجنة الخاصة وخرائط الجلوس والملصقات تُدار من «اللجان وتسكين الطلاب»، وهذا ملخصها لهذه الفترة.</p></div>
+    ${st.total ? `<div class="xs-kpis">
+      <div><span>عدد اللجان</span><b>${st.by.size}</b></div>
+      <div><span>الطلاب الموزَّعون</span><b>${st.total}</b></div>
+      <div><span>اللجنة الخاصة</span><b>${st.special}</b></div>
+      <div><span>طلاب اللجنة الواحدة</span><b>${counts.length ? Math.min(...counts) + (Math.min(...counts) !== Math.max(...counts) ? ' – ' + Math.max(...counts) : '') : 0}</b></div></div>
+      <p class="xs-note">آخر توليد للتوزيع: ${esc(gen || '—')}${st.noLoc ? ` · <span class="xs-warnt">${st.noLoc} ${st.noLoc <= 10 ? 'لجان' : 'لجنة'} بلا مقر محدد</span>` : ''}${Number(p.committee_count) !== st.by.size ? ` · <span class="xs-warnt">عدد اللجان في الإعداد ${p.committee_count} ويختلف عن التوزيع (${st.by.size})، أعد التوليد</span>` : ''}</p>`
+      : `<div class="xs-soon">لم يُولَّد توزيع الطلاب لهذه الفترة بعد.</div>`}
+    <div class="xs-row-btns"><button type="button" class="btn-secondary" id="xs-go-com">فتح «اللجان وتسكين الطلاب»</button></div>
+    ${footer(5)}`;
+  $('xs-go-com').onclick = () => openTile('exams', null, X.period.id);
+  bindFooter(pane, async () => {
+    if (!st.total && !confirm('لم يُولَّد توزيع الطلاب بعد. المتابعة على أي حال؟')) return 'ولّد توزيع الطلاب أولًا';
+    return (await savePeriod({ setup: markDone(5) })) ? null : 'تعذر الحفظ';
+  });
+}
+
+/* ---------- الخطوة ٦: المراجعة والنشرة والتفعيل ---------- */
+async function loadAllForBulletin() {
+  if (!X.grid || X._gridFor !== X.period.id) { await loadStep3(); X._gridFor = X.period.id; }
+  const [{ data: ses }, { data: pr }, st] = await Promise.all([
+    scoped('exam_sessions', 'id, exam_date, slot, start_time, subjects', q => q.eq('period_id', X.period.id)),
+    scoped('exam_proctors', 'id, session_id, role', q => q.eq('period_id', X.period.id)),
+    committeeStats(),
+  ]);
+  return { ses: (ses || []).sort((a, b) => (a.exam_date + a.slot).localeCompare(b.exam_date + b.slot)), proctors: pr || [], st };
+}
+// عدد مع تمييزه: (n, 'لجنة', 'لجنتان', 'لجان')
+const cnt = (n, one, two, many) => n === 1 ? `${one} واحدة`.replace(/(مناوب|مراقب|معلم) واحدة/, '$1 واحد') : n === 2 ? two : `${n} ${n <= 10 ? many : one}`;
+function checks(D) {
+  const p = X.period, su = p.setup || {}, done = su.done || {};
+  const out = [];
+  const add = (ok, t, step, warn = false) => out.push({ ok, t, step, warn });
+  add(!!p.start_date, p.start_date ? `تاريخ الفترة: ${hijri(p.start_date)} – ${hijri(p.end_date || p.start_date)}` : 'لم يُحدَّد تاريخ الفترة', 1);
+  const emptyTeams = TEAMS.filter(t => !X.members.some(m => m.team_type === t.key));
+  add(!emptyTeams.length, emptyTeams.length ? `لجان بلا أعضاء: ${emptyTeams.map(t => t.title.replace('لجنة ', '')).join('، ')}` : 'جميع لجان العمل مكتملة الأعضاء', 2, true);
+  add(D.ses.length > 0, D.ses.length ? `جدول الاختبارات: ${D.ses.length} ${D.ses.length <= 10 ? 'جلسات' : 'جلسة'}` : 'جدول الاختبارات فارغ', 3);
+  const rowsQ = [...scheduled().values()];
+  const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
+  const miss = rowsQ.filter(r => !asgFor(r.subject, r.grade)).length;
+  add(!miss, miss ? `${miss} ${miss <= 10 ? 'مواد' : 'مادة'} بلا معلم مكلّف بالأسئلة` : 'المكلّفون بالأسئلة مكتملون', 3, true);
+  add(!!su.q_deadline, su.q_deadline ? `آخر موعد لتسليم الأسئلة: ${hijri(su.q_deadline)}` : 'لم يُحدَّد آخر موعد لتسليم الأسئلة', 3, true);
+  const main = D.proctors.filter(x => x.role === 'main').length;
+  add(main > 0, main ? `الملاحظون موزَّعون (${main} تكليف)` : 'لم يُوزَّع الملاحظون', 4);
+  const zs = zonesCfg().zones.length;
+  add(zs > 0, zs ? `توزيع اللجان على ${cnt(zs, 'مراقب', 'مراقبَين', 'مراقبين')}` : 'لم توزَّع اللجان على المراقبين', 4, true);
+  const du = (su.duties || []).length;
+  add(du > 0, du ? `المناوبات: ${cnt(du, 'مناوب', 'مناوبان', 'مناوبين')}` : 'لم يُضف مناوبون', 4, true);
+  add(D.st.total > 0, D.st.total ? `تسكين الطلاب: ${D.st.total} طالبًا في ${cnt(D.st.by.size, 'لجنة', 'لجنتين', 'لجان')}، واللجنة الخاصة ${D.st.special}` : 'لم يُولَّد توزيع الطلاب', 5);
+  return out;
+}
+async function drawStep6(pane) {
+  pane.innerHTML = '<div class="xs-loading">جارٍ التحميل...</div>';
+  const D = await loadAllForBulletin(), p = X.period, ck = checks(D);
+  const blockers = ck.filter(c => !c.ok && !c.warn), warns = ck.filter(c => !c.ok && c.warn);
+  const days = activeDays();
+  pane.innerHTML = `
+    <div class="xs-h"><h4>المراجعة والنشرة</h4><p>راجع اكتمال الإعداد، واطبع النشرة، ثم فعّل الفترة عند بدء الاختبارات.</p></div>
+    <div class="xs-ck">${ck.map(c => `<button type="button" class="xs-cki ${c.ok ? 'ok' : c.warn ? 'w' : 'bad'}" data-go="${c.step}"><i>${c.ok ? '✓' : c.warn ? '!' : '✕'}</i><span>${esc(c.t)}</span><small>الخطوة ${c.step}</small></button>`).join('')}</div>
+
+    <div class="xs-h sub"><h4>نشرة الاختبارات</h4><p>تُبنى من بيانات الخطوات السابقة: اليوم الاختباري، وجدول الاختبارات، والتسليم والتصوير، ولجان العمل ومهامها، وتوزيع اللجان على المراقبين، والمناوبات، ومراجعة التصحيح.</p></div>
+    <div class="xs-row-btns"><button type="button" class="btn-primary" id="xs-bul">معاينة النشرة وطباعتها</button></div>
+
+    <div class="xs-h sub"><h4>تفعيل الفترة</h4><p>${p.status === 'active' ? 'الفترة مفعّلة الآن.' : 'عند التفعيل تصبح هذه الفترة فترة الاختبارات الحالية للمدرسة.'}</p></div>
+    <div class="xs-act ${p.status}">
+      <ul>
+        <li>${(p.setup || {}).suspend_duty === false ? 'تبقى المناوبات المعتادة كما هي.' : `تتوقف المناوبات المعتادة في ${days.length} ${days.length <= 10 ? 'أيام' : 'يومًا'} اختبار، وتُستأنف بعدها.`}</li>
+      </ul>
+      ${blockers.length ? `<p class="xs-warnt">أكمل أولًا: ${blockers.map(b => esc(b.t)).join('، ')}</p>` : ''}
+      ${p.status === 'active'
+        ? '<button type="button" class="btn-secondary" id="xs-deact">إلغاء التفعيل</button>'
+        : `<button type="button" class="btn-primary" id="xs-act" ${blockers.length ? 'disabled' : ''}>تفعيل الفترة</button>${warns.length ? `<small class="xs-note">ملاحظات غير مانعة: ${warns.length}</small>` : ''}`}
+      <span class="xs-msg" id="xs-msg"></span>
+    </div>
+    <div class="xs-foot"><button type="button" class="btn-secondary xs-prev" data-n="5">→ السابق</button><span></span><span></span></div>`;
+  pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
+  pane.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { X.step = +b.dataset.go; drawWizard(); });
+  $('xs-bul').onclick = () => printBulletin(D);
+  const act = $('xs-act'); if (act) act.onclick = async () => {
+    if (!confirm('تفعيل الفترة الآن؟')) return;
+    act.disabled = true;
+    const others = X.periods.filter(x => x.id !== p.id && x.status === 'active');
+    for (const o of others) await sb.from('exam_periods').update({ status: 'closed' }).eq('id', o.id);
+    if ((p.setup || {}).suspend_duty !== false && days.length) {
+      const { error } = await writeWithSchool(extra => sb.from('duty_suspensions').upsert(days.map(d => ({ duty_date: d, created_by: currentUserId, ...extra })), { onConflict: 'school_id,duty_date', ignoreDuplicates: true }));
+      if (error) { $('xs-msg').textContent = 'تعذر إيقاف المناوبات: ' + error.message; $('xs-msg').className = 'xs-msg err'; act.disabled = false; return; }
+    }
+    const ok = await savePeriod({ status: 'active', setup: { ...markDone(6), suspended_days: days } });
+    if (ok) drawWizard();
+  };
+  const de = $('xs-deact'); if (de) de.onclick = async () => {
+    if (!confirm('إلغاء تفعيل الفترة؟ تعود المناوبات المعتادة في أيامها.')) return;
+    const sd = (p.setup || {}).suspended_days || [];
+    if (sd.length && currentSchoolId) await sb.from('duty_suspensions').delete().eq('school_id', currentSchoolId).in('duty_date', sd);
+    const su = { ...(p.setup || {}) }; delete su.suspended_days;
+    if (await savePeriod({ status: 'draft', setup: su })) drawWizard();
+  };
+}
+
+// النشرة: مستند رسمي A4 يُبنى من بيانات الإعداد
+function printBulletin(D) {
+  const p = X.period, su = p.setup || {}, pl = normPlan(p.day_plan), logo = printLogo();
+  const days = activeDays();
+  const sesBy = new Map(); D.ses.forEach(x => { if (!sesBy.has(x.exam_date)) sesBy.set(x.exam_date, []); sesBy.get(x.exam_date).push(x); });
+  const sec = (n, t, body) => `<section><h2><span>${n}</span>${esc(t)}</h2>${body}</section>`;
+  const tbl = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  let n = 0;
+  // ١ اليوم الاختباري
+  const groups = new Map();
+  days.forEach(d => { const c = dayConf(p.day_plan, d), k = c.slots.map(x => x.start + '/' + x.minutes).join('|'); if (!groups.has(k)) groups.set(k, { d, days: [] }); groups.get(k).days.push(d); });
+  const dayHtml = [...groups.values()].map(g => `${groups.size > 1 ? `<p class="gh">${g.days.map(d => esc(dayName(d))).join('، ')}</p>` : ''}${tbl(['الوقت', 'البيان'], dayTimeline(p.day_plan, g.d).map(r => `<tr><td class="t">${esc(t12(r.t))}${r.end ? ' – ' + esc(t12(r.end)) : ''}</td><td>${esc(r.label)}${r.minutes ? ` (${esc(durTxt(r.minutes))})` : ''}</td></tr>`))}`).join('');
+  // ٢ جدول الاختبارات
+  const schedRows = [...sesBy.entries()].map(([d, xs]) => xs.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${xs.length}" class="d"><b>${esc(dayName(d))}</b><br>${esc(hijri(d))}</td>` : ''}<td>${xs.length > 1 ? 'الفترة ' + SLOTN[x.slot - 1] : 'الاختبار'}<br><small>${esc(t12(x.start_time || pl.start))}</small></td>${GR.map(g => `<td>${esc((x.subjects || {})[g] || '—')}</td>`).join('')}</tr>`).join(''));
+  // ٣ الأسئلة
+  const sch = [...scheduled().values()].sort((a, b) => SUBJ.indexOf(a.subject) - SUBJ.indexOf(b.subject) || GR.indexOf(a.grade) - GR.indexOf(b.grade));
+  const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
+  const pd = su.print_days || {};
+  const qHtml = `<ul class="notes">${su.q_deadline ? `<li>آخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة: <b>${esc(dayName(su.q_deadline))} ${esc(hijri(su.q_deadline))}</b>.</li>` : ''}${su.envelopes_to ? `<li>تُسلَّم المظاريف إلى: <b>${esc(nameOf(su.envelopes_to))}</b>.</li>` : ''}<li>يُرفق نموذج الإجابة مفصّلًا، وتُفرز الأوراق حسب اللجان بفواصل.</li></ul>
+    ${tbl(['المادة', 'الصف', 'المعلم المكلّف بالأسئلة', 'يوم التصوير'], sch.map(r => { const a = asgFor(r.subject, r.grade); return `<tr><td>${esc(r.subject)}</td><td>${esc(GL[r.grade])}</td><td>${a ? esc(nameOf(a.responsible_teacher_id)) : '—'}</td><td>${pd[r.subject] ? esc(dayName(pd[r.subject]) + ' ' + hijri(pd[r.subject])) : '—'}</td></tr>`; }))}`;
+  // ٤ لجان العمل
+  const teamsHtml = TEAMS.map(t => {
+    const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
+    return `<div class="team"><h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : ''].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(m.scope || '—')}</td>` : ''}</tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
+      <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+  }).join('');
+  // ٥ توزيع اللجان على المراقبين
+  const { zones, pinned } = zonesCfg();
+  const zHtml = zones.length ? tbl(['المراقب', 'اللجان', 'الملاحظون الثابتون'], zones.slice().sort((a, b) => a.from - b.from).map(z => `<tr><td>${esc(nameOf(z.sup))}</td><td>من ${z.from} إلى ${z.to}</td><td>${Object.keys(pinned).filter(id => pinned[id] === z.sup).map(id => esc(shortN(nameOf(id)))).join('، ') || '—'}</td></tr>`)) : '';
+  // ٦ المناوبات
+  const dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
+  const duties = su.duties || [];
+  const duHtml = duties.length ? tbl(['م', 'المناوب', `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, 'وقت الانصراف', 'ملاحظة', 'التوقيع'], duties.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(d.t))}</td><td>${esc(d.before || '—')}</td><td>${esc(d.after || '—')}</td><td>${esc(d.note || '')}</td><td class="sig"></td></tr>`)) : '';
+  // ٧ مراجعة التصحيح
+  const rv = (su.review || []).filter(x => x.t || x.r);
+  const rvHtml = rv.length ? tbl(['المادة', 'الصف', 'المصحح', 'المراجع'], rv.map(x => `<tr><td>${esc(x.sj)}</td><td>${esc(GL[x.g] || '')}</td><td>${x.t ? esc(nameOf(x.t)) : '—'}</td><td>${x.r ? esc(nameOf(x.r)) : '—'}</td></tr>`)) : '';
+  const body = `
+    <header><div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>نشرة ${esc(p.name)}</h1><div class="sub">${esc([p.semester, p.academic_year].filter(Boolean).join(' · '))}${p.start_date ? ` · من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div></div></header>
+    ${sec(++n, 'اليوم الاختباري', dayHtml)}
+    ${D.ses.length ? sec(++n, 'جدول الاختبارات', tbl(['اليوم', 'الفترة', ...GR.map(g => GL[g])], schedRows)) : ''}
+    ${sch.length ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
+    ${sec(++n, 'لجان العمل ومهامها', `${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}${teamsHtml}`)}
+    ${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
+    ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
+    ${rvHtml ? sec(++n, 'لجان مراجعة التصحيح', rvHtml) : ''}
+    <div class="signs"><div><b>وكيل الشؤون التعليمية</b><span>الاسم: ............................</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
+  const w = window.open('', '_blank');
+  if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
+  w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
+    @page{ size:A4; margin:12mm 12mm 14mm; } *{ box-sizing:border-box; }
+    body{ margin:0; font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
+    .doc{ max-width:186mm; margin:0 auto; padding:10px 0 30px; }
+    header .hd{ display:flex; gap:14px; align-items:center; border-bottom:3px solid #13233F; padding-bottom:10px; margin-bottom:14px; } header img{ height:62px; }
+    .org{ font-size:12px; color:#4A5872; font-weight:700; } h1{ margin:2px 0; font-size:20px; } .sub{ font-size:12px; color:#2C4A7C; }
+    section{ margin-top:16px; } h2{ font-size:15px; margin:0 0 8px; display:flex; align-items:center; gap:8px; color:#13233F; border-bottom:1.5px solid #D8E0EC; padding-bottom:4px; break-after:avoid; }
+    h2 span{ display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#13233F; color:#fff; font-size:12px; }
+    table{ width:100%; border-collapse:collapse; margin:4px 0 8px; } th,td{ border:1px solid #9AA6BA; padding:4px 6px; text-align:center; vertical-align:middle; }
+    th{ background:#13233F; color:#fff; font-size:11.5px; } tr{ break-inside:avoid; } tbody tr:nth-child(even) td{ background:#F6F8FB; }
+    td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
+    .team{ border:1px solid #D8E0EC; border-radius:8px; padding:8px 10px; margin-bottom:10px; break-inside:avoid; } .team h3{ margin:0 0 4px; font-size:13.5px; color:#2C4A7C; }
+    .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
+    .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .muted{ color:#8A95A8; margin:2px 0; }
+    .signs{ display:flex; justify-content:space-between; margin-top:28px; break-inside:avoid; } .signs div{ display:grid; gap:8px; min-width:230px; }
+    @media print{ .bar{ display:none; } }
+  </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div><div class="doc">${body}</div></body></html>`);
+  w.document.close();
+}
+
 /* ---------- الخطوات القادمة ---------- */
 function drawLater(pane) {
   const n = X.step, [t] = STEPS[n - 1];
@@ -866,6 +1054,17 @@ function injectCss() {
 .xs-pair span{ display:grid; } .xs-pair small{ font-size:10.5px; color:var(--slate); } .xs-pair b{ font-size:13px; color:var(--xs-ink); } .xs-pair i{ font-style:normal; color:var(--slate); }
 .xs-pane .text-action-btn{ margin-top:6px; }
 @media (max-width:820px){ .xs-st3,.xs-qt{ overflow-x:auto; } .xs-sr{ min-width:640px; } .xs-qr{ min-width:600px; } }
+.xs-kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:8px; }
+.xs-kpis div{ background:#F3F7FD; border-radius:12px; padding:10px 12px; display:grid; } .xs-kpis span{ font-size:12px; color:var(--slate); font-weight:700; } .xs-kpis b{ font-size:22px; color:var(--xs-ink); }
+.xs-warnt{ color:#A32D2D; font-weight:700; }
+.xs-row-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .xs-row-btns .btn-primary,.xs-row-btns .btn-secondary{ width:auto; margin:0; padding:10px 18px; }
+.xs-ck{ display:grid; gap:6px; }
+.xs-cki{ display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; text-align:right; width:100%; height:auto; margin:0; border:1.5px solid var(--xs-b); background:#fff; border-radius:12px; padding:8px 12px; font-family:inherit; font-size:13px; color:var(--xs-ink); cursor:pointer; }
+.xs-cki i{ font-style:normal; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-weight:800; }
+.xs-cki.ok i{ background:#E1F5EE; color:#0F6E56; } .xs-cki.w i{ background:#FAEEDA; color:#854F0B; } .xs-cki.bad i{ background:#FCEBEB; color:#A32D2D; }
+.xs-cki.bad{ border-color:#F7C1C1; } .xs-cki small{ font-size:11px; color:var(--slate); }
+.xs-act{ border:1.5px solid var(--xs-b); border-radius:14px; padding:12px 14px; display:grid; gap:8px; } .xs-act.active{ border-color:#5DCAA5; background:#F5FBF8; }
+.xs-act ul{ margin:0; padding-right:18px; font-size:13px; } .xs-act .btn-primary,.xs-act .btn-secondary{ width:auto; justify-self:start; margin:0; padding:10px 20px; }
 .xs-soon{ background:#F3F7FD; border:1.5px dashed #CFDDF1; border-radius:14px; padding:22px; text-align:center; color:var(--slate); font-size:13.5px; line-height:2; }
 .xs-soon .btn-secondary{ width:auto; margin-top:8px; padding:8px 16px; }
 @media (max-width:820px){ .xs-wrap{ grid-template-columns:1fr; } .xs-steps{ position:static; grid-auto-flow:column; grid-auto-columns:minmax(150px,1fr); overflow-x:auto; } .xs-m{ grid-template-columns:1fr 1fr; } .xs-m .xs-mn{ grid-column:1/-1; } .xs-add{ grid-template-columns:1fr 1fr; } .xs-add input{ grid-column:1/-1; } .xs-tr{ grid-template-columns:120px 1fr; } .xs-tr small{ grid-column:2; } }
