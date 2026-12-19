@@ -81,7 +81,8 @@ async function loadPaperKeys() {
       const lp = qp.ldPaperOf(p);
       if (lp && Object.values(p.perms || {}).some(x => x && x.m === 'ld')) {
         const sp = qp.paperScanSpec(lp);
-        out.push({ id: p.settings.ld.id, isPaper: true, isLd: true, paper: lp, spec: sp, alt: null, title: (p.title || 'ورقة أسئلة') + ' — نموذج صعوبات التعلم', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: sp.n, choices: sp.slots,
+        const prev = sp.zone ? qp.paperScanSpec({ ...lp, settings: { ...lp.settings, zone: false } }) : null;
+        out.push({ id: p.settings.ld.id, isPaper: true, isLd: true, paper: lp, spec: sp, alt: null, prev, title: (p.title || 'ورقة أسئلة') + ' — نموذج صعوبات التعلم', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: sp.n, choices: sp.slots,
           lang: sp.lang, essay_total: sp.essayAll || 0, tf_count: sp.tfCount, tf_first: sp.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, created_at: p.created_at, updated_at: p.updated_at });
       }
     });
@@ -91,7 +92,9 @@ async function loadPaperKeys() {
       // الورقة قد تكون طُبعت بالشبكة الأخرى (متكيفة/ثابتة): تُجرَّب الشبكتان عند القراءة ويُؤخذ الأوضح
       const fits = spec.n <= 10 && p.questions.every(q => q.type === 'tf' || (q.options || []).length <= 3);
       const alt = spec.mode === 'fixed' ? qp.paperScanSpec(p, 'auto') : (fits ? qp.paperScanSpec(p, 'fixed') : null);
-      return { id: p.id, isPaper: true, paper: p, spec, alt, title: p.title || 'ورقة أسئلة', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: spec.n, choices: spec.slots,
+      // منطقة التصحيح: الأوراق المطبوعة قبلها تبقى على زوايا الصفحة، فتُجرَّب أيضًا
+      const prev = spec.zone ? qp.paperScanSpec({ ...p, settings: { ...p.settings, zone: false } }) : null;
+      return { id: p.id, isPaper: true, paper: p, spec, alt, prev, title: p.title || 'ورقة أسئلة', subject: p.subject, grade_level: p.grade_level, size: 'A4', questions: spec.n, choices: spec.slots,
         lang: spec.lang, essay_total: spec.essayAll || 0, tf_count: spec.tfCount, tf_first: spec.tfFirst, answers: [], created_by: p.created_by, exam_kind: p.exam_kind || null, created_at: p.created_at, updated_at: p.updated_at };
     }
   } catch (e) { return []; }
@@ -400,17 +403,27 @@ function guideRect() {
   const r = cam.video.getBoundingClientRect();
   const m = S.geo.marks;   // TL TR BL BR (مم)
   const aspect = (m[2][1] - m[0][1]) / (m[1][0] - m[0][0]);
-  let gw = r.width * 0.84, gh = gw * aspect;
-  const maxH = r.height * 0.68;
-  if (gh > maxH) { gh = maxH; gw = gh / aspect; }
   const cx = r.width / 2, cy = r.height * 0.47;
-  const box = Math.max(54, gw * 0.17);
-  const pts = [[cx - gw / 2, cy - gh / 2], [cx + gw / 2, cy - gh / 2], [cx - gw / 2, cy + gh / 2], [cx + gw / 2, cy + gh / 2]];
+  // منطقة التصحيح عريضة وقصيرة: تُعرض بطول الشاشة (الورقة مُدارة) فتأخذ دقة الكاميرا كلها
+  const rot = aspect < 0.85 && r.height > r.width;
+  let gw, gh, pts;
+  if (rot) {
+    gw = r.height * 0.74; gh = gw * aspect;          // gw: ضلع عرض الورقة (عمودي على الشاشة)
+    if (gh > r.width * 0.84) { gh = r.width * 0.84; gw = gh / aspect; }
+    const L = cx - gh / 2, R = cx + gh / 2, T = cy - gw / 2, B = cy + gw / 2;
+    pts = [[R, T], [R, B], [L, T], [L, B]];          // أعلى الورقة جهة يمين الشاشة
+  } else {
+    gw = r.width * 0.84; gh = gw * aspect;
+    const maxH = r.height * 0.68;
+    if (gh > maxH) { gh = maxH; gw = gh / aspect; }
+    pts = [[cx - gw / 2, cy - gh / 2], [cx + gw / 2, cy - gh / 2], [cx - gw / 2, cy + gh / 2], [cx + gw / 2, cy + gh / 2]];
+  }
+  const box = Math.max(54, Math.min(gw, gh * 2) * 0.17);
   // شاشة ← إحداثيات الفيديو (الفيديو معروض بـ object-fit: cover)
   const vw = cam.video.videoWidth, vh = cam.video.videoHeight;
   const sc = Math.max(r.width / vw, r.height / vh);
   const ox = (r.width - vw * sc) / 2, oy = (r.height - vh * sc) / 2;
-  return { r, pts, box, gw, toVid: ([x, y]) => [(x - ox) / sc, (y - oy) / sc], toScr: ([x, y]) => [ox + x * sc, oy + y * sc], sc };
+  return { r, pts, box, gw, rot, toVid: ([x, y]) => [(x - ox) / sc, (y - oy) / sc], toScr: ([x, y]) => [ox + x * sc, oy + y * sc], sc };
 }
 
 function detectTick() {
@@ -439,7 +452,7 @@ function detectTick() {
   drawGuide(G, hits.map(c => (c ? G.toScr([c.x / scale, c.y / scale]) : null)));
   if (!ok) {
     cam.match = 0;
-    cam.msg.textContent = found.length >= 2 ? `طابق المربعات الأربع (${found.length} من 4)` : 'قرّب الجوال حتى تدخل المربعات السوداء في الورقة داخل الإطارات';
+    cam.msg.textContent = found.length >= 2 ? `طابق المربعات الأربع (${found.length} من 4)` : (G.rot ? 'اجعل منطقة التصحيح بطول الشاشة، وأدخل مربعاتها الأربعة في الإطارات' : 'قرّب الجوال حتى تدخل المربعات السوداء في الورقة داخل الإطارات');
     return;
   }
   cam.match = (cam.match || 0) + 1;
@@ -456,10 +469,10 @@ function drawGuide(G, hits) {
   ctx.clearRect(0, 0, c.width, c.height);
   const all = hits.every(Boolean);
   // إطار الورقة الخفيف
-  const [tl, tr, bl, br] = G.pts;
+  const xs = G.pts.map(p => p[0]), ys = G.pts.map(p => p[1]);
   ctx.strokeStyle = all ? 'rgba(47,210,122,0.9)' : 'rgba(255,255,255,0.55)';
   ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
-  ctx.strokeRect(tl[0], tl[1], tr[0] - tl[0], bl[1] - tl[1]);
+  ctx.strokeRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   ctx.setLineDash([]);
   G.pts.forEach(([x, y], i) => {
     const on = !!hits[i];
@@ -536,7 +549,7 @@ function processCanvas(canvas, quad = null) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const g = grayFromImageData(ctx.getImageData(0, 0, canvas.width, canvas.height));
   const k = S.key;
-  const specs = k.isPaper ? [k.spec, k.alt].filter(Boolean) : [null];
+  const specs = k.isPaper ? [k.spec, k.prev, k.alt].filter(Boolean) : [null];
   let best = null, fail = null;
   for (const sp of specs) {
     const geo = sp ? sp.geo : S.geo;
@@ -554,7 +567,7 @@ function processCanvas(canvas, quad = null) {
     if (reads.length && (!best || score > best.score)) best = { geo, loc, reads, score };
   }
   if (!best) {
-    if (fail) return { ok: false, msg: fail.reason === 'marks' || fail.reason === 'shape' ? 'لم يُعثر على المربعات الأربعة - صوّر الورقة كاملة' : 'الصورة غير واضحة أو الورقة ليست لهذا الاختبار' };
+    if (fail) return { ok: false, msg: fail.reason === 'marks' || fail.reason === 'shape' ? 'لم يُعثر على المربعات السوداء الأربعة - اجعلها كلها داخل الصورة' : 'الصورة غير واضحة أو الورقة ليست لهذا الاختبار' };
     return { ok: false, msg: 'هذه ورقة النموذج أو أن الورقة غير واضحة' };
   }
   const items = [];

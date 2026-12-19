@@ -71,6 +71,19 @@ const mm = v => `${Math.round(v * 100) / 100}mm`;
 // وضع الشبكة: الأوراق المطبوعة سابقًا تبقى على الشبكة الثابتة حتى لا يتغيّر قالبها
 const gridMode = paper => (paper.settings || {}).grid || (Object.keys(paper.perms || {}).length ? 'fixed' : 'auto');
 const isAuto = paper => gridMode(paper) === 'auto';
+/* منطقة التصحيح: مربعات المحاذاة حول شريط الاسم وشبكة التظليل فقط (لا على زوايا الصفحة)،
+ * والباركود أكبر داخل الشريط؛ فيصوّر المعلم المنطقة وحدها بدقة أعلى. الأوراق السابقة تبقى على الزوايا. */
+const isZone = paper => isAuto(paper) && (paper.settings || {}).zone === true;
+const ZB = { module: 0.46, h: 8.5, stripH: 15 };
+const stripHOf = paper => (isZone(paper) ? ZB.stripH : GA.stripH);
+function zoneMarksHtml(paper, n) {
+  const g = autoGeom(n, slotsOf(paper), totalsOf(paper).essay);
+  const stripTop = P.h - GA.bottom - g.h - stripHOf(paper);
+  const top = Math.max(P.markInset, stripTop - 2.5 - P.mark), bot = P.h - P.markInset - P.mark;
+  return [[P.markInset, top], [P.w - P.markInset - P.mark, top], [P.markInset, bot], [P.w - P.markInset - P.mark, bot]]
+    .map(([x, y]) => `<div class="qp-mark" style="left:${mm(x)}; top:${mm(y)}; width:${mm(P.mark)}; height:${mm(P.mark)};"></div>`).join('')
+    + `<div class="qp-zone" style="left:${mm(P.markInset + P.mark / 2)}; top:${mm(top + P.mark / 2)}; width:${mm(P.w - 2 * P.markInset - P.mark)}; height:${mm(bot - top)};"></div>`;
+}
 const capOf = paper => (isAuto(paper) ? CAP_AUTO : CAP);
 const maxOptsOf = paper => (isAuto(paper) ? SLOTS_AUTO : SLOTS);
 const slotsOf = paper => (isAuto(paper) ? Math.max(2, ...paper.questions.map(q => (q.type === 'tf' ? 2 : (q.options || []).length))) : SLOTS);
@@ -101,12 +114,14 @@ export function paperScanSpec(paper, force = null) {
   const X = x => (en ? P.w - x : x);                       // مرآة أفقية للورقة الإنجليزية
   const m = P.markInset + P.mark / 2;
   const geo = { w: P.w, h: P.h, mark: P.mark, marks: [[m, m], [P.w - m, m], [m, P.h - m], [P.w - m, P.h - m]], model: null, essay: null, items: [] };
+  const zoneOn = auto && s.zone === true;
   const bcW = code128Svg('1000000000', P.barModule, 7).wMm;
   const headBc = { x: en ? P.w - P.side - P.barcodeW : P.side, y: P.infoTop + 4, w: P.barcodeW, h: 12 };
   let stripBc = null;
   if (auto) {
     const g = autoGeom(n, slots, tot.essay), bottom = P.h - GA.bottom;
-    const bodyTop = bottom - g.essayH - g.bodyH, stripTop = bodyTop - 2 - GA.titleH - GA.stripH;
+    const bodyTop = bottom - g.essayH - g.bodyH, stripTop = bodyTop - 2 - GA.titleH - (zoneOn ? ZB.stripH : GA.stripH);
+    if (zoneOn) { const top = Math.max(P.markInset, stripTop - 2.5 - P.mark) + P.mark / 2; geo.marks = [[m, top], [P.w - m, top], [m, P.h - m], [P.w - m, P.h - m]]; geo.zone = true; }
     geo.bubble = GA.bubble; geo.pitch = GA.pitch; geo.rowH = GA.rowH;
     for (let pos = 0; pos < n; pos++) {
       const k = Math.floor(pos / GA.block), r = pos % GA.block, band = Math.floor(k / g.perBand), c = k % g.perBand;
@@ -123,7 +138,8 @@ export function paperScanSpec(paper, force = null) {
     }
     // شريط الاسم: الباركود ملاصق لطرف الشريط (يسارًا في العربية)
     const x0 = P.side + 3.35;
-    stripBc = { x: (en ? P.w - x0 - bcW : x0) - 2, y: stripTop + 0.3, w: bcW + 4, h: 7.6 };
+    if (zoneOn) { const zw = code128Svg('1000000000', ZB.module, ZB.h).wMm; stripBc = { x: (en ? P.w - x0 - zw : x0) - 2, y: stripTop + 0.4, w: zw + 4, h: ZB.h + 0.4 }; }
+    else stripBc = { x: (en ? P.w - x0 - bcW : x0) - 2, y: stripTop + 0.3, w: bcW + 4, h: 7.6 };
   } else {
     geo.bubble = P.gBubble; geo.pitch = P.gPitch; geo.rowH = P.gridRowH;
     for (let pos = 0; pos < Math.min(n, CAP); pos++) {
@@ -133,8 +149,8 @@ export function paperScanSpec(paper, force = null) {
       geo.items[pos] = Array.from({ length: kinds[pos] === 'tf' ? 2 : SLOTS }, (_, sI) => [X(x + P.gColW - P.gNumW - P.gPad - (sI + 1) * P.gPitch + P.gPitch / 2), y]);
     }
   }
-  geo.barcode = headBc;
-  return { mode: auto ? 'auto' : 'fixed', geo, stripBc, kinds, n, slots: auto ? slots : SLOTS, essayTotal: auto ? tot.essay : 0, essayAll: tot.essay, lang: langOf(paper), tfCount: kinds.filter(k => k === 'tf').length, tfFirst: s.order === 'tf', points: paper.questions.map(markOf) };
+  geo.barcode = zoneOn ? stripBc : headBc;
+  return { zone: zoneOn, mode: auto ? 'auto' : 'fixed', geo, stripBc, kinds, n, slots: auto ? slots : SLOTS, essayTotal: auto ? tot.essay : 0, essayAll: tot.essay, lang: langOf(paper), tfCount: kinds.filter(k => k === 'tf').length, tfFirst: s.order === 'tf', points: paper.questions.map(markOf) };
 }
 
 /* ---------- التنسيق والدرجات والأسئلة المقالية (لا تدخل في توقيع الهيكل ولا في شبكة التظليل) ---------- */
@@ -275,6 +291,7 @@ const PAPER_STYLES = `
   .qp-page:last-child { page-break-after:auto; break-after:auto; }
   .qp-abs { position:absolute; }
   .qp-mark { position:absolute; background:#000; }
+  .qp-zone { position:absolute; border:0.3mm dashed #9aa6b8; border-radius:1mm; pointer-events:none; }
   .qp-title { position:absolute; text-align:center; display:flex; flex-direction:column; justify-content:center; line-height:1.4; }
   .qp-title b { font-size:15pt; font-weight:900; }
   .qp-title span { font-size:9pt; color:#3c4a60; font-weight:700; }
@@ -512,8 +529,9 @@ function autoGridHtml(paper, perm, key, student) {
     }
   }
   const id = student && student.national_id ? String(student.national_id).trim() : '';
-  const strip = `<div class="qp-astrip" style="height:${mm(GA.stripH - 2)}; margin-bottom:2mm;"><div><b>${esc(student ? student.full_name : (key ? t.teacher : ''))}</b><span>${esc(paper.title || '')}</span></div><div class="bc">${id ? code128Svg(id, P.barModule, 7).svg + `<i>${esc(id)}</i>` : ''}</div></div>`;
-  return `<div class="qp-agrid" data-h="${g.h}" data-strip="${GA.stripH}" style="left:${mm(P.side)}; bottom:${mm(GA.bottom)}; width:${mm(P.innerW)};">${strip}
+  const zone = isZone(paper);
+  const strip = `<div class="qp-astrip" style="height:${mm(stripHOf(paper) - 2)}; margin-bottom:2mm;"><div><b>${esc(student ? student.full_name : (key ? t.teacher : ''))}</b><span>${esc(paper.title || '')}</span></div><div class="bc">${id ? code128Svg(id, zone ? ZB.module : P.barModule, zone ? ZB.h : 7).svg + `<i>${esc(id)}</i>` : ''}</div></div>`;
+  return `<div class="qp-agrid${zone ? ' zone with-strip' : ''}" data-h="${g.h}" data-strip="${stripHOf(paper) + (zone ? 2.5 + P.mark + 1 : 0)}" style="left:${mm(P.side)}; bottom:${mm(GA.bottom)}; width:${mm(P.innerW)};">${strip}
     <div class="qp-grid-title" style="position:relative; height:${mm(GA.titleH)}; margin-bottom:2mm;">${t.gridTitle} <span style="font-weight:400; font-size:8.5pt;">${t.gridHint} <span class="qp-ex fill" style="border-color:#fff; background:#fff;"></span></span></div>
     <div style="position:relative; height:${mm(g.bodyH)};">${b}</div>${essayStripHtml(esTotal, g, paper)}</div>`;
 }
@@ -533,7 +551,7 @@ function essayStripHtml(total, g, paper) {
 }
 
 function firstPageHtml(paper, perm, student, opts) {
-  let h = `<div class="qp-page qp-first">` + marksHtml();
+  let h = `<div class="qp-page qp-first">` + (isZone(paper) ? '' : marksHtml());
   const en = isEn(paper), t = tx(paper);
   const mx = (left, w) => (en ? P.w - left - w : left);
   const sub = [paper.subject, gradeTxt(paper, paper.grade_level)].filter(Boolean).join(' · ');
@@ -586,7 +604,7 @@ function contPageHtml(paper, student) {
 // كل طالب: الصفحة الأولى (فيها التظليل) + قالب صفحة تكميلية + الأسئلة؛ السكربت يوزع الأسئلة على الصفحات
 function studentBundle(paper, perm, student, opts = {}) {
   const blocks = allBlocks(paper, perm, opts.key);
-  return `<div class="qp-stu${isEn(paper) ? ' ltr' : ''}" dir="${isEn(paper) ? 'ltr' : 'rtl'}">${firstPageHtml(paper, perm, student, opts)}<template class="qp-next-tpl">${contPageHtml(paper, student)}</template><template class="qp-blocks">${blocks}</template>${isAuto(paper) ? `<template class="qp-agrid-tpl">${autoGridHtml(paper, perm, opts.key, student)}</template><template class="qp-marks-tpl">${marksHtml()}</template>` : ''}</div>`;
+  return `<div class="qp-stu${isEn(paper) ? ' ltr' : ''}" dir="${isEn(paper) ? 'ltr' : 'rtl'}">${firstPageHtml(paper, perm, student, opts)}<template class="qp-next-tpl">${contPageHtml(paper, student)}</template><template class="qp-blocks">${blocks}</template>${isAuto(paper) ? `<template class="qp-agrid-tpl">${autoGridHtml(paper, perm, opts.key, student)}</template><template class="qp-marks-tpl">${isZone(paper) ? zoneMarksHtml(paper, perm.q.length) : marksHtml()}</template>` : ''}</div>`;
 }
 
 // يوزّع الأسئلة: الصفحة الأولى ثم صفحات تكميلية؛ ولو كلها تقريبًا تدخل بالأولى يصغّر الخط شوي
@@ -607,12 +625,12 @@ const FLOW_SCRIPT = `(function(){
     var tmp = document.createElement('div'); tmp.innerHTML = stu.querySelector('template.qp-blocks').innerHTML;
     var blocks = Array.prototype.slice.call(tmp.children), pages = 1, last = stu.querySelector('.qp-first');
     if (area.dataset.cut) { area.style.height = area.dataset.h0; delete area.dataset.cut; } else if (!area.dataset.h0) area.dataset.h0 = area.style.height;
-    if (window.QP_SINGLE) { var gS = stu.querySelector('template.qp-agrid-tpl'); stu.querySelectorAll('.qp-agrid').forEach(function(e){ e.remove(); });
-      if (gS) { var g1 = gridEl(stu); area.style.height = (area.clientHeight - mmPx(area) * (parseFloat(g1.dataset.h) + 3)) + 'px'; area.dataset.cut = '1'; stu.querySelector('.qp-first').appendChild(g1); }
+    if (window.QP_SINGLE) { var gS = stu.querySelector('template.qp-agrid-tpl'); stu.querySelectorAll('.qp-agrid, .qp-page .qp-mark.x, .qp-zone').forEach(function(e){ e.remove(); });
+      if (gS) { var g1 = gridEl(stu); area.style.height = (area.clientHeight - mmPx(area) * (parseFloat(g1.dataset.h) + (g1.classList.contains('zone') ? parseFloat(g1.dataset.strip) : 0) + 3)) + 'px'; area.dataset.cut = '1'; placeGrid(stu, stu.querySelector('.qp-first'), g1); }
       blocks.forEach(function(b){ area.appendChild(b); }); return area.scrollHeight > area.clientHeight + 0.5 ? 2 : 1; }
     var gT = stu.querySelector('template.qp-agrid-tpl');
     function newPage(){ var holder = document.createElement('div'); holder.innerHTML = stu.querySelector('template.qp-next-tpl').innerHTML; var pg = holder.firstElementChild; last.after(pg); last = pg; pages++; area = pg.querySelector('.qp-qarea'); area.style.setProperty('--qfs', fs + 'pt'); area.style.setProperty('--ofs', (fs - 0.4) + 'pt'); return pg; }
-    stu.querySelectorAll('.qp-agrid, .qp-page .qp-mark.x').forEach(function(e){ e.remove(); });
+    stu.querySelectorAll('.qp-agrid, .qp-page .qp-mark.x, .qp-zone').forEach(function(e){ e.remove(); });
     blocks.forEach(function(b){
       area.appendChild(b);
       if (area.scrollHeight > area.clientHeight + 0.5 && area.children.length > 1) {
@@ -628,7 +646,7 @@ const FLOW_SCRIPT = `(function(){
     if (gT) {
       // الشبكة آخر الورقة: أسفل الصفحة الأخيرة إن اتسعت، وإلا في صفحة جديدة
       var g = gridEl(stu), first = last.classList.contains('qp-first');
-      var need = (parseFloat(g.dataset.h) + (first ? 0 : parseFloat(g.dataset.strip)) + 3) * mmPx(area);
+      var need = (parseFloat(g.dataset.h) + (first && !g.classList.contains('zone') ? 0 : parseFloat(g.dataset.strip)) + 3) * mmPx(area);
       var kids = area.children, used = kids.length ? kids[kids.length - 1].offsetTop + kids[kids.length - 1].offsetHeight : 0;
       if (area.clientHeight - used < need) newPage();
       placeGrid(stu, last, g);
@@ -639,8 +657,9 @@ const FLOW_SCRIPT = `(function(){
   function gridEl(stu){ var h = document.createElement('div'); h.innerHTML = stu.querySelector('template.qp-agrid-tpl').innerHTML; return h.firstElementChild; }
   function placeGrid(stu, page, g){
     var first = page.classList.contains('qp-first');
-    g.classList.toggle('with-strip', !first); page.appendChild(g);
-    if (!first) { page.classList.add('gm'); var m = document.createElement('div'); m.innerHTML = stu.querySelector('template.qp-marks-tpl').innerHTML; Array.prototype.slice.call(m.children).forEach(function(x){ x.classList.add('x'); page.appendChild(x); }); }
+    var zone = g.classList.contains('zone');
+    g.classList.toggle('with-strip', !first || zone); page.appendChild(g);
+    if (!first || zone) { page.classList.add('gm'); var m = document.createElement('div'); m.innerHTML = stu.querySelector('template.qp-marks-tpl').innerHTML; Array.prototype.slice.call(m.children).forEach(function(x){ x.classList.add('x'); page.appendChild(x); }); }
   }
   // الضبط: حجم الخط، ارتفاع سطر المقالي، والتراص. يُجرَّب من الأوسع إلى الأضيق حتى أقل عدد صفحات
   // (الهدف ألا تتجاوز الورقة صفحتين = ورقة A3 واحدة). يُحسب لأول طالب ويُعاد استعماله لمن بعده.
@@ -675,7 +694,7 @@ const FLOW_SCRIPT = `(function(){
     all.forEach(function(stu){
       var pgs = stu.querySelectorAll('.qp-page'); if (pgs.length >= mx) return;
       var g = stu.querySelector('.qp-agrid'), lastP = pgs[pgs.length - 1];
-      stu.querySelectorAll('.qp-mark.x').forEach(function(e){ e.remove(); });
+      stu.querySelectorAll('.qp-mark.x, .qp-zone').forEach(function(e){ e.remove(); });
       for (var i = pgs.length; i < mx; i++) { var holder = document.createElement('div'); holder.innerHTML = stu.querySelector('template.qp-next-tpl').innerHTML; var pg = holder.firstElementChild; lastP.after(pg); lastP = pg; }
       placeGrid(stu, lastP, g);
     });
@@ -2036,8 +2055,11 @@ function ldProblems(ldp) {
   return bad ? `نموذج صعوبات التعلم: يوجد ${bad} ${bad === 1 ? 'سؤال ناقص' : 'أسئلة ناقصة'} - أكملها أو احذفها قبل الطباعة` : null;
 }
 
+// كل طباعة جديدة للشبكة المتكيفة تكون بمنطقة التصحيح (تُحفظ مع الورقة عند الطباعة الفعلية)
+const useZone = p => { if (p && isAuto(p)) p.settings.zone = true; };
 async function printStudents(previewOnly, auto = '') {
   toMain();
+  useZone(cur);
   const msg = $('qp-pr-msg');
   const prob = readyProblems() || ldProblems(ldPaperOf(cur));
   if (prob) { msg.textContent = prob; msg.className = 'qp-status warn'; return; }
@@ -2080,6 +2102,7 @@ async function printStudents(previewOnly, auto = '') {
 
 async function printKey(ld = false, auto = '') {
   toMain();
+  useZone(cur);
   const msg = $('qp-pr-msg');
   const pp = ld ? ldPaperOf(cur) : cur;
   const prob = ld ? ldProblems(pp) : readyProblems();
@@ -2090,3 +2113,4 @@ async function printKey(ld = false, auto = '') {
   await ensureMathPrint().catch(() => {});
   openPrintWindow(win, `${cur.title} — نسخة المعلم${ld ? ' (نموذج صعوبات التعلم)' : ''}`, [studentBundle(pp, identityPerm(pp), null, { key: true })], `نسخة المعلم${ld ? ' لنموذج صعوبات التعلم' : ''} بالترتيب الأصلي والإجابات مظللة`, scope.layout, FS[fmtOf(cur).size], auto);
 }
+
