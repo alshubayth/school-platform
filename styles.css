@@ -6292,3 +6292,18 @@ body.xl-lock{ overflow:hidden; }
 .er-res-print{ border:1.5px solid #CFDDF1; background:#F3F7FD; color:#2C4A7C; font-family:inherit; font-weight:800; font-size:13px; border-radius:10px; padding:7px 12px; cursor:pointer; width:auto; height:auto; margin:0 0 0 8px; flex-shrink:0; white-space:nowrap; }
 .er-res-print:hover{ background:#E6F1FB; }
 .er-res-print.one{ padding:3px 8px; font-size:12px; margin:0 8px 0 0; }
+.px-days{ display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px; }
+.px-day{ width:auto; height:auto; margin:0; display:grid; gap:1px; text-align:center; font-family:inherit; background:#fff; border:1.5px solid #D8E0EC; border-radius:12px; padding:6px 12px; cursor:pointer; color:#13254A; }
+.px-day b{ font-size:12.5px; } .px-day small{ font-size:10.5px; color:var(--slate); }
+.px-day.on{ background:#13254A; border-color:#13254A; color:#fff; } .px-day.on small{ color:#C9D4E8; }
+.px-day.all{ border-style:dashed; }
+.px-mx-wrap.day .px-mx th, .px-mx-wrap.day .px-mx td{ min-width:180px; }
+.px-mx-wrap.day .px-mx tbody th{ min-width:110px; }
+.px-free{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-top:12px; }
+.px-free-col{ border:1.5px solid #CFE7DC; background:#F5FBF8; border-radius:12px; padding:8px 10px; }
+.px-free-h{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; } .px-free-h b{ font-size:12.5px; color:#085041; } .px-free-h span{ font-size:11px; font-weight:800; background:#0F6E56; color:#fff; border-radius:20px; padding:1px 8px; }
+.px-free-l{ display:flex; flex-wrap:wrap; gap:5px; } .px-free-l em{ font-size:12px; color:var(--slate); font-style:normal; }
+.px-fr{ width:auto; height:auto; margin:0; display:inline-flex; align-items:center; gap:5px; border:1px solid #BFE1D2; background:#fff; color:#13254A; border-radius:20px; padding:3px 4px 3px 9px; font-family:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.px-fr:hover{ background:#E1F5EE; } .px-fr i{ font-style:normal; font-size:10.5px; background:#EEF2F8; color:#2C4A7C; border-radius:10px; padding:0 6px; }
+.px-free-n{ grid-column:1/-1; margin:0; font-size:11.5px; color:var(--slate); }
+.px-pop-n{ display:block; font-size:11.5px; color:#0F6E56; margin:4px 0; }

@@ -86,23 +86,43 @@ function sesRow(s, i) {
     <button type="button" class="px-del" data-del="${i}" aria-label="حذف الجلسة">✕</button></div>`;
 }
 
+// عرض الجدول: يوم محدد (افتراضيًا اليوم إن كان من أيام الاختبار، وإلا أول يوم) أو كل الأيام
+let VIEW = null;
+const daysOf = () => [...new Set(S.sessions.map(s => s.exam_date))].sort();
+function viewSessions() {
+  const days = daysOf();
+  if (VIEW !== 'all' && !days.includes(VIEW)) VIEW = days.includes(todayISO()) ? todayISO() : (days[0] || 'all');
+  return VIEW === 'all' ? S.sessions : S.sessions.filter(s => s.exam_date === VIEW);
+}
+// المعلمون غير المكلّفين في جلسة (لا ملاحظة ولا احتياط) وغير المستثنين
+function freeIn(sid) {
+  const busy = new Set(S.proctors.filter(x => x.session_id === sid).map(x => x.profile_id));
+  const sups = new Set((S.cfg.zones || []).map(z => z.sup));
+  return S.staff.filter(x => !busy.has(x.id) && !S.cfg.excluded.includes(x.id) && !sups.has(x.id));
+}
 function matrixHtml() {
-  const sl = slots(), ld = loadCount();
+  const sl = slots(), ld = loadCount(), ses = viewSessions(), days = daysOf();
   const cell = (s, c) => {
     const xs = S.proctors.filter(x => x.session_id === s.id && x.role === 'main' && x.is_special === c.special && (c.special || x.committee_number === c.committee));
     return `<td><button type="button" class="px-cell${xs.length < S.cfg.per ? ' miss' : ''}" data-s="${s.id}" data-c="${c.special ? 'sp' : c.committee}">${xs.map(x => esc(shortName(nameOf(x.profile_id)))).join('<br>') || 'بلا ملاحظ'}</button></td>`;
   };
   const counts = [...ld.entries()].sort((a, b) => b[1] - a[1]);
   const mx = counts.length ? counts[0][1] : 0, mn = S.staff.filter(x => !S.cfg.excluded.includes(x.id)).reduce((m, x) => Math.min(m, ld.get(x.id) || 0), Infinity);
+  const dayChip = d => { const n = S.sessions.filter(s => s.exam_date === d).length; return `<button type="button" class="px-day${VIEW === d ? ' on' : ''}" data-day="${d}"><b>${esc(dayTxt(d))}</b><small>${n > 1 ? 'فترتان' : 'فترة واحدة'}${d === todayISO() ? ' · اليوم' : ''}</small></button>`; };
+  const oneDay = VIEW !== 'all';
   return `<div class="form-card px-card">
-    <div class="px-h"><div><h5 class="ex-sub" style="margin:0">جدول الملاحظة</h5><p>المس أي خانة لتغيير الملاحظ يدويًا. أقل نصاب ${mn === Infinity ? 0 : mn} وأعلاه ${mx} (الاحتياط بنصف).</p></div>
-      <div class="px-prints"><button type="button" class="btn-secondary" id="px-print" style="width:auto;padding:8px 14px">طباعة الجدول</button><button type="button" class="btn-secondary" id="px-print-t" style="width:auto;padding:8px 14px">بطاقات الملاحظين</button></div></div>
-    <div class="px-mx-wrap"><table class="px-mx"><thead><tr><th>اللجنة</th>${S.sessions.map(s => `<th>${esc(dayTxt(s.exam_date))}<small>الفترة ${SLOT(s.slot)}</small></th>`).join('')}</tr></thead>
-      <tbody>${sl.map(c => `<tr><th>${comLabel(c.committee, c.special)}<small>${esc(c.special ? '' : S.locs.get(c.committee) || '')}</small></th>${S.sessions.map(s => cell(s, c)).join('')}</tr>`).join('')}
-      <tr class="px-res-row"><th>الاحتياط</th>${S.sessions.map(s => `<td>${S.proctors.filter(x => x.session_id === s.id && x.role === 'reserve').map(x => `<button type="button" class="px-rs" data-rid="${x.id}">${esc(shortName(nameOf(x.profile_id)))}</button>`).join('')}<button type="button" class="px-rs add" data-radd="${s.id}">+</button></td>`).join('')}</tr></tbody></table></div>
+    <div class="px-h"><div><h5 class="ex-sub" style="margin:0">جدول الملاحظة</h5><p>اختر اليوم، والمس أي خانة لتغيير الملاحظ. أقل نصاب ${mn === Infinity ? 0 : mn} وأعلاه ${mx} (الاحتياط بنصف).</p></div>
+      <div class="px-prints"><button type="button" class="btn-secondary" id="px-print" style="width:auto;padding:8px 14px">${oneDay ? 'طباعة جدول اليوم' : 'طباعة الجدول'}</button><button type="button" class="btn-secondary" id="px-print-t" style="width:auto;padding:8px 14px">بطاقات الملاحظين</button></div></div>
+    <div class="px-days">${days.map(dayChip).join('')}<button type="button" class="px-day all${VIEW === 'all' ? ' on' : ''}" data-day="all"><b>كل الأيام</b><small>${S.sessions.length} جلسة</small></button></div>
+    <div class="px-mx-wrap${oneDay ? ' day' : ''}"><table class="px-mx"><thead><tr><th>اللجنة</th>${ses.map(s => `<th>${oneDay ? `الفترة ${SLOT(s.slot)}` : esc(dayTxt(s.exam_date))}<small>${oneDay ? esc(subjLine(s)) : 'الفترة ' + SLOT(s.slot)}</small></th>`).join('')}</tr></thead>
+      <tbody>${sl.map(c => `<tr><th>${comLabel(c.committee, c.special)}<small>${esc(c.special ? '' : S.locs.get(c.committee) || '')}</small></th>${ses.map(s => cell(s, c)).join('')}</tr>`).join('')}
+      <tr class="px-res-row"><th>الاحتياط</th>${ses.map(s => `<td>${S.proctors.filter(x => x.session_id === s.id && x.role === 'reserve').map(x => `<button type="button" class="px-rs" data-rid="${x.id}">${esc(shortName(nameOf(x.profile_id)))}</button>`).join('')}<button type="button" class="px-rs add" data-radd="${s.id}">+</button></td>`).join('')}</tr></tbody></table></div>
+    ${oneDay ? `<div class="px-free">${ses.map(s => { const fr = freeIn(s.id).sort((a, b) => (ld.get(a.id) || 0) - (ld.get(b.id) || 0)); return `<div class="px-free-col"><div class="px-free-h"><b>المتاحون في الفترة ${SLOT(s.slot)}</b><span>${fr.length}</span></div><div class="px-free-l">${fr.map(x => `<button type="button" class="px-fr" data-fs="${s.id}" data-fp="${x.id}" title="إضافته احتياطًا في هذه الفترة">${esc(shortName(x.full_name))}<i>${ld.get(x.id) || 0}</i></button>`).join('') || '<em>لا يوجد معلم متاح</em>'}</div></div>`; }).join('')}<p class="px-free-n">الرقم بجانب الاسم نصابه في الفترة كلها. المس اسمًا لإضافته احتياطًا، أو المس خانة اللجنة لاستبدال ملاحظها بأحد المتاحين.</p></div>` : ''}
     <details class="px-load"><summary>نصاب كل معلم</summary><div>${S.staff.filter(x => !S.cfg.excluded.includes(x.id)).sort((a, b) => (ld.get(b.id) || 0) - (ld.get(a.id) || 0)).map(x => `<span>${esc(shortName(x.full_name))} <b>${ld.get(x.id) || 0}</b></span>`).join('')}</div></details>
   </div>`;
 }
+// مواد الجلسة مختصرة: «أول: العلوم · ثاني: …»
+function subjLine(s) { const sj = s.subjects || {}; return GR.filter(g => sj[g]).map(g => `${GSHORT[g]}: ${sj[g]}`).join(' · '); }
 
 function readSessions(box) {
   return [...box.querySelectorAll('.px-ses-r')].map(r => {
@@ -186,6 +206,12 @@ function bindStep(box) {
   });
   box.querySelectorAll('[data-radd]').forEach(b => b.onclick = () => pickProctor(box, b, true));
   $('px-print').onclick = printMatrix;
+  box.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { VIEW = b.dataset.day; drawStep(box); });
+  box.querySelectorAll('[data-fp]').forEach(b => b.onclick = async () => {
+    const { error } = await writeWithSchool(extra => sb.from('exam_proctors').insert({ period_id: P.id, session_id: b.dataset.fs, committee_number: null, is_special: false, role: 'reserve', profile_id: b.dataset.fp, ...extra }));
+    if (error) { alert('تعذّر الإضافة: ' + error.message); return; }
+    await loadAll(P); drawStep(box);
+  });
   $('px-print-t').onclick = printCards;
 }
 
@@ -255,12 +281,13 @@ function pickProctor(box, btn, reserve = false) {
   const inSes = new Set(S.proctors.filter(x => x.session_id === sid).map(x => x.profile_id));
   const cur = reserve ? [] : S.proctors.filter(x => x.session_id === sid && x.role === 'main' && x.is_special === special && (special || x.committee_number === committee));
   const ld = loadCount();
-  const free = S.staff.filter(x => !inSes.has(x.id) && !S.cfg.excluded.includes(x.id)).sort((a, b) => (ld.get(a.id) || 0) - (ld.get(b.id) || 0));
+  const supIds = new Set((S.cfg.zones || []).map(z => z.sup));
+  const free = S.staff.filter(x => !inSes.has(x.id) && !S.cfg.excluded.includes(x.id) && !supIds.has(x.id)).sort((a, b) => (ld.get(a.id) || 0) - (ld.get(b.id) || 0));
   const pop = document.createElement('div');
   pop.className = 'px-pop';
   pop.innerHTML = `<b>${reserve ? 'إضافة احتياط' : comLabel(committee, special)}</b>
     ${cur.map(x => `<div class="px-pop-cur"><span>${esc(nameOf(x.profile_id))}</span><button type="button" data-rm="${x.id}">إزالة</button></div>`).join('')}
-    <select id="px-pop-sel"><option value="">${reserve || !cur.length ? 'اختر معلمًا' : 'استبدال بـ...'}</option>${free.map(x => `<option value="${x.id}">${esc(x.full_name)} (${ld.get(x.id) || 0})</option>`).join('')}</select>
+    <small class="px-pop-n">المتاحون في هذه الفترة: ${free.length}</small><select id="px-pop-sel"><option value="">${reserve || !cur.length ? 'اختر معلمًا' : 'استبدال بـ...'}</option>${free.map(x => `<option value="${x.id}">${esc(x.full_name)} (${ld.get(x.id) || 0})</option>`).join('')}</select>
     <div class="px-pop-act"><button type="button" class="btn-primary" id="px-pop-ok" style="width:auto;padding:7px 14px">حفظ</button><button type="button" class="btn-secondary" id="px-pop-x" style="width:auto;padding:7px 14px">إلغاء</button></div>`;
   document.body.appendChild(pop);
   const r = btn.getBoundingClientRect();
@@ -293,7 +320,11 @@ function openPrint(title, body, landscape = true) {
   w.document.close(); setTimeout(() => w.print(), 300);
 }
 function printMatrix() {
-  const sl = slots();
+  const sl = slots(), all = S.sessions, ses = viewSessions();
+  S.sessions = ses;
+  try { printMatrixOf(sl); } finally { S.sessions = all; }
+}
+function printMatrixOf(sl) {
   const body = `<h1>جدول الملاحظة · ${esc(P.name)}</h1><p class="sub">${esc([printOrgName ? printOrgName() : '', P.academic_year, P.semester].filter(Boolean).join(' · '))}</p>
     <table><thead><tr><th>اللجنة</th>${S.sessions.map(s => `<th>${esc(dayTxt(s.exam_date))}<small>الفترة ${SLOT(s.slot)}</small></th>`).join('')}</tr></thead><tbody>
     ${sl.map(c => `<tr><th>${comLabel(c.committee, c.special)}<small>${esc(c.special ? '' : S.locs.get(c.committee) || '')}</small></th>${S.sessions.map(s => `<td>${S.proctors.filter(x => x.session_id === s.id && x.role === 'main' && x.is_special === c.special && (c.special || x.committee_number === c.committee)).map(x => esc(shortName(nameOf(x.profile_id)))).join('<br>')}</td>`).join('')}</tr>`).join('')}
