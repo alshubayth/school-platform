@@ -5,8 +5,8 @@ const GR = ['first_intermediate', 'second_intermediate', 'third_intermediate'];
 const GSHORT = { first_intermediate: 'أول', second_intermediate: 'ثاني', third_intermediate: 'ثالث' };
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function seatLayout(rows, cols = 5) {
-  const C = Math.max(1, Math.min(12, cols || 5));
+export function seatLayout(rows, cols = 6) {
+  const C = Math.max(1, Math.min(12, cols || 6));
   const pools = new Map();
   rows.slice().sort((a, b) => (a.seat_number || 0) - (b.seat_number || 0)).forEach(r => {
     const g = (r.students && r.students.grade_level) || 'x';
@@ -47,9 +47,12 @@ export function seatMapInner({ title, location, rows, cols, year = '', semester 
   return `<section class="sm-page">
     <header class="sm-head"><div><h1>${esc(title)}</h1><p>${esc([location, year, semester].filter(Boolean).join(' · '))}</p></div>
       <div class="sm-leg">${GR.map((g, i) => byG[i] ? `<span class="g${i + 1}">${GSHORT[g]} متوسط: ${byG[i]}</span>` : '').join('')}<span class="tot">المجموع: ${rows.length}</span></div></header>
-    <div class="sm-board">السبورة</div>
-    <div class="sm-grid" style="grid-template-columns:repeat(${C},1fr)">${grid.map(row => row.map(deskHtml).join('')).join('')}</div>
-    <footer class="sm-foot"><span>الملاحظ: ____________________</span><span>الباب</span></footer>
+    <div class="sm-room">
+      <div class="sm-board">السبورة</div>
+      <div class="sm-door">الباب</div>
+      <div class="sm-grid" style="grid-template-columns:repeat(${C},1fr)">${grid.map(row => row.map(deskHtml).join('')).join('')}</div>
+    </div>
+    <footer class="sm-foot"><span>الملاحظ: ____________________</span><span>التوقيع: ____________</span></footer>
   </section>`;
 }
 
@@ -62,7 +65,9 @@ export const SEAT_PRINT_CSS = `
   .sm-head h1{ margin:0; font-size:22px; } .sm-head p{ margin:2px 0 0; font-size:12px; color:#4A5872; }
   .sm-leg{ display:flex; gap:6px; flex-wrap:wrap; font-size:11px; font-weight:700; }
   .sm-leg span{ padding:3px 9px; border-radius:99px; border:1px solid #CBD3E1; } .sm-leg .tot{ background:#13254A; color:#fff; border-color:#13254A; }
-  .sm-board{ margin:8px auto 10px; width:45%; text-align:center; font-weight:800; font-size:12px; letter-spacing:2px; padding:5px; border-radius:6px; background:#13254A; color:#fff; }
+  .sm-room{ position:relative; margin-top:8px; border:2px solid #13254A; border-radius:8px; padding:0 44px 10px 10px; }
+  .sm-door{ position:absolute; right:-2px; top:-2px; width:40px; height:96px; background:#FAEEDA; border:2px solid #854F0B; border-radius:0 8px 0 4px; color:#633806; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1.2; text-align:center; }
+  .sm-board{ margin:-2px auto 12px; width:45%; text-align:center; font-weight:800; font-size:12px; letter-spacing:2px; padding:5px; border-radius:0 0 6px 6px; background:#13254A; color:#fff; }
   .sm-grid{ display:grid; gap:6px; direction:rtl; }
   .sm-desk{ border:1.5px solid #13254A; border-radius:8px; padding:5px 6px 4px; min-height:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; position:relative; }
   .sm-desk.empty{ border-style:dashed; border-color:#CBD3E1; }

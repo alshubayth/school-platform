@@ -335,8 +335,8 @@ async function refreshCommitteeLocations() {
       return `<div class="exl-row"><b>لجنة ${i}</b>
         <input type="text" class="exam-location-input" data-committee="${i}" placeholder="مثال: الفصل 101" value="${escHtml(r.location || '')}" />
         <input type="number" class="exam-cap-input" data-committee="${i}" min="1" max="200" placeholder="تلقائي" value="${r.capacity ?? ''}" />
-        <input type="number" class="exam-cols-input" data-committee="${i}" min="1" max="12" placeholder="5" value="${r.cols ?? ''}" /></div>`; }).join('') +
-    `<div class="exl-tools"><label>تعبئة سعة كل اللجان: <input type="number" id="exl-fill-cap" min="1" max="200" placeholder="مثال: 34"></label><label>أعمدة كل اللجان: <input type="number" id="exl-fill-cols" min="1" max="12" placeholder="5"></label><button type="button" class="text-action-btn" id="exl-fill">تطبيق على الكل</button></div>
+        <input type="number" class="exam-cols-input" data-committee="${i}" min="1" max="12" placeholder="6" value="${r.cols ?? ''}" /></div>`; }).join('') +
+    `<div class="exl-tools"><label>تعبئة سعة كل اللجان: <input type="number" id="exl-fill-cap" min="1" max="200" placeholder="مثال: 34"></label><label>أعمدة كل اللجان: <input type="number" id="exl-fill-cols" min="1" max="12" placeholder="6"></label><button type="button" class="text-action-btn" id="exl-fill">تطبيق على الكل</button></div>
     <div class="exl-sum" id="exl-sum"></div>`;
   const sum = () => {
     const caps = [...container.querySelectorAll('.exam-cap-input')].map(i => parseInt(i.value)).filter(n => n > 0);
