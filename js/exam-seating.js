@@ -36,10 +36,12 @@ export function seatLayout(rows, cols = 6) {
   return { grid, R, C, clash };
 }
 
+// طاولة وكرسي خلفها (الطالب يواجه السبورة)
 function deskHtml(cell) {
-  if (!cell) return '<div class="sm-desk empty"></div>';
+  if (!cell) return '<div class="sm-seat empty"><div class="sm-desk"><span>—</span></div><div class="sm-chair"></div></div>';
   const s = cell.row.students || {}, gi = GR.indexOf(cell.g);
-  return `<div class="sm-desk g${gi + 1}"><b>${esc(cell.row.seat_number ?? '')}</b><span>${esc(String(s.full_name || '').split(' ').slice(0, 3).join(' '))}</span><i>${GSHORT[cell.g] || ''}</i></div>`;
+  const nm = String(s.full_name || '').trim().split(/\s+/), short = nm.length > 2 ? `${nm[0]} ${nm[1]} ${nm[nm.length - 1]}` : nm.join(' ');
+  return `<div class="sm-seat g${gi + 1}"><div class="sm-desk"><i>${GSHORT[cell.g] || ''}</i><b>${esc(cell.row.seat_number ?? '')}</b><span>${esc(short)}</span></div><div class="sm-chair"></div></div>`;
 }
 
 export function seatMapInner({ title, location, rows, cols, year = '', semester = '' }) {
@@ -70,11 +72,17 @@ export const SEAT_PRINT_CSS = `
   .sm-door{ position:absolute; right:-2px; top:-2px; width:40px; height:96px; background:#FAEEDA; border:2px solid #854F0B; border-radius:0 8px 0 4px; color:#633806; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1.2; text-align:center; }
   .sm-board{ margin:-2px auto 12px; width:45%; text-align:center; font-weight:800; font-size:12px; letter-spacing:2px; padding:5px; border-radius:0 0 6px 6px; background:#13254A; color:#fff; }
   .sm-grid{ display:grid; gap:6px; direction:rtl; }
-  .sm-desk{ border:1.5px solid #13254A; border-radius:8px; padding:5px 6px 4px; min-height:54px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; position:relative; }
-  .sm-desk.empty{ border-style:dashed; border-color:#CBD3E1; }
-  .sm-desk b{ font-size:17px; line-height:1.1; } .sm-desk span{ font-size:10.5px; line-height:1.3; }
-  .sm-desk i{ position:absolute; top:3px; left:5px; font-style:normal; font-size:9px; font-weight:800; }
-  .g1{ background:#E3F4EC; } .g2{ background:#E3ECFA; } .g3{ background:#F1E6FA; }
+  .sm-grid{ column-gap:14px; row-gap:6px; }
+  .sm-seat{ display:flex; flex-direction:column; align-items:center; }
+  .sm-desk{ width:100%; min-height:50px; border:1.6px solid #13254A; border-radius:4px; background:#fff; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:9px 4px 3px; box-shadow:inset 0 -3px 0 rgba(19,37,74,.08); }
+  .sm-desk::before{ content:''; position:absolute; top:0; left:0; right:0; height:6px; border-radius:2px 2px 0 0; background:var(--gc,#CBD3E1); }
+  .sm-desk b{ font-size:16px; line-height:1.05; } .sm-desk span{ font-size:10px; line-height:1.25; margin-top:1px; }
+  .sm-desk i{ position:absolute; top:7px; left:4px; font-style:normal; font-size:8.5px; font-weight:800; color:var(--gt,#4A5872); }
+  .sm-chair{ width:44%; height:11px; margin-top:2px; border:1.4px solid var(--gt,#9AA6BA); border-top-width:3px; border-radius:2px 2px 6px 6px; background:var(--gc,#EEF1F6); }
+  .sm-seat.empty .sm-desk{ border-style:dashed; border-color:#B9C2D2; box-shadow:none; color:#B9C2D2; } .sm-seat.empty .sm-desk::before{ background:transparent; }
+  .sm-seat.empty .sm-chair{ border-style:dashed; border-color:#C9D0DC; background:transparent; }
+  .g1{ --gc:#CDEBDD; --gt:#0F6E56; } .g2{ --gc:#CFE0F7; --gt:#185FA5; } .g3{ --gc:#E4D3F5; --gt:#5B3A8E; }
+  .sm-leg .g1{ background:#E3F4EC; } .sm-leg .g2{ background:#E3ECFA; } .sm-leg .g3{ background:#F1E6FA; }
   .sm-foot{ display:flex; justify-content:space-between; margin-top:10px; font-size:13px; font-weight:700; }
 `;
 
