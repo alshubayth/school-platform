@@ -56,7 +56,8 @@ export function openReviewRoom({ D, inds, cardOf, DCOL, DOMAINS, onClose }) {
         </section>
         <aside class="rr-side">
           <div class="rr-ind" style="--dc:${DCOL[i.domain_no]}"><span class="rr-code">${esc(i.code)}</span><small>${esc(DOMAINS[i.domain_no])}</small><p>${esc(i.text)}</p>
-            <div class="rr-indst"><span class="ok">${indOk} معتمد</span><span>${indPend} بانتظار</span></div></div>
+            <div class="rr-indst"><span class="ok">${indOk} معتمد</span><span>${indPend} بانتظار</span></div>
+            ${i.guide_drive_id ? `<a class="rr-guide" href="https://drive.google.com/file/d/${encodeURIComponent(i.guide_drive_id)}/view" target="_blank" rel="noopener">📘 ما يوضع في هذا المؤشر للتميز ↗</a>` : ''}</div>
           ${e.status !== 'submitted' ? `<div class="rr-cur st-${e.status}">الحالة الحالية: ${{ approved: 'معتمد', returned: 'معاد للتعديل', excluded: 'مستبعد' }[e.status] || e.status}${e.review_note ? ` — ${esc(e.review_note)}` : ''}</div>` : ''}
           ${reqs.length ? `<div class="rr-reqs"><h4>يغطي أي شاهد مطلوب؟ <span>اختياري</span></h4>${reqs.map(t => { const n = approvedOf(i, t); return `<button type="button" class="rr-req${st.label === t ? ' on' : ''}" data-req="${esc(t)}"><i>${n ? '✓' : ''}</i><span>${esc(t)}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}</div>` : ''}
           <div class="rr-acts">

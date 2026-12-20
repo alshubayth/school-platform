@@ -6061,6 +6061,7 @@ em.ok,.cn-pill.ok{ color:#13734B; } em.no,.cn-pill.no{ color:#A0261E; } em.wait,
 .rr-code{ display:inline-block; font-weight:900; font-size:12.5px; color:#fff; background:var(--dc,#1D4580); border-radius:8px; padding:2px 9px; direction:ltr; }
 .rr-ind small{ margin-inline-start:6px; font-size:11.5px; color:var(--slate); } .rr-ind p{ margin:8px 0 6px; font-size:13.5px; line-height:1.7; font-weight:600; }
 .rr-indst{ display:flex; gap:10px; font-size:12px; color:var(--slate); } .rr-indst .ok{ color:#13734B; font-weight:800; }
+.rr-guide{ display:inline-flex; margin-top:10px; padding:6px 10px; border-radius:8px; background:#EEF4FF; color:#1E4FA8; font-size:12.5px; font-weight:700; text-decoration:none; } .rr-guide:hover{ background:#DDE8FF; }
 .rr-cur{ font-size:12.5px; font-weight:700; border-radius:12px; padding:8px 12px; background:#EEF1F6; } .rr-cur.st-approved{ background:#E4F5EC; color:#13734B; } .rr-cur.st-returned{ background:#FDF1E1; color:#8A5A00; }
 .rr-reqs{ background:#fff; border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:5px; }
 .rr-reqs h4{ margin:0 0 4px; font-size:13px; } .rr-reqs h4 span{ font-size:11px; color:var(--slate); font-weight:500; }

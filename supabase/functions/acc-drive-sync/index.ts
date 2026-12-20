@@ -42,6 +42,10 @@ async function crawl(root: string): Promise<Entry[]> {
   return out;
 }
 
+// الشاهد هو الملف الموضوع مباشرة في مجلد المؤشر («01 صفحات المؤشر …»)؛ المجلدات داخله («02 الشواهد الأصلية»، «03 صور التنفيذ»)
+// تفصيل للشاهد لا يدخل المراجعة، وملف «ما يوضع في هذا المؤشر للتميز» إرشادات تُحفظ مرجعًا للمؤشر
+const GUIDE = /ما يوضع في هذا المؤشر/;
+const directCode = (path: string[]) => { const last = path[path.length - 1] || ''; const m = last.match(/^(\d+-\d+-\d+-\d+)(?:\s|$)/); return m ? m[1] : null; };
 const codeOf = (path: string[]) => { for (let i = path.length - 1; i >= 0; i--) { const m = path[i].match(/^(\d+-\d+-\d+-\d+)(?:\s|$)/); if (m) return m[1]; } return null; };
 const archiveIdx = (path: string[]) => path.findIndex((p) => /أرشيف الصور/.test(p));
 
@@ -79,18 +83,21 @@ Deno.serve(async (req) => {
     const indBy = new Map((inds || []).map((i) => [i.code, i.id]));
 
     // الشواهد
-    const { data: existing } = await sb.from('acc_evidence').select('id, drive_id, drive_missing').eq('school_id', school).eq('kind', 'drive').not('drive_id', 'is', null);
+    const { data: existing } = await sb.from('acc_evidence').select('id, drive_id, drive_missing, status').eq('school_id', school).eq('kind', 'drive').not('drive_id', 'is', null);
     const have = new Map((existing || []).filter((e) => !String(e.drive_id).includes(':')).map((e) => [e.drive_id, e]));
     const seen = new Set<string>();
     const add: Record<string, unknown>[] = [];
     const unmatchedCodes = new Set<string>();
     const now = new Date().toISOString();
+    const guides = new Map<string, string>();
+    let details = 0;
     for (const f of files) {
       if (archiveIdx(f.path) >= 0) continue;
-      const code = codeOf(f.path);
-      if (!code) continue;
+      const code = directCode(f.path);
+      if (!code) { if (codeOf(f.path)) details++; continue; }
       const ind = indBy.get(code);
       if (!ind) { unmatchedCodes.add(code); continue; }
+      if (GUIDE.test(f.name)) { guides.set(ind, f.id); continue; }
       seen.add(f.id);
       if (have.has(f.id)) continue;
       add.push({ school_id: school, indicator_id: ind, kind: 'drive', status: 'submitted', drive_id: f.id, file_name: f.name,
@@ -101,7 +108,8 @@ Deno.serve(async (req) => {
       const { error } = await sb.from('acc_evidence').insert(add.slice(i, i + 400));
       if (error) return json({ error: 'تعذر حفظ الشواهد: ' + error.message }, 500);
     }
-    const gone = [...have.values()].filter((e) => !seen.has(e.drive_id) && !e.drive_missing).map((e) => e.id);
+    for (const [ind, gid] of guides) await sb.from('acc_indicators').update({ guide_drive_id: gid }).eq('id', ind);
+    const gone = [...have.values()].filter((e) => !seen.has(e.drive_id) && !e.drive_missing && e.status !== 'excluded').map((e) => e.id);
     const back = [...have.values()].filter((e) => seen.has(e.drive_id) && e.drive_missing).map((e) => e.id);
     if (gone.length) await sb.from('acc_evidence').update({ drive_missing: true }).in('id', gone);
     if (back.length) await sb.from('acc_evidence').update({ drive_missing: false }).in('id', back);
@@ -123,7 +131,7 @@ Deno.serve(async (req) => {
     if (mBack.length) await sb.from('acc_media').update({ missing: false }).in('id', mBack);
 
     const stats = { folders: all.filter((e) => e.folder).length, files: files.length, evidence_total: seen.size, evidence_added: add.length,
-      evidence_missing: gone.length, media_total: media.length, media_added: mAdd.length, unmatched: [...unmatchedCodes], at: now };
+      evidence_missing: gone.length, details_skipped: details, guides: guides.size, media_total: media.length, media_added: mAdd.length, unmatched: [...unmatchedCodes], at: now };
     await sb.from('acc_settings').upsert({ school_id: school, drive_folder: folder, drive_synced_at: now, drive_stats: stats }, { onConflict: 'school_id' });
     return json(stats);
   } catch (e) {
