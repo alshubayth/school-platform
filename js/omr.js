@@ -412,18 +412,26 @@ function bubbleDark(g, H, x, y, b) {
 // مستوى الدائرة الفارغة: وسيط أفتح دائرة في كل سطر. (وسيط كل الدوائر يفشل حين تكون نصف الدوائر مظللة،
 // كما في أسئلة الخيارين: نموذج صعوبات التعلم والصح والخطأ)
 const emptyLevel = groups => (groups.length ? percentile(groups.map(g => Math.min(...g)), 0.5) : 0.1);
-function classify(groups, choicesOf) {
+/* حد التظليل يُستنتج من الورقة نفسها: الرصاص الخفيف فوق حرف مطبوع قد لا يتجاوز ٠٫٢٥،
+ * والدائرة الفارغة (بحرفها) حول ٠٫١ — فالحد بين أعلى الفارغ وأغلب المظلل، لا رقم ثابت مرتفع */
+function fillThreshold(groups) {
+  if (!groups.length) return 0.2;
   const base = emptyLevel(groups);
   const maxes = groups.map(g => Math.max(...g));
-  const filledLvl = Math.max(base + 0.25, percentile(maxes, 0.8));
-  const T = base + Math.max(0.16, (filledLvl - base) * 0.42);
+  const rest = groups.flatMap(g => { const i = g.indexOf(Math.max(...g)); return g.filter((_, k) => k !== i); });
+  const emptyHi = rest.length ? percentile(rest, 0.9) : base;
+  const filledLvl = percentile(maxes, 0.8);
+  return Math.max(base + 0.09, emptyHi + 0.04, base + (filledLvl - base) * 0.4);
+}
+function classify(groups, choicesOf) {
+  const T = fillThreshold(groups);
   return groups.map((d, qi) => {
     const order = d.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
     const [m1, i1] = order[0], m2 = order[1] ? order[1][0] : 0;
     let ans, unsure = false;
-    if (m1 < T) { ans = -1; unsure = m1 > T - 0.08; }
-    else if (m2 >= T && m2 > m1 * 0.62) { ans = -2; unsure = m2 < T + 0.08; }
-    else { ans = i1; unsure = m1 < T + 0.07 || m2 > T - 0.06; }
+    if (m1 < T) { ans = -1; unsure = m1 > T - 0.04; }
+    else if (m2 >= T && m2 > m1 * 0.62) { ans = -2; unsure = m2 < T + 0.05; }
+    else { ans = i1; unsure = m1 < T + 0.04 || m2 > T - 0.04; }
     return { ans, unsure, choices: choicesOf ? choicesOf(qi) : d.length };
   }).map((r, i) => ({ ...r, dark: groups[i] }));
 }
@@ -463,7 +471,7 @@ export function readSheet(gFull, geo, loc, ox = 0) {
     const r = refineOffset(gFull, H, pts, b / 2);
     const d = pts.map(([x, y]) => bubbleDark(gFull, H, x + r.dx, y + r.dy, b));
     const order = d.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]);
-    const T = base + 0.22;
+    const T = base + 0.15;
     if (order[0][0] < T) return { idx: -1, dark: d, offset: [r.dx, r.dy] };
     if (order[1] && order[1][0] >= T && order[1][0] > order[0][0] * 0.62) return { idx: -2, dark: d, offset: [r.dx, r.dy] };
     return { idx: order[0][1], dark: d, offset: [r.dx, r.dy], unsure: order[0][0] < T + 0.08 };

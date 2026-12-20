@@ -80,9 +80,13 @@ function zoneMarksHtml(paper, n) {
   const g = autoGeom(n, slotsOf(paper), totalsOf(paper).essay);
   const stripTop = P.h - GA.bottom - g.h - stripHOf(paper);
   const top = Math.max(P.markInset, stripTop - 2.5 - P.mark), bot = P.h - P.markInset - P.mark;
+  // الإطار يمر بين المربعات ولا يلمسها (لو قطعها تنقسم المربع لأجزاء ولا يُتعرَّف عليه)
+  const gap = 1.5, x0 = P.markInset + P.mark + gap, y0 = top + P.mark / 2, x1 = P.w - P.markInset - P.mark - gap, y1 = bot + P.mark / 2;
+  const L = (l, t, w, h) => `<div class="qp-zone" style="left:${mm(l)}; top:${mm(t)}; width:${mm(w)}; height:${mm(h)};"></div>`;
   return [[P.markInset, top], [P.w - P.markInset - P.mark, top], [P.markInset, bot], [P.w - P.markInset - P.mark, bot]]
     .map(([x, y]) => `<div class="qp-mark" style="left:${mm(x)}; top:${mm(y)}; width:${mm(P.mark)}; height:${mm(P.mark)};"></div>`).join('')
-    + `<div class="qp-zone" style="left:${mm(P.markInset + P.mark / 2)}; top:${mm(top + P.mark / 2)}; width:${mm(P.w - 2 * P.markInset - P.mark)}; height:${mm(bot - top)};"></div>`;
+    + L(x0, y0, x1 - x0, 0) + L(x0, y1, x1 - x0, 0)
+    + L(P.markInset + P.mark / 2, top + P.mark + gap, 0, bot - top - P.mark - 2 * gap) + L(P.w - P.markInset - P.mark / 2, top + P.mark + gap, 0, bot - top - P.mark - 2 * gap);
 }
 const capOf = paper => (isAuto(paper) ? CAP_AUTO : CAP);
 const maxOptsOf = paper => (isAuto(paper) ? SLOTS_AUTO : SLOTS);
@@ -291,7 +295,7 @@ const PAPER_STYLES = `
   .qp-page:last-child { page-break-after:auto; break-after:auto; }
   .qp-abs { position:absolute; }
   .qp-mark { position:absolute; background:#000; }
-  .qp-zone { position:absolute; border:0.3mm dashed #9aa6b8; border-radius:1mm; pointer-events:none; }
+  .qp-zone { position:absolute; border-top:0.3mm dashed #9aa6b8; border-left:0.3mm dashed #9aa6b8; pointer-events:none; }
   .qp-title { position:absolute; text-align:center; display:flex; flex-direction:column; justify-content:center; line-height:1.4; }
   .qp-title b { font-size:15pt; font-weight:900; }
   .qp-title span { font-size:9pt; color:#3c4a60; font-weight:700; }
