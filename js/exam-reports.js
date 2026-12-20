@@ -590,6 +590,7 @@ export function examTitle(subject, grade, type) {
   const sj = canonSubject(subject), g = canonGrade(grade);
   if (!sj) return '';
   if (sj === 'نافس' || type === 'nafes') return `اختبار نافس${sj && sj !== 'نافس' ? ' - ' + sj : ''}${g ? ' - ' + g : ''}`;
+  if (type === 'simulator') return `اختبار المحاكي - ${sj}${g ? ' - ' + g : ''}`;
   const t = type === 'periodic' ? ' الفتري' : type === 'diagnostic' ? ' التشخيصي' : '';
   return `اختبار ${sj}${t}${g ? ' - ' + g : ''}`;
 }
@@ -731,7 +732,7 @@ function reportCardHtml(r, i) {
         <span class="erc-main">
           <b>${esc(r.title)}</b>
           <span>${meta || '&nbsp;'}</span>
-          <span class="erc-chips">${isTeacherView() && r.created_by !== currentUserId && r.source !== 'camera' ? '<i class="erc-shared">من الإدارة</i>' : ''}${r.exam_type === 'periodic' ? '<i class="erc-periodic">فتري</i>' : r.exam_type === 'nafes' ? '<i class="erc-nafes">نافس</i>' : '<i>تشخيصي</i>'}${r.source === 'camera' ? '<i class="erc-cam">📷 بالجوال</i>' : ''}${r.students_count != null ? `<i>${r.students_count} طالب</i>` : ''}${r.item_count != null ? `<i>${r.item_count} سؤال</i>` : ''}${r.created_at ? `<i>${dateTxt(r.created_at)}</i>` : ''}</span>
+          <span class="erc-chips">${isTeacherView() && r.created_by !== currentUserId && r.source !== 'camera' ? '<i class="erc-shared">من الإدارة</i>' : ''}${r.exam_type === 'periodic' ? '<i class="erc-periodic">فتري</i>' : r.exam_type === 'nafes' ? '<i class="erc-nafes">نافس</i>' : r.exam_type === 'simulator' ? '<i class="erc-sim">المحاكي</i>' : '<i>تشخيصي</i>'}${r.source === 'camera' ? '<i class="erc-cam">📷 بالجوال</i>' : ''}${r.students_count != null ? `<i>${r.students_count} طالب</i>` : ''}${r.item_count != null ? `<i>${r.item_count} سؤال</i>` : ''}${r.created_at ? `<i>${dateTxt(r.created_at)}</i>` : ''}</span>
           ${r.exam_type === 'periodic' || r.source !== 'camera' ? `<span class="erc-actions">${r.exam_type === 'periodic' ? `<button type="button" class="erc-act er-export-btn" data-rid="${r.id}">⬇ تصدير النتائج</button><button type="button" class="erc-act er-results-btn" data-rid="${r.id}">استعراض النتائج</button><button type="button" class="erc-act er-absence-btn" data-rid="${r.id}">الغياب</button>` : ''}${r.source !== 'camera' ? `<button type="button" class="erc-act er-addsheet-btn" data-rid="${r.id}">➕ ورقة طالب</button>` : ''}</span>` : ''}
         </span>
         ${!isTeacherView() || (r.created_by === currentUserId && r.source !== 'camera') ? `<button type="button" class="er-delete-btn" data-id="${r.id}" title="حذف التقرير" aria-label="حذف التقرير">✕</button>` : ''}
@@ -758,7 +759,7 @@ function renderFilterBar() {
     staff ? svc('erf-audit', 't-green', '<path d="M12 3l7 3v5.5c0 4.3-2.9 7.8-7 9.500-4.100-1.700-7-5.200-7-9.500V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>', 'التحقق من الدرجات', 'إعادة الحساب والمطابقة') : '',
   ].join('');
   fb.innerHTML = `${services ? `<div class="er-svc" aria-label="خدمات وتقارير">${services}</div>` : ''}
-  <div class="er-types" role="tablist" aria-label="نوع الاختبار">${[['', 'كل الاختبارات', erListData.length], ['diagnostic', 'تشخيصي', cnt('diagnostic')], ['periodic', 'فتري', cnt('periodic')], ['nafes', 'نافس', cnt('nafes')]].filter(([k, , n]) => !k || n).map(([k, t, n]) => `<button type="button" role="tab" data-type="${k}" class="${erFilt.type === k ? 'on' : ''} ty-${k || 'all'}">${t}<i>${n}</i></button>`).join('')}</div>
+  <div class="er-types" role="tablist" aria-label="نوع الاختبار">${[['', 'كل الاختبارات', erListData.length], ['diagnostic', 'تشخيصي', cnt('diagnostic')], ['periodic', 'فتري', cnt('periodic')], ['simulator', 'المحاكي', cnt('simulator')], ['nafes', 'نافس', cnt('nafes')]].filter(([k, , n]) => !k || n).map(([k, t, n]) => `<button type="button" role="tab" data-type="${k}" class="${erFilt.type === k ? 'on' : ''} ty-${k || 'all'}">${t}<i>${n}</i></button>`).join('')}</div>
   <div class="er-filt">
     <input type="search" id="erf-q" placeholder="ابحث بعنوان الاختبار..." value="${esc(erFilt.q)}" autocomplete="off" />
     <select id="erf-subject" aria-label="المادة">${opt('', 'كل المواد', erFilt.subject)}${subjects.map(x => opt(x, x, erFilt.subject)).join('')}</select>

@@ -3753,6 +3753,7 @@ body.omr-noscroll{ overflow:hidden; }
 .as-qn.pick:hover{ background:#EEF2F8; } .as-qn.sel{ background:#DCE8F8; color:#1D4E89; }
 .as-qdot{ position:absolute; bottom:-3px; left:50%; transform:translateX(-50%); width:12px; height:3px; border-radius:2px; background:#E3C3A3; }
 .erc-chips i.erc-nafes{ background:#EAF1FC; color:#2455A4; font-weight:700; }
+.erc-chips i.erc-sim{ background:#F1ECFB; color:#5B3AA0; font-weight:700; }
 /* تحليل المهارات والعلاج */
 .sk{ display:flex; flex-direction:column; gap:12px; }
 .sk-bar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between; }
@@ -5270,7 +5271,7 @@ button.acf-box:hover{ border-color:var(--acf-blue); }
 .xh-mix{ gap:8px; }
 .xh-mix button{ border:0; border-radius:10px; padding:8px 12px; background:#EAF0FA; color:#2455A4; } .xh-mix button:first-child{ padding-inline-start:12px; }
 .xh-mix button b{ color:inherit; } .xh-mix button:hover{ text-decoration:none; filter:brightness(.97); }
-.xh-mix button.pr{ background:#FCEEE1; color:#A4501A; } .xh-mix button.nf{ background:#DFF4F0; color:#0B6E63; }
+.xh-mix button.pr{ background:#FCEEE1; color:#A4501A; } .xh-mix button.nf{ background:#DFF4F0; color:#0B6E63; } .xh-mix button.sm{ background:#F1ECFB; color:#5B3AA0; }
 .xh-final{ --c:#2455A4; --cl:#EAF0FA; } .xh-final .xh-h{ border-bottom-color:#E6EAF1; }
 @media (max-width: 760px){
   .xh{ padding:0; } .xh-hero{ padding:22px 18px; }

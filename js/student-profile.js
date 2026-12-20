@@ -10,8 +10,8 @@ import { sb, currentSchoolId, readScopedBySchool, gradeLabels, printOrgName, pri
  * ========================================================================= */
 
 const MODEL_B = 'ب';
-const TYPE_LABEL = { periodic: 'فتري', diagnostic: 'تشخيصي', final: 'نهائي', nafes: 'نافس' };
-const TYPE_PLURAL = { all: 'كل الاختبارات', periodic: 'الفترية', diagnostic: 'التشخيصية', final: 'النهائية', nafes: 'نافس' };
+const TYPE_LABEL = { periodic: 'فتري', diagnostic: 'تشخيصي', final: 'نهائي', simulator: 'المحاكي', nafes: 'نافس' };
+const TYPE_PLURAL = { all: 'كل الاختبارات', periodic: 'الفترية', diagnostic: 'التشخيصية', final: 'النهائية', simulator: 'اختبارات المحاكي', nafes: 'نافس' };
 const ITEM_TYPE = { mcq: 'اختيار من متعدد', tf: 'صح وخطأ', essay: 'مقالي' };
 const GRADE_ORDER = ['first_intermediate', 'second_intermediate', 'third_intermediate'];
 const GRADE_CODE = Object.fromEntries(Object.entries(gradeLabels).map(([k, v]) => [v, k]));

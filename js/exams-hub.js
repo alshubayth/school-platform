@@ -29,7 +29,7 @@ const I = {
   plus: ic('<path d="M12 5v14M5 12h14"/>'),
   go: ic('<path d="M15 18l-6-6 6-6"/>'),
 };
-const TYPE = { diagnostic: ['تشخيصي', 'dg'], periodic: ['فتري', 'pr'], nafes: ['نافس', 'nf'] };
+const TYPE = { diagnostic: ['تشخيصي', 'dg'], periodic: ['فتري', 'pr'], simulator: ['المحاكي', 'sm'], nafes: ['نافس', 'nf'] };
 const num = n => Number(n || 0).toLocaleString('en-US');
 const dateTxt = d => { try { return new Date(d).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long' }); } catch { return ''; } };
 const isTeacher = () => currentProfile && currentProfile.role === 'teacher';
@@ -219,7 +219,7 @@ function draw(view, D) {
           <header class="xh-h sm"><h2>آخر الاختبارات</h2><button type="button" class="xh-more" data-act="results">عرض الكل</button></header>
           <div class="xh-recent">${reps.slice(0, 6).map(r => { const [tl, tc] = TYPE[r.exam_type || 'diagnostic'] || TYPE.diagnostic; return `<button type="button" data-open="${r.id}">
             <span class="xh-rt"><b>${esc(r.title)}</b><small>${dateTxt(r.created_at)} · ${num(r.students_count)} طالبًا</small></span><span class="xh-chip ${tc}">${tl}</span></button>`; }).join('')}</div>
-          <div class="xh-mix">${['diagnostic', 'periodic', 'nafes'].filter(k => byType(k)).map(k => `<button type="button" data-type="${k}" class="${TYPE[k][1]}"><b>${byType(k)}</b>${TYPE[k][0]}</button>`).join('')}</div>
+          <div class="xh-mix">${['diagnostic', 'periodic', 'simulator', 'nafes'].filter(k => byType(k)).map(k => `<button type="button" data-type="${k}" class="${TYPE[k][1]}"><b>${byType(k)}</b>${TYPE[k][0]}</button>`).join('')}</div>
         </section>` : ''}
         ${fx.length ? `<section class="xh-card xh-final">
           <header class="xh-h sm"><h2>الاختبارات النهائية</h2></header>
