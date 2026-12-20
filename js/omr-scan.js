@@ -484,7 +484,7 @@ function drawGuide(G, hits) {
     ctx.fill(); ctx.stroke();
     if (on) { const [hx, hy] = hits[i]; ctx.fillStyle = '#2FD27A'; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, Math.PI * 2); ctx.fill(); }
   });
-  void br;
+
 }
 
 async function capture(manual) {
