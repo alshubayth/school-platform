@@ -85,6 +85,7 @@ const icons = {
   examgrade: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 12 2.5 2.5L16 9"/></svg>',
   examreports: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h5"/><path d="M8 16.5h3l1.2 2.4 1.3-4.8 1 2.4h2"/></svg>',
   admintasks: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m8 14.5 2 2 4-4.5"/></svg>',
+  exttool: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4a2 2 0 1 1 4 0v2h4a1 1 0 0 1 1 1v4h-2a2 2 0 1 0 0 4h2v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-4h2a2 2 0 1 0 0-4H5V7a1 1 0 0 1 1-1h4z"/></svg>',
   contacts: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
 };
 
@@ -97,7 +98,7 @@ export const GROUPS = [
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 3.9 1.6 4.5 4"/></svg>' },
   { key: 'exams', title: 'الاختبارات', keys: ['exam-prep', 'exam-grading', 'exam-reports', 'final-exams'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>' },
-  { key: 'admin', title: 'الإدارة', keys: ['accreditation', 'plan', 'admin-tasks', 'drop', 'budget', 'computerlab', 'schools-admin', 'more'],
+  { key: 'admin', title: 'الإدارة', keys: ['accreditation', 'plan', 'admin-tasks', 'drop', 'budget', 'computerlab', 'ext-tools', 'schools-admin', 'more'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 20V9"/></svg>' },
 ];
 
@@ -135,6 +136,7 @@ export const tiles = [
   { key: 'more',   icon: icons.more,   title: 'إضافة قسم جديد',      desc: 'خدمات مستقبلية',               roles: ['admin'], color: 'diamond-gold', group: 'extra' },
   { key: 'schools-admin', icon: icons.perms, title: 'إدارة المدارس والخدمات', desc: 'إضافة مدرسة جديدة وتفعيل خدماتها', roles: ['owner'], color: 'diamond-navy', group: 'admin' },
   { key: 'admin-tasks', icon: icons.admintasks, title: 'المهام الإدارية', desc: 'مهام كل أسبوع ومسؤول تنفيذها وحالتها', roles: ['admin','deputy'], color: 'diamond-purple', group: 'admin' },
+  { key: 'ext-tools', icon: icons.exttool, title: 'أداة مُدار', desc: 'تنزيل آخر إصدار من إضافة كروم لمنصة مدرستي ونور', roles: ['admin','deputy'], color: 'diamond-navy', group: 'admin' },
   { key: 'school-contacts', icon: icons.contacts, title: 'بيانات التواصل', desc: 'أرقام تواصل المدرسة التي تظهر لولي الأمر', roles: ['admin','deputy'], color: 'diamond-green', group: 'admin' },
   { key: 'settings', icon: icons.settings, title: 'الإعدادات', desc: 'بيانات المدرسة والطلاب والتقويم والحسابات', roles: ['admin','deputy'], color: 'diamond-navy' },
 ];
@@ -293,7 +295,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-20c';
+export const ASSET_VERSION = '2026-12-20d';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -729,7 +731,7 @@ export function isTileAllowed(t) {
   // فلترة حسب الخدمات المفعّلة لهذي المدرسة (المرحلة الأولى من دعم تعدد المدارس) - لو ما فيه
   // قائمة خدمات محمّلة (توافق خلفي، أو قبل تنفيذ SQL الترقية) نسمح بعرض كل شي زي ما هو
   // الإعدادات أساسية لكل مدرسة، ما تنطفي من قائمة الخدمات
-  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
+  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && t.key !== 'ext-tools' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
   return true;
 }
 
@@ -882,6 +884,7 @@ export function hideAllModules() {
   const achv = document.getElementById('achv-module'); if (achv) achv.classList.add('hidden');
   const dpm = document.getElementById('drop-module'); if (dpm) dpm.classList.add('hidden');
   const lpm = document.getElementById('lp-module'); if (lpm) lpm.classList.add('hidden');
+  const xtm = document.getElementById('xt-module'); if (xtm) xtm.classList.add('hidden');
   const slm = document.getElementById('sl-module'); if (slm) slm.classList.add('hidden');
   const cnm = document.getElementById('cn-module'); if (cnm) cnm.classList.add('hidden');
   const sdm = document.getElementById('sd-module'); if (sdm) sdm.classList.add('hidden');
@@ -1038,6 +1041,10 @@ export async function openTile(key, title, sub = null) {
     document.getElementById('lp-module').classList.remove('hidden');
     const { loadLessonPrepModule } = await import('./lesson-prep.js?v=' + ASSET_VERSION);
     loadLessonPrepModule();
+  } else if (key === 'ext-tools') {
+    document.getElementById('xt-module').classList.remove('hidden');
+    const { loadExtToolsModule } = await import('./ext-tools.js?v=' + ASSET_VERSION);
+    loadExtToolsModule();
   } else if (key === 'drop') {
     document.getElementById('drop-module').classList.remove('hidden');
     const { loadDropModule } = await import('./drop.js?v=' + ASSET_VERSION);

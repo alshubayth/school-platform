@@ -6307,3 +6307,61 @@ body.xl-lock{ overflow:hidden; }
 .px-fr:hover{ background:#E1F5EE; } .px-fr i{ font-style:normal; font-size:10.5px; background:#EEF2F8; color:#2C4A7C; border-radius:10px; padding:0 6px; }
 .px-free-n{ grid-column:1/-1; margin:0; font-size:11.5px; color:var(--slate); }
 .px-pop-n{ display:block; font-size:11.5px; color:#0F6E56; margin:4px 0; }
+
+/* ===== أداة مُدار (تنزيل الإضافة) ===== */
+.xt{ display:flex; flex-direction:column; gap:16px; max-width:1040px; }
+.xt-loading{ padding:40px; text-align:center; color:var(--slate); }
+.xt-hero{ position:relative; overflow:hidden; display:grid; grid-template-columns:auto 1fr; gap:34px; align-items:center; padding:30px 34px; border-radius:24px; color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%, #16406E 0%, #0F2447 46%, #0B1B33 100%); box-shadow:0 18px 40px -22px rgba(11,27,51,.65); }
+.xt-hero::after{ content:''; position:absolute; inset:auto -60px -90px auto; width:280px; height:280px; border-radius:50%; background:radial-gradient(circle, rgba(14,147,168,.45), transparent 65%); pointer-events:none; }
+.xt-pack{ width:150px; height:150px; perspective:600px; }
+.xt-pack-face{ width:100%; height:100%; border-radius:30px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  background:linear-gradient(150deg, #19B3C8, #0E93A8 55%, #0B6E7E); transform:rotateY(-14deg) rotateX(8deg); box-shadow:-14px 18px 0 -4px rgba(255,255,255,.08), 0 22px 40px -12px rgba(0,0,0,.5);
+  animation:xtFloat 5s ease-in-out infinite; }
+.xt-pack-mark{ font-size:34px; font-weight:800; letter-spacing:-.5px; }
+.xt-pack-ver{ font-size:13px; font-weight:700; padding:3px 10px; border-radius:99px; background:rgba(11,27,51,.28); direction:ltr; }
+@keyframes xtFloat{ 0%,100%{ transform:rotateY(-14deg) rotateX(8deg) translateY(0); } 50%{ transform:rotateY(-8deg) rotateX(4deg) translateY(-6px); } }
+@media (prefers-reduced-motion: reduce){ .xt-pack-face{ animation:none; } }
+.xt-kicker{ display:inline-block; font-size:12px; font-weight:700; color:#7FDCEA; letter-spacing:.2px; margin-bottom:4px; }
+.xt-hero h3{ margin:0 0 8px; font-size:30px; font-weight:800; color:#fff; }
+.xt-hero p{ margin:0 0 14px; color:rgba(255,255,255,.78); font-size:14.5px; line-height:1.8; max-width:560px; }
+.xt-meta{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.xt-meta span{ font-size:12.5px; padding:5px 12px; border-radius:99px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); color:rgba(255,255,255,.85); }
+.xt-meta b{ color:#fff; }
+.xt-dl{ position:relative; z-index:1; display:inline-flex; align-items:center; gap:10px; padding:13px 26px; border-radius:14px; background:#fff; color:#0F2447; font-weight:800; font-size:15.5px; text-decoration:none;
+  box-shadow:0 10px 24px -10px rgba(0,0,0,.5); transition:transform .15s ease, box-shadow .15s ease; }
+.xt-dl svg{ width:20px; height:20px; color:var(--teal); }
+.xt-dl:hover{ transform:translateY(-2px); box-shadow:0 14px 28px -10px rgba(0,0,0,.55); }
+.xt-dl:active{ transform:translateY(0) scale(.98); }
+.xt-status{ display:flex; align-items:center; gap:12px; padding:13px 18px; border-radius:16px; border:1px solid var(--border); background:#fff; }
+.xt-status:empty{ display:none; }
+.xt-status b{ display:block; font-size:14.5px; color:var(--ink, #0F2447); }
+.xt-status small{ display:block; font-size:12.5px; color:var(--slate); margin-top:2px; }
+.xt-dot{ width:12px; height:12px; border-radius:50%; flex:none; }
+.xt-ok{ background:#EEF9F2; border-color:#BFE6CC; } .xt-ok .xt-dot{ background:#1F9D55; box-shadow:0 0 0 5px rgba(31,157,85,.15); }
+.xt-old{ background:#FFF7E8; border-color:#F3D9A4; } .xt-old .xt-dot{ background:#E08A00; box-shadow:0 0 0 5px rgba(224,138,0,.16); }
+.xt-none{ background:#F4F7FB; } .xt-none .xt-dot{ background:#9AA6B5; }
+.xt-cols{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.xt-card{ background:#fff; border:1px solid var(--border); border-radius:20px; padding:20px 22px; box-shadow:var(--shadow-sm); }
+.xt-card h4{ margin:0 0 14px; font-size:16px; font-weight:800; color:var(--ink, #0F2447); }
+.xt-steps{ list-style:none; margin:0; padding:0; counter-reset:xt; display:flex; flex-direction:column; gap:14px; }
+.xt-steps li{ counter-increment:xt; position:relative; padding-right:44px; min-height:32px; }
+.xt-steps li::before{ content:counter(xt); position:absolute; right:0; top:0; width:30px; height:30px; border-radius:10px; display:grid; place-items:center; font-weight:800; font-size:14px; background:var(--teal-light); color:var(--teal); }
+.xt-steps li:not(:last-child)::after{ content:''; position:absolute; right:14.5px; top:34px; bottom:-12px; width:1.5px; background:linear-gradient(var(--teal-light), transparent); }
+.xt-steps-alt li::before{ background:#FFF3DC; color:#B26B00; }
+.xt-steps b{ display:block; font-size:14px; color:var(--ink, #0F2447); }
+.xt-steps span{ display:block; font-size:13px; color:var(--slate); line-height:1.75; margin-top:2px; }
+.xt-steps code{ direction:ltr; display:inline-block; font-size:12.5px; padding:1px 8px; border-radius:6px; background:#F1F4F8; color:#0F2447; }
+.xt-copy{ display:inline-grid; place-items:center; width:26px; height:26px; margin:0 4px; padding:0; vertical-align:middle; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--slate); cursor:pointer; }
+.xt-copy svg{ width:14px; height:14px; } .xt-copy.done{ color:#1F9D55; border-color:#BFE6CC; background:#EEF9F2; }
+.xt-feat-grid{ display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:18px; }
+.xt-feat-col{ display:flex; flex-wrap:wrap; align-content:flex-start; gap:8px; }
+.xt-where{ width:100%; font-size:12.5px; font-weight:800; color:var(--teal); }
+.xt-chip{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; padding:6px 11px; border-radius:10px; background:#F6F8FB; border:1px solid #E7ECF2; color:#2B3A4E; }
+.xt-chip svg{ width:13px; height:13px; color:var(--teal); }
+@media (max-width: 820px){
+  .xt-hero{ grid-template-columns:1fr; padding:24px; gap:20px; text-align:center; }
+  .xt-pack{ margin:0 auto; width:120px; height:120px; } .xt-pack-mark{ font-size:28px; }
+  .xt-meta{ justify-content:center; } .xt-hero p{ margin-inline:auto; }
+  .xt-cols, .xt-feat-grid{ grid-template-columns:1fr; }
+}
