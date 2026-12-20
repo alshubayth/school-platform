@@ -712,7 +712,9 @@ async function drawStep4(pane) {
 
 /* ---------- مراقبو اللجان ونطاقاتهم، والملاحظون الثابتون ---------- */
 const supsOf = () => X.members.filter(m => m.team_type === 'supervision' && m.role === 'مراقب لجان').sort((a, b) => a.sort_order - b.sort_order);
-const zonesCfg = () => { const ps = X.period.proctor_settings || {}; return { zones: Array.isArray(ps.zones) ? ps.zones : [], pinned: ps.pinned || {} }; };
+// نطاقات من حُذفوا من مراقبي اللجان لا تُعرض ولا تُطبع
+const zonesCfg = () => { const ps = X.period.proctor_settings || {}, cur = new Set(supsOf().map(m => m.member_id));
+  return { zones: (Array.isArray(ps.zones) ? ps.zones : []).filter(z => cur.has(z.sup)), pinned: Object.fromEntries(Object.entries(ps.pinned || {}).filter(([, sup]) => cur.has(sup))) }; };
 function zonesHtml() {
   const N = Number(X.period.committee_count) || 0, sups = supsOf(), { zones, pinned } = zonesCfg();
   const zFor = id => zones.find(z => z.sup === id) || {};

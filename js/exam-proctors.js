@@ -19,12 +19,13 @@ let P = null, S = { sessions: [], proctors: [], staff: [], locs: new Map(), hasS
 
 async function loadAll(period) {
   P = period;
-  const [ses, pro, staff, locs, sp] = await Promise.all([
+  const [ses, pro, staff, locs, sp, supT] = await Promise.all([
     scoped('exam_sessions', 'id, exam_date, slot, start_time, subjects', q => q.eq('period_id', period.id).order('exam_date').order('slot')),
     scoped('exam_proctors', 'id, session_id, committee_number, is_special, role, profile_id', q => q.eq('period_id', period.id)),
     scoped('profiles', 'id, full_name, role', q => q.in('role', ['teacher', 'deputy'])),
     scoped('exam_committee_locations', 'committee_number, location', q => q.eq('period_id', period.id)),
     scoped('exam_special_members', 'id', q => q.eq('period_id', period.id).limit(1)),
+    scoped('exam_period_teams', 'member_id', q => q.eq('period_id', period.id).eq('team_type', 'supervision').eq('role', 'مراقب لجان')),
   ]);
   S.sessions = ses.data || [];
   S.proctors = pro.data || [];
@@ -32,6 +33,12 @@ async function loadAll(period) {
   S.locs = new Map((locs.data || []).map(l => [l.committee_number, l.location]));
   S.hasSpecial = !!(sp.data && sp.data.length);
   S.cfg = { ...DEF, ...(period.proctor_settings || {}) };
+  // نطاق مراقب حُذف من لجنة الإشراف لا يُعتدّ به: يعود معلمًا متاحًا للملاحظة، ويسقط تثبيت ملاحظيه
+  if (!supT.error) {
+    const cur = new Set((supT.data || []).map(r => r.member_id));
+    S.cfg.zones = (S.cfg.zones || []).filter(z => cur.has(z.sup));
+    S.cfg.pinned = Object.fromEntries(Object.entries(S.cfg.pinned || {}).filter(([, sup]) => cur.has(sup)));
+  }
 }
 const nameOf = id => (S.staff.find(x => x.id === id) || {}).full_name || '—';
 const slots = () => { const out = []; for (let c = 1; c <= P.committee_count; c++) out.push({ committee: c, special: false }); if (S.hasSpecial && S.cfg.special) out.push({ committee: null, special: true }); return out; };
