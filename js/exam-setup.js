@@ -536,6 +536,16 @@ function drawStep3Body(pane) {
   const rowsQ = [...sch.values()].sort((a, b) => SUBJ.indexOf(a.subject) - SUBJ.indexOf(b.subject) || GR.indexOf(a.grade) - GR.indexOf(b.grade));
   const revRows = rowsQ.flatMap(r => { const ex = review.filter(x => x.sj === r.subject && x.g === r.grade); return ex.length ? ex.map(x => ({ ...x })) : [{ sj: r.subject, g: r.grade, t: '', r: '' }]; });
   const subjList = [...new Set(rowsQ.map(r => r.subject))];
+  const qBlock = () => `
+    <div class="xs-h sub"><h4>المكلّفون بإعداد الأسئلة</h4><p>المعلم المسؤول عن أسئلة كل مادة وتصويرها وتسليمها. يظهر في القائمة أولًا من يدرّس المادة لهذا الصف حسب الجدول المدرسي.</p></div>
+    ${rowsQ.length ? `<div class="xs-qt"><div class="xs-qr hd"><span>المادة</span><span>الصف</span><span>موعد الاختبار</span><span>المعلم المكلّف</span></div>
+      ${rowsQ.map(r => { const a = asgFor(r.subject, r.grade); return `<div class="xs-qr" data-sj="${esc(r.subject)}" data-g="${r.grade}"><b>${esc(r.subject)}</b><span>${GL[r.grade]}</span><small>${esc(dayName(r.date))} ${esc(hijri(r.date).replace(/\s*\d{4}.*$/, ''))} · ${dayConf(p.day_plan, r.date).n > 1 ? 'الفترة ' + SLOTN[r.slot - 1] : ''}</small><select class="xs-qtch">${tOpts(r.subject, r.grade, a && a.responsible_teacher_id)}</select></div>`; }).join('')}</div>
+      <button type="button" class="text-action-btn" id="xs-q-auto">تعبئة تلقائية من الجدول المدرسي (للخانات الفارغة)</button>` : '<p class="xs-note">اختر المواد في الجدول أعلاه لتظهر هنا.</p>'}
+
+    <div class="xs-h sub"><h4>تصوير الأسئلة وتسليمها</h4><p>يوم تصوير أسئلة كل مادة، وآخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة.</p></div>
+    <div class="xs-grid"><label class="xs-f"><span>آخر موعد لتسليم الأسئلة</span><input type="date" id="xs-qdl" value="${esc(setup.q_deadline || '')}"><small>${setup.q_deadline ? esc(hijri(setup.q_deadline)) : ''}</small></label>
+      <label class="xs-f"><span>المسؤول عن استلام المظاريف</span><select id="xs-env">${`<option value="">—</option>` + X.staff.filter(s => s.role !== 'teacher').concat(X.staff.filter(s => s.role === 'teacher')).map(s => `<option value="${s.id}" ${s.id === setup.envelopes_to ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</select></label></div>
+    ${subjList.length ? `<div class="xs-pd">${subjList.map(sj => `<label class="xs-pdi"><b>${esc(sj)}</b><input type="date" class="xs-pdd" data-sj="${esc(sj)}" value="${esc(printDays[sj] || '')}"><small>${printDays[sj] ? esc(dayName(printDays[sj]) + ' ' + hijri(printDays[sj])) : ''}</small></label>`).join('')}</div>` : ''}`;
   pane.innerHTML = `
     <div class="xs-h"><h4>جدول الاختبارات</h4><p>اختر مادة كل صف في كل فترة. الأوقات من اليوم الاختباري في الخطوة الأولى، ويُبنى عليه توزيع الملاحظين وغياب المواد.</p></div>
     <div class="xs-st3"><div class="xs-sr hd"><span>اليوم</span><span>الفترة</span>${GR.map(g => `<span>${GL[g]}</span>`).join('')}</div>
@@ -548,16 +558,9 @@ function drawStep3Body(pane) {
     ${dup.size ? `<p class="xs-warn">مادة مكررة لنفس الصف: ${[...dup].map(k => { const [sj, gr] = k.split('|'); return esc(sj) + ' (' + GL[gr] + ')'; }).join('، ')}</p>` : ''}
     <p class="xs-note">${GR.map(gr => { const n = rowsQ.filter(r => r.grade === gr).length; return `${GL[gr]}: ${n === 0 ? 'لا توجد مواد' : n === 1 ? 'مادة واحدة' : n === 2 ? 'مادتان' : n + (n <= 10 ? ' مواد' : ' مادة')}`; }).join(' · ')}</p>
 
-    <div class="xs-h sub"><h4>المكلّفون بإعداد الأسئلة</h4><p>المعلم المسؤول عن أسئلة كل مادة وتصويرها وتسليمها. يظهر في القائمة أولًا من يدرّس المادة لهذا الصف حسب الجدول المدرسي.</p></div>
-    ${rowsQ.length ? `<div class="xs-qt"><div class="xs-qr hd"><span>المادة</span><span>الصف</span><span>موعد الاختبار</span><span>المعلم المكلّف</span></div>
-      ${rowsQ.map(r => { const a = asgFor(r.subject, r.grade); return `<div class="xs-qr" data-sj="${esc(r.subject)}" data-g="${r.grade}"><b>${esc(r.subject)}</b><span>${GL[r.grade]}</span><small>${esc(dayName(r.date))} ${esc(hijri(r.date).replace(/\s*\d{4}.*$/, ''))} · ${dayConf(p.day_plan, r.date).n > 1 ? 'الفترة ' + SLOTN[r.slot - 1] : ''}</small><select class="xs-qtch">${tOpts(r.subject, r.grade, a && a.responsible_teacher_id)}</select></div>`; }).join('')}</div>
-      <button type="button" class="text-action-btn" id="xs-q-auto">تعبئة تلقائية من الجدول المدرسي (للخانات الفارغة)</button>` : '<p class="xs-note">اختر المواد في الجدول أعلاه لتظهر هنا.</p>'}
-
-    <div class="xs-h sub"><h4>تصوير الأسئلة وتسليمها</h4><p>يوم تصوير أسئلة كل مادة، وآخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة.</p></div>
-    <div class="xs-grid"><label class="xs-f"><span>آخر موعد لتسليم الأسئلة</span><input type="date" id="xs-qdl" value="${esc(setup.q_deadline || '')}"><small>${setup.q_deadline ? esc(hijri(setup.q_deadline)) : ''}</small></label>
-      <label class="xs-f"><span>المسؤول عن استلام المظاريف</span><select id="xs-env">${`<option value="">—</option>` + X.staff.filter(s => s.role !== 'teacher').concat(X.staff.filter(s => s.role === 'teacher')).map(s => `<option value="${s.id}" ${s.id === setup.envelopes_to ? 'selected' : ''}>${esc(s.full_name)}</option>`).join('')}</select></label></div>
-    ${subjList.length ? `<div class="xs-pd">${subjList.map(sj => `<label class="xs-pdi"><b>${esc(sj)}</b><input type="date" class="xs-pdd" data-sj="${esc(sj)}" value="${esc(printDays[sj] || '')}"><small>${printDays[sj] ? esc(dayName(printDays[sj]) + ' ' + hijri(printDays[sj])) : ''}</small></label>`).join('')}</div>` : ''}
-
+    <div class="xs-h sub"><h4>إعداد الأسئلة وتصويرها</h4></div>
+    <label class="xs-qc"><input type="checkbox" id="xs-qcentral" ${setup.q_central ? 'checked' : ''}><span><b>الأسئلة مركزية — لا يوجد مكلّفون بإعداد الأسئلة وتصويرها</b><small>تُخفى أقسام المكلّفين والتصوير من المعالج والنشرة، وتبقى بياناتها محفوظة إن احتجتها لاحقًا.</small></span></label>
+    ${setup.q_central ? '' : qBlock()}
     <div class="xs-h sub"><h4>لجان مراجعة التصحيح</h4><p>لكل مادة في كل صف: المصحح ومن يراجع تصحيحه. ويمكن إضافة أكثر من مصحح للمادة نفسها.</p></div>
     ${revRows.length ? `<div class="xs-qt xs-rv"><div class="xs-qr hd"><span>المادة</span><span>الصف</span><span>المصحح</span><span>المراجع</span><span></span></div>
       ${revRows.map((x, i) => { const first = i === 0 || revRows[i - 1].sj !== x.sj || revRows[i - 1].g !== x.g; const last = i === revRows.length - 1 || revRows[i + 1].sj !== x.sj || revRows[i + 1].g !== x.g;
@@ -590,8 +593,9 @@ function drawStep3Body(pane) {
   // التصوير
   const saveSetup = async patch => savePeriod({ setup: { ...(X.period.setup || {}), ...patch } });
   pane.querySelectorAll('.xs-pdd').forEach(i => i.onchange = async () => { const pd = { ...((X.period.setup || {}).print_days || {}) }; if (i.value) pd[i.dataset.sj] = i.value; else delete pd[i.dataset.sj]; await saveSetup({ print_days: pd }); drawStep3Body(pane); });
-  $('xs-qdl').onchange = async e => { await saveSetup({ q_deadline: e.target.value || null }); drawStep3Body(pane); };
-  $('xs-env').onchange = async e => { await saveSetup({ envelopes_to: e.target.value || null }); };
+  const qdl = $('xs-qdl'); if (qdl) qdl.onchange = async e => { await saveSetup({ q_deadline: e.target.value || null }); drawStep3Body(pane); };
+  const env = $('xs-env'); if (env) env.onchange = async e => { await saveSetup({ envelopes_to: e.target.value || null }); };
+  $('xs-qcentral').onchange = async e => { if (await saveSetup({ q_central: e.target.checked })) drawStep3Body(pane); };
   // مراجعة التصحيح
   const saveRev = async rows => { await saveSetup({ review: rows.filter(x => x.t || x.r).map(({ sj, g, t, r }) => ({ sj, g, t: t || null, r: r || null })) }); drawStep3Body(pane); };
   pane.querySelectorAll('.xs-rv .xs-qr[data-i]').forEach(row => {
@@ -617,7 +621,7 @@ function drawStep3Body(pane) {
   bindFooter(pane, async () => {
     if (dup.size) return 'أزل المواد المكررة أولًا';
     const err = await saveSessions(); if (err) return err;
-    const missing = rowsQ.filter(r => !asgFor(r.subject, r.grade));
+    const missing = (X.period.setup || {}).q_central ? [] : rowsQ.filter(r => !asgFor(r.subject, r.grade));
     if (missing.length && !confirm(`لم يُحدَّد المكلّف بالأسئلة لـ ${missing.length} ${missing.length <= 10 ? 'مواد' : 'مادة'}. المتابعة على أي حال؟`)) return 'أكمل المكلّفين بالأسئلة';
     const st = markDone(3); if (Array.isArray(st.review)) st.review = st.review.filter(x => x.t || x.r);
     return (await savePeriod({ setup: st })) ? null : 'تعذر الحفظ';
@@ -832,8 +836,8 @@ function checks(D) {
   const rowsQ = [...scheduled().values()];
   const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
   const miss = rowsQ.filter(r => !asgFor(r.subject, r.grade)).length;
-  add(!miss, miss ? `${miss} ${miss <= 10 ? 'مواد' : 'مادة'} بلا معلم مكلّف بالأسئلة` : 'المكلّفون بالأسئلة مكتملون', 3, true);
-  add(!!su.q_deadline, su.q_deadline ? `آخر موعد لتسليم الأسئلة: ${hijri(su.q_deadline)}` : 'لم يُحدَّد آخر موعد لتسليم الأسئلة', 3, true);
+  if (!su.q_central) add(!miss, miss ? `${miss} ${miss <= 10 ? 'مواد' : 'مادة'} بلا معلم مكلّف بالأسئلة` : 'المكلّفون بالأسئلة مكتملون', 3, true);
+  if (!su.q_central) add(!!su.q_deadline, su.q_deadline ? `آخر موعد لتسليم الأسئلة: ${hijri(su.q_deadline)}` : 'لم يُحدَّد آخر موعد لتسليم الأسئلة', 3, true);
   const main = D.proctors.filter(x => x.role === 'main').length;
   add(main > 0, main ? `الملاحظون موزَّعون (${main} تكليف)` : 'لم يُوزَّع الملاحظون', 4);
   const zs = zonesCfg().zones.length;
@@ -931,7 +935,7 @@ function printBulletin(D) {
     <header><div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>نشرة ${esc(p.name)}</h1><div class="sub">${esc([p.semester, p.academic_year].filter(Boolean).join(' · '))}${p.start_date ? ` · من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div></div></header>
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
     ${D.ses.length ? sec(++n, 'جدول الاختبارات', tbl(['اليوم', 'الفترة', ...GR.map(g => GL[g])], schedRows)) : ''}
-    ${sch.length ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
+    ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
     ${sec(++n, 'لجان العمل ومهامها', `${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}${teamsHtml}`)}
     ${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
@@ -1031,6 +1035,7 @@ function injectCss() {
 .xs-team{ border:1.5px solid var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
 .xs-th{ display:flex; align-items:center; gap:6px; margin-bottom:8px; } .xs-th b{ color:var(--xs-ink); font-size:14.5px; } .xs-th span{ font-size:12px; color:var(--slate); margin-inline-start:auto; }
 .xs-ren,.xs-tdel{ border:0; background:transparent; cursor:pointer; color:var(--slate); font-size:14px; padding:2px 6px; border-radius:8px; opacity:.55; } .xs-ren:hover,.xs-tdel:hover{ opacity:1; background:#EEF2F7; } .xs-tdel:hover{ background:#FDECEC; }
+.xs-qc{ display:flex; gap:10px; align-items:flex-start; border:1.5px solid var(--xs-b); border-radius:12px; padding:10px 14px; margin:0 0 14px; cursor:pointer; } .xs-qc input{ margin-top:4px; width:18px; height:18px; } .xs-qc b{ display:block; font-size:14px; color:var(--xs-ink); } .xs-qc small{ color:var(--slate); font-size:12.5px; }
 .xs-newteam{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; border:1.5px dashed var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; } .xs-newteam .xs-nt{ flex:1; min-width:220px; } .xs-nt.bad{ border-color:#C0392B; } .xs-newteam .xs-ntb{ padding:10px 18px; font-size:14px; }
 .xs-ms{ display:grid; gap:6px; }
 .xs-m{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 34px; gap:8px; align-items:center; background:#FBFCFE; border:1px solid #EEF2F8; border-radius:10px; padding:6px 8px; }
