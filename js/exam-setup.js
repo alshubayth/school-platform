@@ -694,29 +694,41 @@ async function drawStep4(pane) {
   bindZones(pane);
   $('xs-cc').onchange = async e => { const n = Math.max(1, parseInt(e.target.value, 10) || 1); if (await savePeriod({ committee_count: n })) drawStep4(pane); };
   pane.querySelectorAll('.xs-dtm').forEach(i => i.onchange = async () => { await saveSetup({ duty_times: { ...dt, [i.dataset.k]: i.value } }); drawStep4(pane); });
+  // حفظ المناوبات فور الكتابة أو الاختيار: الحفظات تُنفَّذ بالترتيب، وكل حفظ يبني على آخر نسخة محفوظة
+  // (لا على نسخة وقت رسم الصفحة) حتى لا يمحو تعديلٌ تعديلًا سبقه
+  const curSetup = () => X.period.setup || {};
+  const queue = fn => (X.dutyQ = (X.dutyQ || Promise.resolve()).then(() => savePeriod({ setup: { ...curSetup(), ...fn(curSetup()) } })).catch(() => false));
+  const setDuty = (i, k, v) => queue(su => { const list = (su.duties || []).map(x => ({ ...x })); if (list[i]) list[i][k] = v; return { duties: list }; });
+  const addPlace = v => queue(su => { const pl = Array.isArray(su.duty_places) ? su.duty_places : []; return pl.includes(v) ? {} : { duty_places: [...pl, v] }; });
   pane.querySelectorAll('.xs-du .xs-qr[data-i]').forEach(row => {
     const i = +row.dataset.i;
-    row.querySelectorAll('.xs-dp').forEach(inp => inp.onchange = async () => {
-      const list = duties.map(x => ({ ...x })), v = inp.value.trim(); list[i][inp.dataset.k] = v;
-      const isPlace = inp.dataset.k !== 'note' && v && !places.includes(v);   // موقع جديد يُكتب يُعتمد تلقائيًا
-      await saveSetup(isPlace ? { duties: list, duty_places: [...places, v] } : { duties: list });
-      if (isPlace) drawStep4(pane);
+    row.querySelectorAll('.xs-dp').forEach(inp => {
+      let tm = null;
+      inp.oninput = () => { clearTimeout(tm); tm = setTimeout(() => setDuty(i, inp.dataset.k, inp.value.trim()), 500); };
+      inp.onchange = async () => {
+        clearTimeout(tm); const v = inp.value.trim();
+        setDuty(i, inp.dataset.k, v);
+        if (inp.dataset.k !== 'note' && v && !places.includes(v)) { places.push(v); addPlace(v); const dl = $('xs-places'); if (dl) dl.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">`); }
+      };
     });
-    row.querySelector('.xs-mx').onclick = async () => { await saveSetup({ duties: duties.filter((_, k) => k !== i) }); drawStep4(pane); };
+    row.querySelector('.xs-mx').onclick = async () => { await queue(su => ({ duties: (su.duties || []).filter((_, k) => k !== i) })); drawStep4(pane); };
   });
   $('xs-dadd').onclick = async () => {
     const t = X.staff.find(x => x.full_name === $('xs-dn').value.trim());
     if (!t) { $('xs-dn').classList.add('bad'); $('xs-dn').focus(); return; }
-    if (duties.some(d => d.t === t.id)) { alert('المعلم مضاف في المناوبات'); return; }
+    if ((curSetup().duties || []).some(d => d.t === t.id)) { alert('المعلم مضاف في المناوبات'); return; }
     const pv = $('xs-dbefore').value.trim();
-    await saveSetup({ duties: [...duties, { t: t.id, before: pv, after: pv, note: '' }], ...(pv && !places.includes(pv) ? { duty_places: [...places, pv] } : {}) }); drawStep4(pane);
+    await queue(su => ({ duties: [...(su.duties || []), { t: t.id, before: pv, after: pv, note: '' }], ...(pv && !places.includes(pv) ? { duty_places: [...new Set([...(su.duty_places || []), ...places, pv])] } : {}) })); drawStep4(pane);
   };
   $('xs-dn').oninput = e => e.target.classList.remove('bad');
-  $('xs-dpadd').onclick = async () => { const v = $('xs-dpn').value.trim(); if (!v) { $('xs-dpn').focus(); return; } if (!places.includes(v)) await saveSetup({ duty_places: [...places, v] }); drawStep4(pane); };
+  $('xs-dpadd').onclick = async () => { const v = $('xs-dpn').value.trim(); if (!v) { $('xs-dpn').focus(); return; } await queue(su => ({ duty_places: [...new Set([...(su.duty_places || []), ...places, v])] })); drawStep4(pane); };
   $('xs-dpn').onkeydown = e => { if (e.key === 'Enter') $('xs-dpadd').click(); };
-  pane.querySelectorAll('.xs-dpx').forEach(b => b.onclick = async () => { await saveSetup({ duty_places: places.filter(x => x !== b.dataset.v) }); drawStep4(pane); });
+  pane.querySelectorAll('.xs-dpx').forEach(b => b.onclick = async () => { await queue(() => ({ duty_places: places.filter(x => x !== b.dataset.v) })); drawStep4(pane); });
   $('xs-susp').onchange = e => saveSetup({ suspend_duty: e.target.checked });
   bindFooter(pane, async () => {
+    // أي حقل لم يُغادَر بعد (الاختيار من القائمة ثم الضغط على الحفظ مباشرة) يُحفظ أولًا
+    pane.querySelectorAll('.xs-du .xs-dp').forEach(inp => { const i = +inp.closest('.xs-qr').dataset.i, d = (curSetup().duties || [])[i]; if (d && (d[inp.dataset.k] || '') !== inp.value.trim()) setDuty(i, inp.dataset.k, inp.value.trim()); });
+    await X.dutyQ;
     const { data: pr } = await scoped('exam_proctors', 'id', q => q.eq('period_id', p.id).limit(1));
     if (!(pr && pr.length) && !confirm('لم يُوزَّع الملاحظون بعد. المتابعة على أي حال؟')) return 'وزّع الملاحظين أولًا';
     return (await savePeriod({ setup: markDone(4) })) ? null : 'تعذر الحفظ';
