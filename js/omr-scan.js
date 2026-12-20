@@ -269,8 +269,9 @@ async function selectKey(id) {
 async function loadScans() {
   const box = $('omr-scans');
   box.innerHTML = '';
-  const { data: reps, error } = await sb.from('exam_reports').select('id, title, students_count, created_at')
-    .eq('key_id', S.key.id).eq('created_by', currentUserId).eq('source', 'camera').order('created_at', { ascending: true }).limit(1);
+  // تقرير واحد للاختبار يشترك فيه كل من يصحح؛ المعلم يرى في قائمته أوراق طلابه التي صححها
+  const { data: rep0, error } = await sb.rpc('camera_report_for_key', { p_key: S.key.id });
+  const reps = rep0 ? [rep0] : [];
   if (error) {
     box.innerHTML = `<div class="omr-err">${/source|key_id|exam_scans|schema cache|does not exist/i.test(error.message || '') ? 'التصحيح بالجوال يحتاج تشغيل ملف sql/omr_camera.sql في قاعدة البيانات أولًا' : esc(error.message)}</div>`;
     $('omr-actions').classList.add('hidden');
@@ -278,12 +279,22 @@ async function loadScans() {
   }
   S.report = reps && reps[0] ? reps[0] : null;
   if (S.report) {
-    const { data, error: e2 } = await sb.from('exam_scans').select('*').eq('report_id', S.report.id).order('scanned_at', { ascending: false });
-    if (e2) { box.innerHTML = `<div class="omr-err">${esc(e2.message)}</div>`; return; }
-    (data || []).forEach(s => S.scans.set(s.national_id, s));
+    const e2 = await refreshScans();
+    if (e2) { box.innerHTML = `<div class="omr-err">${esc(e2)}</div>`; return; }
   }
   renderScans();
 }
+
+async function refreshScans() {
+  if (!S.report) return null;
+  const { data, error } = await sb.rpc('camera_report_scans', { p_report: S.report.id });
+  if (error) return error.message;
+  S.scans = new Map((data || []).map(s => [s.national_id, s]));
+  return null;
+}
+const isTeacher = () => !!(currentProfile && currentProfile.role === 'teacher');
+// ما يُعرض في قائمة الأوراق: المعلم يرى ما صححه هو، والإدارة ترى كل أوراق الاختبار
+const myScans = () => [...S.scans.values()].filter(s => !isTeacher() || s.scanned_by === currentUserId);
 
 function totalOf(k) { return mcMax(k) + (k.essay_total || 0); }
 function scoreText(s) {
@@ -296,7 +307,7 @@ const fmt = n => (Math.round(n * 10) / 10).toString();
 function renderScans() {
   const box = $('omr-scans');
   if (!S.key) { box.innerHTML = ''; return; }
-  const list = [...S.scans.values()].sort((a, b) => String(b.scanned_at).localeCompare(String(a.scanned_at)));
+  const list = myScans().sort((a, b) => String(b.scanned_at).localeCompare(String(a.scanned_at)));
   const bySec = {};
   list.forEach(s => { const k = (gradeLabels[s.grade_level] || s.grade_level || '') + ' ' + (s.class_section || ''); bySec[k] = (bySec[k] || 0) + 1; });
   box.innerHTML = `
@@ -342,7 +353,7 @@ async function openCamera() {
     <canvas class="omr-cam-ov"></canvas>
     <div class="omr-cam-top">
       <button type="button" class="omr-cam-x" aria-label="إغلاق">✕</button>
-      <div class="omr-cam-title"><b>${esc(S.key.title)}</b><span id="omr-cam-cnt">${S.scans.size} ورقة</span></div>
+      <div class="omr-cam-title"><b>${esc(S.key.title)}</b><span id="omr-cam-cnt">${myScans().length} ورقة</span></div>
       <button type="button" class="omr-cam-torch hidden" aria-label="الفلاش">⚡</button>
     </div>
     <div class="omr-cam-msg">جارٍ تشغيل الكاميرا...</div>
@@ -511,7 +522,7 @@ async function capture(manual) {
   flash(cam.ov, 'ok');
   cam.msg.textContent = 'راجع النتيجة واحفظها';
   cam.paused = true;
-  openReview(results.items, () => { if (S.cam) { S.cam.paused = false; S.cam.match = 0; S.cam.lastShot = Date.now(); S.cam.msg.textContent = 'الورقة التالية...'; const cnt = $('omr-cam-cnt'); if (cnt) cnt.textContent = S.scans.size + ' ورقة'; } });
+  openReview(results.items, () => { if (S.cam) { S.cam.paused = false; S.cam.match = 0; S.cam.lastShot = Date.now(); S.cam.msg.textContent = 'الورقة التالية...'; const cnt = $('omr-cam-cnt'); if (cnt) cnt.textContent = myScans().length + ' ورقة'; } });
 }
 
 function flash(el, kind) {
@@ -819,13 +830,24 @@ async function saveScan(it) {
     flags: { unsure: it.unsure, manual: !!it.manual || !!(it.saved && it.saved.flags && it.saved.flags.manual), edited: it.answers.some((a, i) => a !== it.auto[i]) || (it.saved && it.saved.flags && it.saved.flags.edited) || false },
     scanned_by: currentUserId, scanned_at: new Date().toISOString(),
   };
-  // أول ورقة: ننشئ التقرير
+  // زميل صحّح الورقة من قبل: لا تُستبدل ورقته
+  const prev = S.scans.get(id);
+  if (prev && prev.scanned_by && prev.scanned_by !== currentUserId && isTeacher()) return 'ورقة هذا الطالب صحّحها معلم آخر لهذا الاختبار — تواصل مع الإدارة لتعديلها';
+  // أول ورقة في الاختبار كله: ننشئ التقرير (أو نلتحق بتقرير أنشأه زميل للتو)
+  if (!S.report) {
+    const { data: ex } = await sb.rpc('camera_report_for_key', { p_key: k.id });
+    if (ex) { S.report = ex; await refreshScans(); }
+  }
   if (!S.report) {
     const all = new Map(S.scans); all.set(id, row);
     const payload = reportPayload([...all.values()]);
     const { data, error } = await writeWithSchool(extra => sb.from('exam_reports').insert({ ...payload, created_by: currentUserId, source: 'camera', key_id: k.id, ...(k.exam_kind === 'nafes' || k.subject === 'نافس' ? { exam_type: 'nafes' } : reportTypeOf(k.exam_kind) ? { exam_type: reportTypeOf(k.exam_kind) } : {}), ...extra }).select('id, title, students_count, created_at').single());
-    if (error) return error.message;
-    S.report = data;
+    if (error) {
+      if (!/duplicate|unique/i.test(error.message || '')) return error.message;
+      const { data: ex } = await sb.rpc('camera_report_for_key', { p_key: k.id });
+      if (!ex) return error.message;
+      S.report = ex; await refreshScans();
+    } else S.report = data;
   }
   const { data: saved, error } = await writeWithSchool(extra => sb.from('exam_scans').upsert({ ...row, report_id: S.report.id, ...extra }, { onConflict: 'report_id,national_id' }).select('*').single());
   if (error) return error.message;
@@ -892,12 +914,14 @@ function reportPayload(scans) {
 
 async function rebuildReport() {
   if (!S.report) return null;
-  if (!S.scans.size) {   // انحذفت كل الأوراق: نحذف التقرير
+  // أوراق الزملاء قد تكون أُضيفت بعد فتح الصفحة: نعيد قراءتها قبل بناء التقرير
+  const e1 = await refreshScans();
+  if (e1) return e1;
+  if (!S.scans.size) {   // انحذفت كل أوراق الاختبار: نحذف التقرير
     const { error } = await sb.from('exam_reports').delete().eq('id', S.report.id);
-    if (!error) S.report = null;
-    return error ? error.message : null;
+    if (!error) { S.report = null; return null; }
   }
   const payload = reportPayload([...S.scans.values()]);
-  const { error } = await sb.from('exam_reports').update(payload).eq('id', S.report.id);
+  const { error } = await sb.rpc('camera_report_update', { p_report: S.report.id, p_payload: payload });
   return error ? error.message : null;
 }

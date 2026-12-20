@@ -731,10 +731,10 @@ function reportCardHtml(r, i) {
         <span class="erc-main">
           <b>${esc(r.title)}</b>
           <span>${meta || '&nbsp;'}</span>
-          <span class="erc-chips">${isTeacherView() && r.created_by !== currentUserId ? '<i class="erc-shared">من الإدارة</i>' : ''}${r.exam_type === 'periodic' ? '<i class="erc-periodic">فتري</i>' : r.exam_type === 'nafes' ? '<i class="erc-nafes">نافس</i>' : '<i>تشخيصي</i>'}${r.source === 'camera' ? '<i class="erc-cam">📷 بالجوال</i>' : ''}${r.students_count != null ? `<i>${r.students_count} طالب</i>` : ''}${r.item_count != null ? `<i>${r.item_count} سؤال</i>` : ''}${r.created_at ? `<i>${dateTxt(r.created_at)}</i>` : ''}${names[r.created_by] && r.source === 'camera' ? `<i>صححه: ${esc(names[r.created_by])}</i>` : ''}</span>
+          <span class="erc-chips">${isTeacherView() && r.created_by !== currentUserId && r.source !== 'camera' ? '<i class="erc-shared">من الإدارة</i>' : ''}${r.exam_type === 'periodic' ? '<i class="erc-periodic">فتري</i>' : r.exam_type === 'nafes' ? '<i class="erc-nafes">نافس</i>' : '<i>تشخيصي</i>'}${r.source === 'camera' ? '<i class="erc-cam">📷 بالجوال</i>' : ''}${r.students_count != null ? `<i>${r.students_count} طالب</i>` : ''}${r.item_count != null ? `<i>${r.item_count} سؤال</i>` : ''}${r.created_at ? `<i>${dateTxt(r.created_at)}</i>` : ''}</span>
           ${r.exam_type === 'periodic' || r.source !== 'camera' ? `<span class="erc-actions">${r.exam_type === 'periodic' ? `<button type="button" class="erc-act er-export-btn" data-rid="${r.id}">⬇ تصدير النتائج</button><button type="button" class="erc-act er-results-btn" data-rid="${r.id}">استعراض النتائج</button><button type="button" class="erc-act er-absence-btn" data-rid="${r.id}">الغياب</button>` : ''}${r.source !== 'camera' ? `<button type="button" class="erc-act er-addsheet-btn" data-rid="${r.id}">➕ ورقة طالب</button>` : ''}</span>` : ''}
         </span>
-        ${!isTeacherView() || r.created_by === currentUserId ? `<button type="button" class="er-delete-btn" data-id="${r.id}" title="حذف التقرير" aria-label="حذف التقرير">✕</button>` : ''}
+        ${!isTeacherView() || (r.created_by === currentUserId && r.source !== 'camera') ? `<button type="button" class="er-delete-btn" data-id="${r.id}" title="حذف التقرير" aria-label="حذف التقرير">✕</button>` : ''}
       </div>`;
 }
 
@@ -917,7 +917,7 @@ async function openReport(id, startTab = null) {
   const healed = await healReport(data0);
   let data = healed.rep;
   // المعلم يرى في تقرير الإدارة أو زميله طلاب فصوله في هذه المادة فقط، وتُحسب الإحصاءات عليهم
-  if (isScopedTeacher() && data.created_by !== currentUserId && data.raw_data && Array.isArray(data.raw_data.students)) {
+  if (isScopedTeacher() && (data.created_by !== currentUserId || data.source === 'camera') && data.raw_data && Array.isArray(data.raw_data.students)) {
     try {
       const { myTeachingScope, inMyClasses, gradeFromText, scopeForSubject } = await import('./teacher-scope.js?v=' + ASSET_VERSION);
       const sc = scopeForSubject(await myTeachingScope(), data.subject_name);
