@@ -651,14 +651,15 @@ async function saveSessions() {
 }
 
 /* ---------- الخطوة ٤: الملاحظون والمناوبات ---------- */
-const DUTY_PLACES = ['ساحة الحافلات', 'الساحة الداخلية', 'المدخل الرئيسي', 'المدخل الخارجي', 'ممر الأول المتوسط', 'ممر الثاني المتوسط', 'ممر الثالث المتوسط', 'ممر الصالة الرياضية', 'تنظيم خروج الطلاب'];
 async function drawStep4(pane) {
   const p = X.period, setup = p.setup || {}, pl = normPlan(p.day_plan);
   const firstEnd = toTime(toMin(pl.start) + pl.m1);
   const lastEnd = activeDays().reduce((m, d) => { const c = dayConf(p.day_plan, d), sl = c.slots[c.slots.length - 1]; return Math.max(m, toMin(sl.start) + sl.minutes); }, toMin(firstEnd));
   const dt = { before_from: pl.arrive, before_to: pl.start, after_from: firstEnd, after_to: toTime(lastEnd), ...(setup.duty_times || {}) };
   const duties = Array.isArray(setup.duties) ? setup.duties : [];
-  if (!X.dutyPlaces) { const { data } = await scoped('duty_posts', 'name'); X.dutyPlaces = [...new Set([...DUTY_PLACES, ...((data || []).map(x => x.name))])]; }
+  // مواقع المناوبة خاصة بفترة الاختبارات (تختلف مسمياتها عن المناوبة المعتادة): تُكتب وتُعتمد للفترة
+  const used = duties.flatMap(d => [d.before, d.after]).filter(Boolean);
+  const places = [...new Set([...(Array.isArray(setup.duty_places) ? setup.duty_places : []), ...used])];
   const { data: sesN } = await scoped('exam_sessions', 'id', q => q.eq('period_id', p.id));
   pane.innerHTML = `
     <div class="xs-h"><h4>الملاحظون</h4><p>توزيع الملاحظين على لجان كل جلسة في جدول الاختبارات، بعدالة بين المعلمين ودون تكرار الملاحظ في اللجنة نفسها ما أمكن.</p></div>
@@ -673,7 +674,10 @@ async function drawStep4(pane) {
       <label class="xs-f"><span>مناوبة الانصراف: من</span><input type="time" class="xs-dtm" data-k="after_from" value="${esc(dt.after_from)}"></label>
       <label class="xs-f"><span>إلى</span><input type="time" class="xs-dtm" data-k="after_to" value="${esc(dt.after_to)}"></label>
     </div>
-    <datalist id="xs-places">${X.dutyPlaces.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <div class="xs-dpl"><b>مواقع المناوبة المعتمدة للفترة</b>
+      <div class="xs-dpc">${places.map(x => `<span class="xs-chip">${esc(x)}<button type="button" class="xs-dpx" data-v="${esc(x)}" aria-label="حذف الموقع" ${used.includes(x) ? 'disabled title="مستخدم في المناوبات"' : ''}>✕</button></span>`).join('') || '<small>لم تُعتمد مواقع بعد.</small>'}</div>
+      <div class="xs-dpa"><input id="xs-dpn" placeholder="اكتب اسم الموقع، مثل: بوابة خروج الطلاب"><button type="button" class="btn-secondary" id="xs-dpadd">اعتماد الموقع</button></div></div>
+    <datalist id="xs-places">${places.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     <datalist id="xs-staff4">${X.staff.map(x => `<option value="${esc(x.full_name)}">`).join('')}</datalist>
     <div class="xs-qt xs-du"><div class="xs-qr hd"><span>#</span><span>المناوب</span><span>قبل الاختبار (${esc(t12(dt.before_from))} – ${esc(t12(dt.before_to))})</span><span>الانصراف (${esc(t12(dt.after_from))} – ${esc(t12(dt.after_to))})</span><span>ملاحظة</span><span></span></div>
       ${duties.map((d, i) => `<div class="xs-qr" data-i="${i}"><span class="xs-num">${i + 1}</span><b>${esc(nameOf(d.t))}</b>
@@ -692,16 +696,25 @@ async function drawStep4(pane) {
   pane.querySelectorAll('.xs-dtm').forEach(i => i.onchange = async () => { await saveSetup({ duty_times: { ...dt, [i.dataset.k]: i.value } }); drawStep4(pane); });
   pane.querySelectorAll('.xs-du .xs-qr[data-i]').forEach(row => {
     const i = +row.dataset.i;
-    row.querySelectorAll('.xs-dp').forEach(inp => inp.onchange = () => { const list = duties.map(x => ({ ...x })); list[i][inp.dataset.k] = inp.value.trim(); saveSetup({ duties: list }); });
+    row.querySelectorAll('.xs-dp').forEach(inp => inp.onchange = async () => {
+      const list = duties.map(x => ({ ...x })), v = inp.value.trim(); list[i][inp.dataset.k] = v;
+      const isPlace = inp.dataset.k !== 'note' && v && !places.includes(v);   // موقع جديد يُكتب يُعتمد تلقائيًا
+      await saveSetup(isPlace ? { duties: list, duty_places: [...places, v] } : { duties: list });
+      if (isPlace) drawStep4(pane);
+    });
     row.querySelector('.xs-mx').onclick = async () => { await saveSetup({ duties: duties.filter((_, k) => k !== i) }); drawStep4(pane); };
   });
   $('xs-dadd').onclick = async () => {
     const t = X.staff.find(x => x.full_name === $('xs-dn').value.trim());
     if (!t) { $('xs-dn').classList.add('bad'); $('xs-dn').focus(); return; }
     if (duties.some(d => d.t === t.id)) { alert('المعلم مضاف في المناوبات'); return; }
-    await saveSetup({ duties: [...duties, { t: t.id, before: $('xs-dbefore').value.trim(), after: $('xs-dbefore').value.trim(), note: '' }] }); drawStep4(pane);
+    const pv = $('xs-dbefore').value.trim();
+    await saveSetup({ duties: [...duties, { t: t.id, before: pv, after: pv, note: '' }], ...(pv && !places.includes(pv) ? { duty_places: [...places, pv] } : {}) }); drawStep4(pane);
   };
   $('xs-dn').oninput = e => e.target.classList.remove('bad');
+  $('xs-dpadd').onclick = async () => { const v = $('xs-dpn').value.trim(); if (!v) { $('xs-dpn').focus(); return; } if (!places.includes(v)) await saveSetup({ duty_places: [...places, v] }); drawStep4(pane); };
+  $('xs-dpn').onkeydown = e => { if (e.key === 'Enter') $('xs-dpadd').click(); };
+  pane.querySelectorAll('.xs-dpx').forEach(b => b.onclick = async () => { await saveSetup({ duty_places: places.filter(x => x !== b.dataset.v) }); drawStep4(pane); });
   $('xs-susp').onchange = e => saveSetup({ suspend_duty: e.target.checked });
   bindFooter(pane, async () => {
     const { data: pr } = await scoped('exam_proctors', 'id', q => q.eq('period_id', p.id).limit(1));
@@ -1038,6 +1051,9 @@ function injectCss() {
 .xs-th{ display:flex; align-items:center; gap:6px; margin-bottom:8px; } .xs-th b{ color:var(--xs-ink); font-size:14.5px; } .xs-th span{ font-size:12px; color:var(--slate); margin-inline-start:auto; }
 .xs-ren,.xs-tdel{ border:0; background:transparent; cursor:pointer; color:var(--slate); font-size:14px; padding:2px 6px; border-radius:8px; opacity:.55; } .xs-ren:hover,.xs-tdel:hover{ opacity:1; background:#EEF2F7; } .xs-tdel:hover{ background:#FDECEC; }
 .xs-qc{ display:flex; gap:10px; align-items:flex-start; border:1.5px solid var(--xs-b); border-radius:12px; padding:10px 14px; margin:0 0 14px; cursor:pointer; } .xs-qc input{ margin-top:4px; width:18px; height:18px; } .xs-qc b{ display:block; font-size:14px; color:var(--xs-ink); } .xs-qc small{ color:var(--slate); font-size:12.5px; }
+.xs-dpl{ border:1.5px solid var(--xs-b); border-radius:12px; padding:10px 14px; margin:6px 0 12px; } .xs-dpl > b{ font-size:13.5px; color:var(--xs-ink); } .xs-dpc{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .xs-dpc small{ color:var(--slate); }
+.xs-chip{ display:inline-flex; align-items:center; gap:4px; background:#EEF4FF; color:#1E3A6B; border-radius:999px; padding:4px 6px 4px 12px; font-size:13px; font-weight:600; } .xs-chip button{ border:0; background:transparent; color:#8A96A8; cursor:pointer; font-size:12px; } .xs-chip button:disabled{ opacity:.3; cursor:not-allowed; }
+.xs-dpa{ display:flex; gap:8px; } .xs-dpa input{ flex:1; }
 .xs-newteam{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; border:1.5px dashed var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; } .xs-newteam .xs-nt{ flex:1; min-width:220px; } .xs-nt.bad{ border-color:#C0392B; } .xs-newteam .xs-ntb{ padding:10px 18px; font-size:14px; }
 .xs-ms{ display:grid; gap:6px; }
 .xs-m{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 34px; gap:8px; align-items:center; background:#FBFCFE; border:1px solid #EEF2F8; border-radius:10px; padding:6px 8px; }
