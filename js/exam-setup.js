@@ -69,6 +69,16 @@ export const TEAMS = [
   ] },
 ];
 export const teamTitle = k => (TEAMS.find(t => t.key === k) || {}).title || k;
+const CUSTOM_ROLES = ['رئيس اللجنة', 'نائب الرئيس', 'مقرر', 'عضو'];
+/* لجان الفترة: لجان النشرة (بأسماء قابلة للتعديل) + لجان تضيفها الإدارة، محفوظة في setup.teams */
+function teamsOf() {
+  const cfg = (X.period && X.period.setup && X.period.setup.teams) || {};
+  const titles = cfg.titles || {}, hidden = new Set(cfg.hidden || []);
+  return [
+    ...TEAMS.filter(t => !hidden.has(t.key)).map(t => ({ ...t, title: titles[t.key] || t.title, base: t.title })),
+    ...(cfg.custom || []).map(c => ({ key: c.key, title: c.title, roles: CUSTOM_ROLES, tasks: [], custom: true })),
+  ];
+}
 
 const STEPS = [
   ['بيانات الفترة', 'التاريخ واليوم الاختباري'],
@@ -366,7 +376,7 @@ function bindFooter(pane, save) {
 
 /* ---------- الخطوة ٢: لجان العمل والمهام ---------- */
 function teamTasks(key) {
-  const t = TEAMS.find(x => x.key === key), saved = X.period.setup && X.period.setup.tasks && X.period.setup.tasks[key];
+  const t = teamsOf().find(x => x.key === key) || { tasks: [] }, saved = X.period.setup && X.period.setup.tasks && X.period.setup.tasks[key];
   const plan = { ...DEF_PLAN, ...(X.period.day_plan || {}) };
   return (Array.isArray(saved) ? saved : t.tasks).map(s => s.replace('{arrive}', t12(plan.arrive)).replace('{distribute}', t12(plan.distribute)));
 }
@@ -376,10 +386,10 @@ function drawStep2(pane) {
     <div class="xs-h"><h4>لجان العمل والمهام</h4><p>أضف أعضاء كل لجنة وصفة كل عضو. المهام من نشرة الاختبارات وتستطيع تعديلها، وتظهر لكل عضو في حسابه بعد تفعيل الفترة.</p></div>
     <label class="xs-f wide xs-chair"><span>رئيس لجان الاختبارات</span><b>${esc((X.period.setup && X.period.setup.chair) || 'مدير المدرسة')}</b></label>
     <datalist id="xs-staff">${X.staff.map(s => `<option value="${esc(s.full_name)}">`).join('')}</datalist>
-    ${TEAMS.map(t => {
+    ${teamsOf().map(t => {
       const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
       return `<div class="xs-team" data-t="${t.key}">
-        <div class="xs-th"><b>${esc(t.title)}</b><span>${ms.length ? `${ms.length} ${ms.length === 1 ? 'عضو' : ms.length === 2 ? 'عضوان' : ms.length <= 10 ? 'أعضاء' : 'عضوًا'}` : 'لم يُضف أعضاء'}</span></div>
+        <div class="xs-th"><b class="xs-tn">${esc(t.title)}</b><button type="button" class="xs-ren" title="تعديل اسم اللجنة" aria-label="تعديل اسم اللجنة">✎</button>${t.custom || ms.length === 0 ? `<button type="button" class="xs-tdel" title="${t.custom ? 'حذف اللجنة' : 'إخفاء اللجنة من هذه الفترة'}" aria-label="حذف اللجنة">🗑</button>` : ''}<span>${ms.length ? `${ms.length} ${ms.length === 1 ? 'عضو' : ms.length === 2 ? 'عضوان' : ms.length <= 10 ? 'أعضاء' : 'عضوًا'}` : 'لم يُضف أعضاء'}</span></div>
         <div class="xs-ms">${ms.map(m => `<div class="xs-m" data-id="${m.id}">
           <span class="xs-mn">${esc(nameOf(m.member_id))}${load.get(m.member_id) > 1 ? `<i class="xs-ld" title="عضو في أكثر من لجنة">${load.get(m.member_id) === 2 ? 'لجنتان' : load.get(m.member_id) + ' لجان'}</i>` : ''}</span>
           <select class="xs-mr">${t.roles.map(r => `<option ${r === m.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
@@ -391,9 +401,41 @@ function drawStep2(pane) {
           <div class="xs-tk-a"><small>كل سطر مهمة.</small><button type="button" class="text-action-btn xs-tk-reset">استعادة نص النشرة</button><button type="button" class="btn-secondary xs-tk-save">حفظ المهام</button></div></details>
       </div>`;
     }).join('')}
+    <div class="xs-newteam"><input class="xs-nt" placeholder="اسم لجنة جديدة، مثل: لجنة الاختبارات البديلة"><button type="button" class="btn-secondary xs-ntb">+ إضافة لجنة</button>${((X.period.setup || {}).teams || {}).hidden && X.period.setup.teams.hidden.length ? `<button type="button" class="text-action-btn xs-unhide">إظهار لجان النشرة المخفية (${X.period.setup.teams.hidden.length})</button>` : ''}</div>
     ${footer(2)}`;
+  const saveTeams = async patch => {
+    const cur = (X.period.setup || {}).teams || {};
+    return savePeriod({ setup: { ...(X.period.setup || {}), teams: { ...cur, ...patch } } });
+  };
+  pane.querySelector('.xs-ntb').onclick = async () => {
+    const inp = pane.querySelector('.xs-nt'); const title = inp.value.trim();
+    if (!title) { inp.focus(); inp.classList.add('bad'); return; }
+    if (teamsOf().some(t => t.title === title)) { alert('توجد لجنة بهذا الاسم'); return; }
+    const cur = (X.period.setup || {}).teams || {};
+    const key = 'c_' + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, 'x');
+    if (await saveTeams({ custom: [...(cur.custom || []), { key, title }] })) drawStep2(pane);
+  };
+  pane.querySelector('.xs-nt').onkeydown = e => { e.target.classList.remove('bad'); if (e.key === 'Enter') pane.querySelector('.xs-ntb').click(); };
+  const uh = pane.querySelector('.xs-unhide'); if (uh) uh.onclick = async () => { if (await saveTeams({ hidden: [] })) drawStep2(pane); };
   pane.querySelectorAll('.xs-team').forEach(box => {
-    const key = box.dataset.t;
+    const key = box.dataset.t, T = teamsOf().find(t => t.key === key);
+    box.querySelector('.xs-ren').onclick = async () => {
+      const v = prompt('اسم اللجنة:', T.title); if (v == null) return;
+      const title = v.trim(); if (!title || title === T.title) return;
+      const cur = (X.period.setup || {}).teams || {};
+      const ok = T.custom
+        ? await saveTeams({ custom: (cur.custom || []).map(c => (c.key === key ? { ...c, title } : c)) })
+        : await saveTeams({ titles: { ...(cur.titles || {}), [key]: title === T.base ? undefined : title } });
+      if (ok) drawStep2(pane);
+    };
+    const del = box.querySelector('.xs-tdel');
+    if (del) del.onclick = async () => {
+      if (X.members.some(m => m.team_type === key)) { alert('احذف أعضاء اللجنة أولًا'); return; }
+      if (!confirm(T.custom ? `حذف «${T.title}»؟` : `إخفاء «${T.title}» من هذه الفترة؟ تستطيع إظهارها لاحقًا.`)) return;
+      const cur = (X.period.setup || {}).teams || {};
+      const ok = T.custom ? await saveTeams({ custom: (cur.custom || []).filter(c => c.key !== key) }) : await saveTeams({ hidden: [...new Set([...(cur.hidden || []), key])] });
+      if (ok) drawStep2(pane);
+    };
     box.querySelector('.xs-ab').onclick = async () => {
       const nm = box.querySelector('.xs-an').value.trim(); const s = X.staff.find(x => x.full_name === nm);
       if (!s) { box.querySelector('.xs-an').focus(); box.querySelector('.xs-an').classList.add('bad'); return; }
@@ -424,7 +466,7 @@ function drawStep2(pane) {
     };
   });
   bindFooter(pane, async () => {
-    const empty = TEAMS.filter(t => !X.members.some(m => m.team_type === t.key));
+    const empty = teamsOf().filter(t => !X.members.some(m => m.team_type === t.key));
     if (empty.length && !confirm(`لم يُضف أعضاء في: ${empty.map(t => t.title).join('، ')}.\nالمتابعة على أي حال؟`)) return 'أكمل أعضاء اللجان';
     return (await savePeriod({ setup: markDone(2) })) ? null : 'تعذر الحفظ';
   });
@@ -784,7 +826,7 @@ function checks(D) {
   const out = [];
   const add = (ok, t, step, warn = false) => out.push({ ok, t, step, warn });
   add(!!p.start_date, p.start_date ? `تاريخ الفترة: ${hijri(p.start_date)} – ${hijri(p.end_date || p.start_date)}` : 'لم يُحدَّد تاريخ الفترة', 1);
-  const emptyTeams = TEAMS.filter(t => !X.members.some(m => m.team_type === t.key));
+  const emptyTeams = teamsOf().filter(t => !X.members.some(m => m.team_type === t.key));
   add(!emptyTeams.length, emptyTeams.length ? `لجان بلا أعضاء: ${emptyTeams.map(t => t.title.replace('لجنة ', '')).join('، ')}` : 'جميع لجان العمل مكتملة الأعضاء', 2, true);
   add(D.ses.length > 0, D.ses.length ? `جدول الاختبارات: ${D.ses.length} ${D.ses.length <= 10 ? 'جلسات' : 'جلسة'}` : 'جدول الاختبارات فارغ', 3);
   const rowsQ = [...scheduled().values()];
@@ -870,7 +912,7 @@ function printBulletin(D) {
   const qHtml = `<ul class="notes">${su.q_deadline ? `<li>آخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة: <b>${esc(dayName(su.q_deadline))} ${esc(hijri(su.q_deadline))}</b>.</li>` : ''}${su.envelopes_to ? `<li>تُسلَّم المظاريف إلى: <b>${esc(nameOf(su.envelopes_to))}</b>.</li>` : ''}<li>يُرفق نموذج الإجابة مفصّلًا، وتُفرز الأوراق حسب اللجان بفواصل.</li></ul>
     ${tbl(['المادة', 'الصف', 'المعلم المكلّف بالأسئلة', 'يوم التصوير'], sch.map(r => { const a = asgFor(r.subject, r.grade); return `<tr><td>${esc(r.subject)}</td><td>${esc(GL[r.grade])}</td><td>${a ? esc(nameOf(a.responsible_teacher_id)) : '—'}</td><td>${pd[r.subject] ? esc(dayName(pd[r.subject]) + ' ' + hijri(pd[r.subject])) : '—'}</td></tr>`; }))}`;
   // ٤ لجان العمل
-  const teamsHtml = TEAMS.map(t => {
+  const teamsHtml = teamsOf().map(t => {
     const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
     return `<div class="team"><h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : ''].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(m.scope || '—')}</td>` : ''}</tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
       <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
@@ -987,7 +1029,9 @@ function injectCss() {
 .xs-msg{ font-size:12.5px; flex:1; text-align:center; } .xs-msg.err{ color:#A32D2D; }
 .xs-chair{ background:#F3F7FD; border-radius:12px; padding:10px 12px; margin-bottom:12px; } .xs-chair b{ color:var(--xs-ink); }
 .xs-team{ border:1.5px solid var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.xs-th{ display:flex; justify-content:space-between; gap:8px; margin-bottom:8px; } .xs-th b{ color:var(--xs-ink); font-size:14.5px; } .xs-th span{ font-size:12px; color:var(--slate); }
+.xs-th{ display:flex; align-items:center; gap:6px; margin-bottom:8px; } .xs-th b{ color:var(--xs-ink); font-size:14.5px; } .xs-th span{ font-size:12px; color:var(--slate); margin-inline-start:auto; }
+.xs-ren,.xs-tdel{ border:0; background:transparent; cursor:pointer; color:var(--slate); font-size:14px; padding:2px 6px; border-radius:8px; opacity:.55; } .xs-ren:hover,.xs-tdel:hover{ opacity:1; background:#EEF2F7; } .xs-tdel:hover{ background:#FDECEC; }
+.xs-newteam{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; border:1.5px dashed var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; } .xs-newteam .xs-nt{ flex:1; min-width:220px; } .xs-nt.bad{ border-color:#C0392B; } .xs-newteam .xs-ntb{ padding:10px 18px; font-size:14px; }
 .xs-ms{ display:grid; gap:6px; }
 .xs-m{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 34px; gap:8px; align-items:center; background:#FBFCFE; border:1px solid #EEF2F8; border-radius:10px; padding:6px 8px; }
 .xs-m select,.xs-m input{ margin:0; height:34px; padding:4px 8px; font-size:13px; }
