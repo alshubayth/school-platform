@@ -1006,7 +1006,7 @@ function printBulletin(D) {
     <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
     ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml) : '')}
-    <div class="signs"><div><b>وكيل الشؤون التعليمية</b><span>الاسم: ............................</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
+    <div class="signs"><span></span><div><b>مدير المدرسة ورئيس لجان الاختبارات</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
