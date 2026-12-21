@@ -297,7 +297,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-21j';
+export const ASSET_VERSION = '2026-12-21k';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -431,13 +431,11 @@ export function firstName(full) {
   return t[0];
 }
 export function printOrgName() { return schoolBrand.name || schoolBrand.short || ''; }
-// ترويسة رسمية للمطبوعات: الجهة يمينًا، والشعار في الوسط، وبيانات المستند يسارًا.
+// ترويسة رسمية للمطبوعات: شعار الجهة يمينًا، وبيانات المستند يسارًا (محاذاتها من اليمين).
 // تُوضع في <thead> جدول يلف المستند (officialFrame) فتتكرر أعلى كل صفحة مطبوعة.
 export function officialHeadHtml(leftLines = []) {
   const b = schoolBrand, logo = b.authorityLogo || b.logo;
-  const right = ['المملكة العربية السعودية', b.authorityName, b.name].filter(Boolean);
-  return `<div class="ofh"><div class="ofh-r">${right.map(x => `<div>${escH(x)}</div>`).join('')}</div>
-    <div class="ofh-c">${logo ? `<img src="${escH(logo)}" alt="">` : ''}</div>
+  return `<div class="ofh"><div class="ofh-c">${logo ? `<img src="${escH(logo)}" alt="">` : ''}</div>
     <div class="ofh-l">${leftLines.filter(Boolean).map(x => `<div>${escH(x)}</div>`).join('')}</div></div>`;
 }
 export function officialFrame(body, leftLines = []) {
@@ -446,10 +444,9 @@ export function officialFrame(body, leftLines = []) {
 export const OFFICIAL_CSS = `
   table.off-frame{ width:100%; border-collapse:collapse; margin:0; } table.off-frame > thead > tr > td, table.off-frame > tbody > tr > td{ border:0; padding:0; text-align:inherit; vertical-align:top; background:none !important; }
   table.off-frame > thead{ display:table-header-group; }
-  .ofh{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; border-bottom:2.5px solid #13233F; padding:0 0 7px; margin-bottom:12px; font-family:Tahoma, Arial, sans-serif; }
-  .ofh-r{ font-weight:700; font-size:11.5px; line-height:1.75; color:#13233F; text-align:right; }
+  .ofh{ display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:2.5px solid #13233F; padding:0 0 7px; margin-bottom:12px; font-family:Tahoma, Arial, sans-serif; }
   table.off-frame > tbody > tr, table.off-frame > thead > tr{ break-inside:auto !important; page-break-inside:auto !important; }
-  .ofh-c img{ height:56px !important; max-height:none !important; max-width:none !important; display:block; margin:0 !important; } .ofh-l{ text-align:left; font-size:11px; line-height:1.75; color:#13233F; font-weight:700; }
+  .ofh-c img{ height:62px !important; max-height:none !important; max-width:none !important; display:block; margin:0 !important; } .ofh-l{ text-align:right; font-size:11px; line-height:1.75; color:#13233F; font-weight:700; }
   .ofh-l div{ direction:rtl; }`;
 function escH(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 export function printLogo() { return schoolBrand.authorityLogo || schoolBrand.logo || null; }
