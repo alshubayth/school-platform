@@ -80,6 +80,49 @@ const MARK_NOTES = [
     'توضع علامة صح أمام الإجابة، ويوقّع المراجع بالقلم الأسود.',
     'التأكد من تظليل درجة المقالي في المكان المخصص.'] },
 ];
+// مهام الملاحظ: كل سطر بند مرقّم، والسطر المبدوء بـ «-» بند فرعي، والمبدوء بـ «*» سطر ختامي بلا ترقيم
+const PROCTOR_NOTES = `الحرص على الحضور للدوام من يوم الخميس الموافق 1448/07/22هـ، في تمام الساعة [6:55] صباحًا.
+الحرص على الالتزام بالحضور المبكر والمحافظة على أوقات الدوام خلال هذه الفترة لما لها من أهمية بالغة.
+سوف يُقرع الجرس الأول عند الساعة [7:15] صباحًا، لدخول الطلاب والملاحظين قاعات الاختبار، ويبدأ الاختبار [7:30] صباحًا.
+على الملاحظ معرفة عدد الحضور والغياب قبل بداية الاختبار، والتأكد من ضبط الهدوء داخل القاعة قبل الاختبار.
+الإبلاغ عن أسماء الطلاب الغائبين لمراقب اللجان أو الموجه الطلابي للاتصال بهم قبل بدء الاختبار.
+الملاحظ مسؤول مسؤولية مباشرة عمّا يحدث داخل قاعة الاختبار من مخالفات لأنظمة الاختبارات، والتأكد من نماذج الأسئلة المخصصة لكل مرحلة وكذلك نماذج الإجابات ما لم يُبلّغ عنه في حينه لمراقب اللجنة أو لإدارة المدرسة، والتأكيد على النقاط التالية:
+- التأكيد على تحرّي الدقة أثناء توزيع الأسئلة وأوراق الإجابة على كل طالب حسب الاسم المدوّن في ورقة الإجابة.
+- التأكيد على تظليل بيانات السجل المدني بالقلم الرصاص.
+- التأكد من كتابة اسم الطالب على ورقة الإجابة وفصله ورقم جلوسه (قبل البدء في الإجابة).
+- التأكيد على تظليل الطالب في ورقة الإجابة على الفقرات للسؤال الموضوعي.
+- التأكيد على الطلاب بحل السؤال المقالي في بداية الاختبار.
+على الملاحظ إعطاء التعليمات التالية للطلاب في بداية كل اختبار:
+- التأكيد على الابتعاد عن الغش أو محاولته، أو الإخلال بنظام الاختبارات.
+- إحضار جميع أدواتهم ومستلزماتهم، وعدم السماح بالاستعارة من زملائهم.
+يتم توزيع الأسئلة من قِبل المراقب على الملاحظين قبل بدء الاختبارات بخمس دقائق.
+توزَّع الأسئلة على الطلاب مع سماع النداء إيذانًا ببداية الاختبار، ويُمنع توزيعها قبل ذلك أو تأخيرها، وفي حال لم يُسمع نداء الاختبار يتم التوزيع الساعة (7:30 صباحًا) مباشرة.
+يُمنع لأي ملاحظ ترك قاعة الاختبار إلا بعد التنسيق مع مراقب اللجان أو إدارة المدرسة مهما كانت الحالات أو الظروف.
+يُمنع استخدام الهاتف الجوال في قاعة الاختبار منعًا باتًا ووضعه على الصامت.
+يُمنع الجلوس في القاعة أثناء الملاحظة.
+لا يُسمح لأي طالب بالخروج من قاعة الاختبار قبل مضي نصف الوقت مهما كانت الأسباب، ويكون بالتنسيق مع المراقب.
+لا يُسمح بإدخال الطالب المتأخر إلى قاعة الاختبار إلا بإذن من مراقب اللجنة أو إدارة المدرسة.
+التأكد من توقيع الطالب عند تسليم ورقة الإجابة، والتأكد من اكتمال محتويات ورقة الإجابة عند الاستلام بأن كامل البيانات موجودة وواضحة ومظللة حسب التعليمات.
+على الملاحظ تعبئة إشعار الغياب للطالب الغائب والتوقيع عليه، ثم تدوين اسم الطالب الغائب وسجله المدني وكتابة "غائب" على ورقة الإجابة وكشف المناداة.
+التأكد من عدد أوراق إجابة الطلاب وترتيبها وفق أرقام الجلوس قبل تسليمها لمراقب اللجنة بعد نهاية الاختبار.
+في جميع الحالات يُمنع على الملاحظ الاجتهاد أو اتخاذ قرار يعيق الطالب من تأدية الاختبار إلا بعد الرجوع لإدارة المدرسة.
+يتم التوقيع على كشف الملاحظة اليومية بعد التوقيع في موارد.
+التعاون مع إدارة المدرسة بشأن الدقة في تطبيق النظام المدرسي، وعدم السماح لأي طالب بإثارة الفوضى والتساهل في اتباع التعليمات والتوجيهات المدرسية، سواء داخل قاعة الاختبار أو في أي مكان بالمدرسة.
+لا يُسمح بإخراج الطلاب من قاعة الاختبار إلا بعد التنسيق مع مراقب اللجنة، وللضرورة القصوى.
+* مهام الموجه الطلابي: التواصل مع أولياء الأمور في حالات تأخر وغياب الطلاب.
+* مهام المشرف الصحي: متابعة الحالات الصحية للطلاب والتعامل مع أي حالة طارئة.`;
+const proctorNotesText = () => { const v = X.period && X.period.setup && X.period.setup.proctor_notes; return typeof v === 'string' && v.trim() ? v : PROCTOR_NOTES; };
+export function parseNotes(txt) {
+  const items = [], tail = [];
+  String(txt || '').split('\n').map(x => x.trim()).filter(Boolean).forEach(l => {
+    if (l.startsWith('*')) tail.push(l.replace(/^\*\s*/, ''));
+    else if (l.startsWith('-') && items.length) items[items.length - 1].sub.push(l.replace(/^-\s*/, ''));
+    else items.push({ t: l.replace(/^-\s*/, ''), sub: [] });
+  });
+  return { items, tail };
+}
+const ABJ = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'];
+export const notesHtml = n => `<ol class="pn">${n.items.map(i => `<li>${esc(i.t)}${i.sub.length ? `<ul class="ab">${i.sub.map((x, k) => `<li><span>${ABJ[k] || '-'}-</span> ${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${n.tail.map(x => { const k = x.indexOf(':'); return `<p class="pt">${k > 0 ? `<b>${esc(x.slice(0, k + 1))}</b>${esc(x.slice(k + 1))}` : esc(x)}</p>`; }).join('')}`;
 const markNotes = () => { const v = X.period && X.period.setup && X.period.setup.mark_notes; return Array.isArray(v) && v.length ? v : MARK_NOTES; };
 // ترتيب أعضاء اللجنة: بالصفة، ثم ببداية نطاق اللجان (1–8 قبل 9–16)، ثم بالترتيب المحفوظ
 const scopeStart = sc => { const m = String(sc || '').match(/\d+/); return m ? +m[0] : Infinity; };
@@ -692,6 +735,10 @@ async function drawStep4(pane) {
     ${zonesHtml()}
     ${(sesN || []).length ? '<div id="xs-px" class="xs-px"></div>' : '<div class="xs-soon">أكمل جدول الاختبارات في الخطوة الثالثة لتظهر جلسات التوزيع.</div>'}
 
+    <div class="xs-h sub"><h4>مهام الملاحظ</h4><p>تُطبع في النشرة تحت قائمة الملاحظين وخانات توقيعهم، وتصل لكل ملاحظ للتوقيع. كل سطر بند، والسطر المبدوء بـ «-» بند فرعي، والمبدوء بـ «*» سطر ختامي.</p></div>
+    <textarea id="xs-pnotes" class="xs-pnotes" rows="10">${esc(proctorNotesText())}</textarea>
+    <div class="xs-row-btns" style="margin-top:6px"><button type="button" class="text-action-btn" id="xs-pnreset">استعادة النص الافتراضي</button><small class="xs-note" id="xs-pnmsg"></small></div>
+
     <div class="xs-h sub"><h4>المناوبات أثناء فترة الاختبارات</h4><p>موقع كل مناوب قبل بدء الاختبار ووقت انصراف الطلاب. تظهر في النشرة، ويراها المعلم في حسابه بعد التفعيل.</p></div>
     <div class="xs-grid">
       <label class="xs-f"><span>المناوبة قبل الاختبار: من</span><input type="time" class="xs-dtm" data-k="before_from" value="${esc(dt.before_from)}"></label>
@@ -717,6 +764,8 @@ async function drawStep4(pane) {
   if ($('xs-px')) { const m = await import('./exam-proctors.js?v=' + ASSET_VERSION); await m.renderProctorStep($('xs-px'), p); }
   const saveSetup = async patch => savePeriod({ setup: { ...(X.period.setup || {}), ...patch } });
   bindZones(pane);
+  $('xs-pnotes').onchange = async e => { const v = e.target.value.trim(); if (await saveSetup({ proctor_notes: v && v !== PROCTOR_NOTES.trim() ? v : null })) $('xs-pnmsg').textContent = 'حُفظت مهام الملاحظ'; };
+  $('xs-pnreset').onclick = async () => { if (!confirm('استعادة نص مهام الملاحظ الافتراضي؟')) return; if (await saveSetup({ proctor_notes: null })) drawStep4(pane); };
   $('xs-cc').onchange = async e => { const n = Math.max(1, parseInt(e.target.value, 10) || 1); if (await savePeriod({ committee_count: n })) drawStep4(pane); };
   pane.querySelectorAll('.xs-dtm').forEach(i => i.onchange = async () => { await saveSetup({ duty_times: { ...dt, [i.dataset.k]: i.value } }); drawStep4(pane); });
   // حفظ المناوبات فور الكتابة أو الاختيار: الحفظات تُنفَّذ بالترتيب، وكل حفظ يبني على آخر نسخة محفوظة
@@ -874,7 +923,9 @@ async function loadExamCirculars() {
   const sig = (sfx, id) => { const c = by.get(circKey(sfx)); const r = c && (c.circular_recipients || []).find(x => x.profile_id === id); return r && r.signature || null; };
   return { list: data || [], by, sig };
 }
-function examCircularSpecs() {
+// قائمة الملاحظين: كل من له تكليف ملاحظة في جلسات الفترة، مرتبين أبجديًا
+const proctorIds = D => [...new Set((D.proctors || []).map(x => x.profile_id).filter(Boolean))].sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'ar'));
+function examCircularSpecs(D) {
   const p = X.period, su = p.setup || {}, out = [];
   const intro = what => `نفيدكم بتكليفكم ${what} خلال ${p.name}${p.start_date ? ` (من ${dayName(p.start_date)} ${hijri(p.start_date)} إلى ${dayName(p.end_date || p.start_date)} ${hijri(p.end_date || p.start_date)})` : ''}، آملين الاطلاع على ما ورد أدناه والموافقة عليه بالتوقيع.`;
   teamsOf().forEach(t => {
@@ -890,6 +941,9 @@ function examCircularSpecs() {
       recipients: [...new Set(rows.flatMap(x => [x.t, x.r]).filter(Boolean))],
       meta: { kind: 'review', rows: rows.map(x => ({ g: x.g, t: x.t || null, tn: x.t ? nameOf(x.t) : null, r: x.r || null, rn: x.r ? nameOf(x.r) : null })), notes: markNotes().filter(n => n.items.length) } });
   });
+  const prs = D ? proctorIds(D) : [];
+  if (prs.length) out.push({ key: 'proctors', title: `مهام الملاحظ — ${p.name}`, body: intro('بأعمال الملاحظة'), recipients: prs,
+    meta: { kind: 'proctors', notes: parseNotes(proctorNotesText()) } });
   const duties = (su.duties || []).filter(d => d.t);
   if (duties.length) {
     const pl = normPlan(p.day_plan), dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
@@ -899,7 +953,7 @@ function examCircularSpecs() {
   return out;
 }
 function circBlock(D) {
-  const specs = examCircularSpecs(), C = D.circ;
+  const specs = examCircularSpecs(D), C = D.circ;
   const stale = C.list.filter(c => !specs.some(s => circKey(s.key) === c.source_key));
   const rows = specs.map(s => { const c = C.by.get(circKey(s.key)), R = (c && c.circular_recipients) || [], n = R.length, k = R.filter(x => x.signed_at).length;
     return `<div class="xs-cr ${c ? (k === n ? 'ok' : '') : 'new'}"><b>${esc(s.title.split(' — ')[0])}</b>${c ? `<span class="xs-crp"><i style="width:${n ? Math.round(k * 100 / n) : 0}%"></i></span><small>وقّع ${k} من ${n}</small><button type="button" class="text-action-btn" data-circ="${c.id}">فتح</button>` : `<small>${(n2 => n2 === 1 ? 'عضو واحد' : n2 === 2 ? 'عضوان' : `${n2} ${n2 <= 10 ? 'أعضاء' : 'عضوًا'}`)(s.recipients.length)} · لم يُرسل</small>`}</div>`; }).join('');
@@ -909,8 +963,8 @@ function circBlock(D) {
     <div class="xs-row-btns">${specs.length ? `<button type="button" class="btn-primary" id="xs-circ">${C.list.length ? 'تحديث التعاميم وإرسال الجديد' : 'إرسال اللجان للتوقيع'}</button>` : ''}
       ${C.list.length ? '<label class="xs-crreset"><input type="checkbox" id="xs-crreset"> طلب إعادة التوقيع ممن وقّع (عند تغيّر المهام)</label>' : ''}</div>`;
 }
-async function sendExamCirculars(pane, btn) {
-  const specs = examCircularSpecs(), C = await loadExamCirculars();
+async function sendExamCirculars(pane, btn, D) {
+  const specs = examCircularSpecs(D), C = await loadExamCirculars();
   const stale = C.list.filter(c => !specs.some(s => circKey(s.key) === c.source_key));
   const reset = !!($('xs-crreset') && $('xs-crreset').checked);
   if (!confirm(`${C.list.length ? 'تحديث' : 'إرسال'} ${specs.length} ${specs.length <= 10 ? 'تعاميم' : 'تعميمًا'} للتوقيع؟${reset ? '\nسيُطلب من الجميع التوقيع من جديد.' : ''}${stale.length ? `\nوسيُحذف ${stale.length} لم يعد مطابقًا.` : ''}`)) return;
@@ -931,7 +985,7 @@ async function loadAllForBulletin() {
   if (!X.grid || X._gridFor !== X.period.id) { await loadStep3(); X._gridFor = X.period.id; }
   const [{ data: ses }, { data: pr }, st] = await Promise.all([
     scoped('exam_sessions', 'id, exam_date, slot, start_time, subjects', q => q.eq('period_id', X.period.id)),
-    scoped('exam_proctors', 'id, session_id, role', q => q.eq('period_id', X.period.id)),
+    scoped('exam_proctors', 'id, session_id, role, profile_id', q => q.eq('period_id', X.period.id)),
     committeeStats(),
   ]);
   return { ses: (ses || []).sort((a, b) => (a.exam_date + a.slot).localeCompare(b.exam_date + b.slot)), proctors: pr || [], st, circ: await loadExamCirculars() };
@@ -989,7 +1043,7 @@ async function drawStep6(pane) {
   pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
   pane.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { X.step = +b.dataset.go; drawWizard(); });
   $('xs-bul').onclick = () => printBulletin(D);
-  const cb = $('xs-circ'); if (cb) cb.onclick = () => sendExamCirculars(pane, cb);
+  const cb = $('xs-circ'); if (cb) cb.onclick = () => sendExamCirculars(pane, cb, D);
   pane.querySelectorAll('[data-circ]').forEach(b => b.onclick = () => openTile('circulars', null, b.dataset.circ));
   const act = $('xs-act'); if (act) act.onclick = async () => {
     if (!confirm('تفعيل الفترة الآن؟')) return;
@@ -1051,6 +1105,13 @@ function printBulletin(D) {
   // ٥ توزيع اللجان على المراقبين
   const { zones } = zonesCfg();
   const zHtml = zones.length ? tbl(['المراقب', 'اللجان'], zones.slice().sort((a, b) => a.from - b.from).map(z => `<tr><td>${esc(nameOf(z.sup))}</td><td>من ${z.from} إلى ${z.to}</td></tr>`)) : '';
+  // الملاحظون: قائمة بخانة توقيع (عمودان عند كثرة العدد) ثم مهام الملاحظ
+  const prIds = proctorIds(D);
+  const prRow = (id, i) => `<tr><td>${i + 1}</td><td class="nm">${esc(nameOf(id))}</td><td class="sg">${sigImg(D.circ && D.circ.sig('proctors', id))}</td></tr>`;
+  const prTbl = (ids, off) => tbl(['م', 'الملاحظ', 'التوقيع'], ids.map((id, i) => prRow(id, i + off)));
+  const half = Math.ceil(prIds.length / 2);
+  const prHtml = prIds.length ? `${prIds.length > 12 ? `<div class="two">${prTbl(prIds.slice(0, half), 0)}${prTbl(prIds.slice(half), half)}</div>` : prTbl(prIds, 0)}
+    <p class="mk">تعليمات خاصة بالملاحظة اليومية والدوام خلال ${esc(p.name)}</p>${notesHtml(parseNotes(proctorNotesText()))}` : '';
   // ٦ المناوبات
   const dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
   const duties = su.duties || [];
@@ -1070,6 +1131,7 @@ function printBulletin(D) {
     ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
     ${(++n, `<section class="teams">${teamsHtml}</section>`)}
     <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
+    ${prHtml ? `<div class="pg"></div>${sec(++n, 'الملاحظون ومهامهم', prHtml)}` : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
     ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml) : '')}
     <div class="signs"><span></span><div><b>مدير المدرسة ورئيس لجان الاختبارات</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
@@ -1090,7 +1152,7 @@ function printBulletin(D) {
     td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
     .team{ border:1px solid #D8E0EC; border-radius:8px; padding:10px 12px; margin-bottom:14px; } .team h3{ margin:4px 0 8px; font-size:16px; color:#13233F; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; }
     .pg{ break-before:page; page-break-before:always; } .teams{ margin-top:0; } .run{ margin:0 0 4px; font-size:11px; color:#4A5872; border-bottom:1px solid #D8E0EC; padding-bottom:3px; }
-    td.sg{ width:110px; height:30px; } img.esig{ max-height:34px; max-width:120px; display:block; margin:0 auto; } td.ps span.si img{ margin:4px 0 0; } td.ps{ text-align:right; padding:8px 10px; } td.ps b{ display:block; } td.ps span{ display:block; margin-top:10px; color:#4A5872; font-size:11px; }
+    td.sg{ width:110px; height:30px; } .two{ display:grid; grid-template-columns:1fr 1fr; gap:10px; } .two table{ margin:0; } td.nm{ text-align:right; } ol.pn{ margin:4px 0; padding-right:22px; } ol.pn > li{ margin:3px 0; } ul.ab{ list-style:none; margin:2px 0; padding-right:14px; color:#6B2A2A; } ul.ab span{ font-weight:700; } p.pt{ margin:6px 0 0; } img.esig{ max-height:34px; max-width:120px; display:block; margin:0 auto; } td.ps span.si img{ margin:4px 0 0; } td.ps{ text-align:right; padding:8px 10px; } td.ps b{ display:block; } td.ps span{ display:block; margin-top:10px; color:#4A5872; font-size:11px; }
     .sjh{ margin:6px 0 10px; font-size:16px; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; } tr.nt td{ text-align:right; font-size:11px; color:#633806; background:#FFF8EC !important; } .team td{ padding:7px 6px; } .team ol li{ margin:3px 0; }
     @media print{ .team{ border:0; padding:0; } }
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
@@ -1176,6 +1238,7 @@ function injectCss() {
 .xs-dpl{ border:1.5px solid var(--xs-b); border-radius:12px; padding:10px 14px; margin:6px 0 12px; } .xs-dpl > b{ font-size:13.5px; color:var(--xs-ink); } .xs-dpc{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .xs-dpc small{ color:var(--slate); }
 .xs-chip{ display:inline-flex; align-items:center; gap:4px; background:#EEF4FF; color:#1E3A6B; border-radius:999px; padding:4px 6px 4px 12px; font-size:13px; font-weight:600; } .xs-chip button{ border:0; background:transparent; color:#8A96A8; cursor:pointer; font-size:12px; } .xs-chip button:disabled{ opacity:.3; cursor:not-allowed; }
 .xs-dpa{ display:flex; gap:8px; } .xs-dpa input{ flex:1; }
+.xs-pnotes{ width:100%; font-size:13.5px; line-height:1.8; margin:0; }
 .xs-mkn textarea{ font-size:13.5px; line-height:1.7; } .xs-mkn{ display:grid; gap:10px; }
 .xs-newteam{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; border:1.5px dashed var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; } .xs-newteam .xs-nt{ flex:1; min-width:220px; } .xs-nt.bad{ border-color:#C0392B; } .xs-newteam .xs-ntb{ padding:10px 18px; font-size:14px; }
 .xs-ms{ display:grid; gap:6px; }

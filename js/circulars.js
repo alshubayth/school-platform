@@ -138,6 +138,10 @@ export function metaHtml(m, myId) {
       ${(m.rows || []).map((x, i) => `<tr${x.t === myId || x.r === myId ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(GL[x.g] || x.g || '')}</td><td>${esc(x.tn || '—')}${x.t === myId ? ' <em>أنت</em>' : ''}</td><td>${esc(x.rn || '—')}${x.r === myId ? ' <em>أنت</em>' : ''}</td></tr>`).join('')}
     </tbody></table>
     ${(m.notes || []).map(n => `<h5 class="red">${esc(n.title)}</h5><ol class="ci-ol">${(n.items || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>`).join('')}`;
+  if (m.kind === 'proctors') {
+    const n = m.notes || { items: [], tail: [] };
+    return `<ol class="ci-ol">${(n.items || []).map(i => `<li>${esc(i.t)}${(i.sub || []).length ? `<ul class="ci-ab">${i.sub.map((x, k) => `<li><b>${['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'][k] || '-'}-</b> ${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${(n.tail || []).map(x => `<p class="ci-tail">${esc(x)}</p>`).join('')}`;
+  }
   if (m.kind === 'duty') return `
     <table class="ci-t"><thead><tr><th>م</th><th>المناوب</th><th>${esc(m.beforeLabel || 'قبل الاختبار')}</th><th>وقت الانصراف</th></tr></thead><tbody>
       ${(m.rows || []).map((x, i) => `<tr${tag(x.t)}><td>${i + 1}</td><td>${esc(x.tn)}${x.t === myId ? ' <em>أنت</em>' : ''}</td><td>${esc(x.before || '—')}</td><td>${esc(x.after || '—')}</td></tr>${x.note ? `<tr class="nt${x.t === myId ? ' me' : ''}"><td></td><td colspan="3">ملاحظة: ${esc(x.note)}</td></tr>` : ''}`).join('')}
@@ -415,7 +419,7 @@ function injectCss() {
 .ci-doc-h h3{ margin:0; font-size:20px; color:var(--ci-ink); } .ci-doc-h small{ color:var(--slate); font-size:12.5px; } .ci-doc-h b.late{ color:var(--ci-r); }
 .ci-body p{ margin:0 0 10px; font-size:15px; line-height:1.9; color:#1D2B45; }
 .ci-doc h5{ margin:14px 0 4px; font-size:14px; color:var(--ci-ink); } .ci-doc h5.red{ color:#A11D1D; }
-.ci-ol{ margin:0; padding-right:22px; } .ci-ol li{ margin:4px 0; font-size:14px; line-height:1.8; }
+.ci-ol{ margin:0; padding-right:22px; } .ci-ab{ list-style:none; padding-right:14px; margin:2px 0; color:#6B2A2A; } .ci-tail{ font-weight:700; margin:8px 0 0; } .ci-ol li{ margin:4px 0; font-size:14px; line-height:1.8; }
 .ci-t{ width:100%; border-collapse:collapse; margin:6px 0 8px; font-size:13.5px; } .ci-t th{ background:#13233F; color:#fff; padding:7px; font-weight:700; } .ci-t td{ border-bottom:1px solid #EEF2F8; padding:8px; text-align:center; }
 .ci-t tr.me td{ background:#FFF6E0; font-weight:700; } .ci-t em{ font-style:normal; font-size:11px; background:#E0A526; color:#fff; border-radius:20px; padding:1px 8px; margin-inline-start:4px; } .ci-t tr.nt td{ font-size:12px; color:#633806; text-align:right; border-bottom-style:dashed; }
 .ci-att{ display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; border:1.5px solid var(--ci-b); border-radius:14px; padding:12px 14px; margin-top:12px; background:#FBFCFE; }
