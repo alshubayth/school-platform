@@ -37,6 +37,8 @@ const LAB_SHEETS = [
   { grade: 'الثالث المتوسط', path: '/lessons/g3-u3-ecommerce.html', unit: 'الوحدة الثالثة', title: 'التجارة الإلكترونية', lessons: 'مقدمة في التجارة الإلكترونية · التعاملات عبر الإنترنت', pages: '98 – 129', count: 29 },
 ];
 
+// طباعة أوراق المرحلة (أو نماذج إجابتها) مصغّرة على ورقة A4 بالعرض: كل ورقتين في صفحة
+const twoUp = (g, key) => `/lessons/two-up.html?s=${LAB_SHEETS.filter(s => s.grade === g).map(s => s.path).join(',')}${key ? '&k=1' : ''}&print=1`;
 function renderSheets() {
   const wrap = document.getElementById('lab-sheets-list');
   if (!wrap) return;
@@ -44,6 +46,10 @@ function renderSheets() {
   wrap.innerHTML = grades.map((g, gi) => `
     <div class="lab-sheets-col g${gi}">
       <div class="lab-sheets-head"><span>${esc(g)}</span><small>${(n => n === 1 ? 'ورقة واحدة' : n === 2 ? 'ورقتان' : n + ' أوراق')(LAB_SHEETS.filter(s => s.grade === g).length)}</small></div>
+      <div class="lab-two-up">
+        <a href="${twoUp(g, false)}" target="_blank" rel="noopener">🖨 أوراق الطالب في صفحة بالعرض</a>
+        <a href="${twoUp(g, true)}" target="_blank" rel="noopener" class="k">🖨 نماذج الإجابة في صفحة بالعرض</a>
+      </div>
       ${LAB_SHEETS.map((s, i) => s.grade !== g ? '' : `
         <article class="lab-sheet">
           <div class="lab-sheet-paper" aria-hidden="true"><i></i><i></i><i></i><b>${s.count}</b><em>سؤالًا</em></div>
