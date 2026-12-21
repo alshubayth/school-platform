@@ -5,7 +5,7 @@
  * الفترة مسودة حتى تُفعَّل؛ والتفعيل في الخطوة الأخيرة.
  * ========================================================================= */
 import { subjectMatches } from './teacher-scope.js';
-import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles, ASSET_VERSION, printOrgName, printLogo } from './core.js';
+import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, openTile, backToTiles, ASSET_VERSION, printOrgName, printLogo, officialFrame, OFFICIAL_CSS } from './core.js';
 
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -1125,7 +1125,7 @@ function printBulletin(D) {
   const rvHtml = rvSubj.map((sj, k) => `<div class="pg">${k === 0 ? `<h2><span>@RVN@</span>لجان مراجعة التصحيح</h2>` : `<p class="run">لجان مراجعة التصحيح</p>`}<h3 class="sjh">مادة ${esc(sj)}</h3>
     ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t, sj)}${sgCell(x.r, sj)}</tr>`))}${mkHtml}</div>`).join('');
   const body = `
-    <header><div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>نشرة ${esc(p.name)}</h1><div class="sub">${esc([p.semester, p.academic_year].filter(Boolean).join(' · '))}${p.start_date ? ` · من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div></div></header>
+    <div class="ttl"><h1>نشرة ${esc(p.name)}</h1><div class="sub">${p.start_date ? `من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div>
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
     ${D.ses.length ? sec(++n, 'جدول الاختبارات', tbl(['اليوم', 'الفترة', ...GR.map(g => GL[g])], schedRows)) : ''}
     ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
@@ -1143,7 +1143,8 @@ function printBulletin(D) {
     .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
     .doc{ max-width:186mm; margin:0 auto; padding:10px 0 30px; } table{ table-layout:auto; } td{ word-break:break-word; }
     @media print{ .doc{ max-width:none; width:auto; margin:0; padding:0; } html,body{ width:auto; } }
-    header .hd{ display:flex; gap:14px; align-items:center; border-bottom:3px solid #13233F; padding-bottom:10px; margin-bottom:14px; } header img{ height:62px; }
+    ${OFFICIAL_CSS}
+    .ttl{ text-align:center; margin:2px 0 12px; } .ttl h1{ display:inline-block; background:#EEF3F8; border:1.5px solid #C9D5E8; border-radius:8px; padding:6px 26px; }
     .org{ font-size:12px; color:#4A5872; font-weight:700; } h1{ margin:2px 0; font-size:20px; } .sub{ font-size:12px; color:#2C4A7C; }
     section{ margin-top:16px; } h2{ font-size:15px; margin:0 0 8px; display:flex; align-items:center; gap:8px; color:#13233F; border-bottom:1.5px solid #D8E0EC; padding-bottom:4px; break-after:avoid; }
     h2 span{ display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#13233F; color:#fff; font-size:12px; }
@@ -1159,7 +1160,7 @@ function printBulletin(D) {
     .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .mk{ margin:10px 0 2px; font-weight:800; color:#A11D1D; text-decoration:underline; text-underline-offset:4px; } td .dv{ font-size:11px; color:#4A5872; } .muted{ color:#8A95A8; margin:2px 0; }
     .signs{ display:flex; justify-content:space-between; margin-top:28px; break-inside:avoid; } .signs div{ display:grid; gap:8px; min-width:230px; }
     @media print{ .bar{ display:none; } }
-  </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div><div class="doc">${body}</div></body></html>`);
+  </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div><div class="doc">${officialFrame(body, [p.academic_year ? 'العام الدراسي ' + p.academic_year : '', p.semester || '', 'نشرة ' + p.name])}</div></body></html>`);
   w.document.close();
 }
 

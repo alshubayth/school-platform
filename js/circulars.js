@@ -5,7 +5,7 @@
  * وتُطبع التواقيع في النشرة داخل خانات أصحابها.
  * الكتابة عبر دوال قاعدة البيانات (sql/circulars.sql).
  * ========================================================================= */
-import { sb, currentUserId, currentSchoolId, currentProfile, isAdminOrDeputy, isOwnerAccount, setSubRoute, printOrgName, printLogo } from './core.js';
+import { sb, currentUserId, currentSchoolId, currentProfile, isAdminOrDeputy, isOwnerAccount, setSubRoute, officialFrame, OFFICIAL_CSS } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -286,21 +286,20 @@ function bindTrack(c, recs, me) {
 
 function printRecord(c, recs) {
   const list = [...recs].sort((a, b) => nameOf(a.profile_id).localeCompare(nameOf(b.profile_id), 'ar'));
-  const logo = printLogo();
   const w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>
     @page{ size:A4; margin:14mm; } body{ font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-    .hd{ display:flex; gap:12px; align-items:center; border-bottom:3px solid #13233F; padding-bottom:8px; margin-bottom:12px; } .hd img{ height:56px; } .org{ font-weight:700; color:#4A5872; } h1{ font-size:18px; margin:2px 0; }
+    ${OFFICIAL_CSS} .ttl{ text-align:center; margin-bottom:10px; } h1{ font-size:18px; margin:2px 0; } .ttl div{ color:#4A5872; }
     .body p{ margin:4px 0; } table{ width:100%; border-collapse:collapse; margin-top:10px; } th,td{ border:1px solid #9AA6BA; padding:5px 7px; text-align:center; } th{ background:#13233F; color:#fff; }
     td img{ max-height:38px; max-width:150px; } td.n{ text-align:right; } .me{ background:#FFF8E6; } h5{ margin:10px 0 2px; font-size:13px; } h5.red{ color:#A11D1D; } em{ font-style:normal; } .ci-ol{ margin:2px 0; padding-right:20px; }
     .bar{ position:sticky; top:0; background:#13233F; padding:8px; text-align:left; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; } @media print{ .bar{ display:none; } }
   </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div>
-  <div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>${esc(c.title)}</h1><div>${MODE[c.mode][0]} · ${esc(stamp(c.created_at))}</div></div></div>
+  ${officialFrame(`<div class="ttl"><h1>${esc(c.title)}</h1><div>${MODE[c.mode][0]} · ${esc(stamp(c.created_at))}</div></div>
   <div class="body">${paras(c.body)}${metaHtml(c.meta, null).replace(/ci-t/g, 'x')}</div>
   <h5>كشف التواقيع</h5>
   <table><thead><tr><th>م</th><th>الاسم</th><th>الحالة</th><th>التوقيع</th><th>وقت التوقيع</th><th>ملاحظة</th></tr></thead><tbody>
   ${list.map((x, i) => `<tr><td>${i + 1}</td><td class="n">${esc(nameOf(x.profile_id))}</td><td>${x.signed_at ? 'وقّع' : x.read_at ? 'اطّلع' : 'لم يطّلع'}</td><td>${x.signature ? `<img src="${x.signature}">` : ''}</td><td>${esc(stamp(x.signed_at))}</td><td>${esc(x.note || '')}</td></tr>`).join('')}
-  </tbody></table></body></html>`);
+  </tbody></table>`, ['تعميم', short(c.created_at)])}</body></html>`);
   w.document.close();
 }
 
