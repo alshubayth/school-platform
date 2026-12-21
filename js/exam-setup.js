@@ -18,7 +18,7 @@ export const TEAMS = [
     'تسليم مراقبي اللجان أوراق الإجابة عند الساعة {distribute} صباحًا.',
     'فتح مظاريف الأسئلة بحضور المعلم وتوزيعها حسب اللجان قبل الاختبار بخمس عشرة دقيقة.',
     'استلام أوراق الطلاب من مراقبي اللجان بعد نهاية الفترة، وتسليمها للمصححين حسب كشف التسليم بالعدد.',
-    'إعداد محاضر الغش والغياب وعهد الطالب المتأخر، وتصوير الكمية اللازمة للاختبار.',
+    'إعداد محاضر الغش والغياب وتعهد الطالب المتأخر، وتصوير الكمية اللازمة للاختبار.',
     'إعداد وتجهيز أوراق الأسئلة والإجابة يوميًا قبل خروجها إلى اللجان، ووضعها في ملف لكل لجنة حسب العدد الفعلي.',
     'ترتيب غرفة التحكم والضبط، وحفظ الأوراق بعد تغليفها في مكان آمن.',
     'إعداد ملف لأصل الأسئلة وأصل الإجابة، وملف لكشوف استلام أوراق الإجابة وكشوف الملاحظة اليومية.',
@@ -45,7 +45,7 @@ export const TEAMS = [
     'التأكد من مطابقة ورقة الأسئلة لبيانات الطاولة وأنها تخص الصف أو المرحلة.',
   ] },
   { key: 'tadqeeq', title: 'لجنة تدقيق الدرجات في نظام نور', roles: ['نائب الرئيس', 'عضو'], tasks: [
-    'التأكد من تصحيح السؤال المقالي وتظليله في أوراق الإجابة بعد الانتهاء من التصحيح والمراجعة لكل مادة.',
+    'التأكد من تصحيح السؤال المقالي وتظليله في أوراق الإجابة بعد الانتهاء من التصحيح والمراجعة لكل مادة، والتأكد من تصحيح كل سؤال له درجة، مع وضع مربع الإجمالي وكتابة الدرجة بسطًا ومقامًا.',
     'تدقيق الكشوف بعد انتهاء معلم المادة من المراجعة، ولا تبدأ لجنة التدقيق قبل معلم المادة مهما كانت الأسباب.',
     'مطابقة الكشوف المخرجة من نظام نور مع كشف التصحيح الآلي.',
     'تعبئة النموذج الخاص بلجنة التدقيق عند وجود خطأ، وتسليمه للجنة الرصد لتعديله في نظام نور.',
@@ -69,6 +69,22 @@ export const TEAMS = [
   ] },
 ];
 export const teamTitle = k => (TEAMS.find(t => t.key === k) || {}).title || k;
+const MARK_NOTES = [
+  { title: 'طريقة التصحيح في الأسئلة المقالية (بالقلم الأحمر):', items: [
+    'يشير المصحح بعلامة صح أمام الإجابة الصحيحة، ويكتب درجة هذه الفقرة في دائرة.',
+    'يشير المصحح بعلامة خطأ أمام الفقرة الخاطئة.',
+    'تُجمع درجات الفقرات التفصيلية في ناتج نهائي في (مربع بسط ومقام)، وتُظلَّل في الخانة المخصصة لها في ورقة الإجابة.',
+    'وضع عبارة (متروك) في الخانات الفارغة من ورقة إجابة الطالب.'] },
+  { title: 'طريقة المراجعة في الأسئلة المقالية (بالقلم الأسود):', items: [
+    'تتم المراجعة الفنية للتأكد من أن كل إجابة أخذت حقها من الدرجات.',
+    'توضع علامة صح أمام الإجابة، ويوقّع المراجع بالقلم الأسود.',
+    'التأكد من تظليل درجة المقالي في المكان المخصص.'] },
+];
+const markNotes = () => { const v = X.period && X.period.setup && X.period.setup.mark_notes; return Array.isArray(v) && v.length ? v : MARK_NOTES; };
+// ترتيب أعضاء اللجنة: بالصفة، ثم ببداية نطاق اللجان (1–8 قبل 9–16)، ثم بالترتيب المحفوظ
+const scopeStart = sc => { const m = String(sc || '').match(/\d+/); return m ? +m[0] : Infinity; };
+const scopeTxt = sc => { const m = String(sc || '').match(/(\d+)\s*[-–—]\s*(\d+)/); if (!m) return sc || '—'; const [a, b] = [+m[1], +m[2]].sort((x, y) => x - y); return `من ${a} إلى ${b}`; };
+const memberOrder = t => (a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || scopeStart(a.scope) - scopeStart(b.scope) || a.sort_order - b.sort_order;
 const CUSTOM_ROLES = ['رئيس اللجنة', 'نائب الرئيس', 'مقرر', 'عضو'];
 /* لجان الفترة: لجان النشرة (بأسماء قابلة للتعديل) + لجان تضيفها الإدارة، محفوظة في setup.teams */
 function teamsOf() {
@@ -387,7 +403,7 @@ function drawStep2(pane) {
     <label class="xs-f wide xs-chair"><span>رئيس لجان الاختبارات</span><b>${esc((X.period.setup && X.period.setup.chair) || 'مدير المدرسة')}</b></label>
     <datalist id="xs-staff">${X.staff.map(s => `<option value="${esc(s.full_name)}">`).join('')}</datalist>
     ${teamsOf().map(t => {
-      const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
+      const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
       return `<div class="xs-team" data-t="${t.key}">
         <div class="xs-th"><b class="xs-tn">${esc(t.title)}</b><button type="button" class="xs-ren" title="تعديل اسم اللجنة" aria-label="تعديل اسم اللجنة">✎</button>${t.custom || ms.length === 0 ? `<button type="button" class="xs-tdel" title="${t.custom ? 'حذف اللجنة' : 'إخفاء اللجنة من هذه الفترة'}" aria-label="حذف اللجنة">🗑</button>` : ''}<span>${ms.length ? `${ms.length} ${ms.length === 1 ? 'عضو' : ms.length === 2 ? 'عضوان' : ms.length <= 10 ? 'أعضاء' : 'عضوًا'}` : 'لم يُضف أعضاء'}</span></div>
         <div class="xs-ms">${ms.map(m => `<div class="xs-m" data-id="${m.id}">
@@ -568,7 +584,16 @@ function drawStep3Body(pane) {
           <select class="xs-rt">${tOpts(x.sj, x.g, x.t).replace('— اختر المعلم —', '— اختر المصحح —')}</select><select class="xs-rr">${tOpts(x.sj, x.g, x.r).replace('— اختر المعلم —', '— اختر المراجع —')}</select>
           <span class="xs-ra">${last ? '<button type="button" class="xs-radd" title="مصحح آخر لهذه المادة">+</button>' : ''}${first ? '' : '<button type="button" class="xs-mx xs-rdel" aria-label="حذف">✕</button>'}</span></div>`; }).join('')}</div>
       <button type="button" class="text-action-btn" id="xs-rauto">تعبئة تلقائية: المصحح معلم المادة، والمراجع زميل يدرّس المادة نفسها</button>` : '<p class="xs-note">اختر المواد في الجدول أعلاه لتظهر هنا.</p>'}
+    <div class="xs-h sub"><h4>تعليمات التصحيح والمراجعة</h4><p>تُطبع في النشرة تحت لجان مراجعة التصحيح. كل سطر بند.</p></div>
+    <div class="xs-mkn">${markNotes().map((x, i) => `<label class="xs-f wide"><span>${esc(x.title)}</span><textarea class="xs-mkt" data-i="${i}" rows="${Math.max(3, x.items.length + 1)}">${esc(x.items.join('\n'))}</textarea></label>`).join('')}
+      <button type="button" class="text-action-btn" id="xs-mkreset">استعادة النص الافتراضي</button></div>
     ${footer(3)}`;
+  pane.querySelectorAll('.xs-mkt').forEach(ta => ta.onchange = async () => {
+    const cur = markNotes().map(x => ({ ...x }));
+    cur[+ta.dataset.i].items = ta.value.split('\n').map(x => x.trim()).filter(Boolean);
+    await saveSetup({ mark_notes: cur });
+  });
+  $('xs-mkreset').onclick = async () => { if (!confirm('استعادة نص التعليمات الافتراضي؟')) return; await saveSetup({ mark_notes: null }); drawStep3Body(pane); };
 
   // الجدول
   pane.querySelectorAll('.xs-sr[data-k]').forEach(row => row.querySelectorAll('.xs-sj').forEach(sel => sel.onchange = () => {
@@ -933,9 +958,17 @@ function printBulletin(D) {
   // ١ اليوم الاختباري
   const groups = new Map();
   days.forEach(d => { const c = dayConf(p.day_plan, d), k = c.slots.map(x => x.start + '/' + x.minutes).join('|'); if (!groups.has(k)) groups.set(k, { d, days: [] }); groups.get(k).days.push(d); });
-  const dayHtml = [...groups.values()].map(g => `${groups.size > 1 ? `<p class="gh">${g.days.map(d => esc(dayName(d))).join('، ')}</p>` : ''}${tbl(['الوقت', 'البيان'], dayTimeline(p.day_plan, g.d).map(r => `<tr><td class="t">${esc(t12(r.t))}${r.end ? ' – ' + esc(t12(r.end)) : ''}</td><td>${esc(r.label)}${r.minutes ? ` (${esc(durTxt(r.minutes))})` : ''}</td></tr>`))}`).join('');
+  // جدول واحد لليوم الاختباري: البنود المتطابقة سطر واحد، وما يختلف بين الأيام (مدة الاختبار) يُذكر بأيامه
+  const G = [...groups.values()].map(g => ({ ...g, rows: dayTimeline(p.day_plan, g.d) }));
+  const sameShape = G.length > 1 && G.every(g => g.rows.map(r => r.label).join('|') === G[0].rows.map(r => r.label).join('|'));
+  const tTxt = r => `${t12(r.t)}${r.end ? ' – ' + t12(r.end) : ''}`, dTxt = r => (r.minutes ? ` (${durTxt(r.minutes)})` : '');
+  const dayHtml = sameShape ? tbl(['الوقت', 'البيان'], G[0].rows.map((r0, i) => {
+    const vs = G.map(g => g.rows[i]), same = vs.every(r => tTxt(r) === tTxt(r0) && dTxt(r) === dTxt(r0));
+    if (same) return `<tr><td class="t">${esc(tTxt(r0))}</td><td>${esc(r0.label)}${esc(dTxt(r0))}</td></tr>`;
+    return `<tr><td class="t">${G.map((g, k) => `<div>${esc(tTxt(vs[k]))}</div>`).join('')}</td><td>${esc(r0.label)}${G.map((g, k) => `<div class="dv">${esc(g.days.map(d => dayName(d)).join('، '))}${esc(dTxt(vs[k]))}</div>`).join('')}</td></tr>`;
+  })) : [...groups.values()].map(g => `${groups.size > 1 ? `<p class="gh">${g.days.map(d => esc(dayName(d))).join('، ')}</p>` : ''}${tbl(['الوقت', 'البيان'], dayTimeline(p.day_plan, g.d).map(r => `<tr><td class="t">${esc(t12(r.t))}${r.end ? ' – ' + esc(t12(r.end)) : ''}</td><td>${esc(r.label)}${r.minutes ? ` (${esc(durTxt(r.minutes))})` : ''}</td></tr>`))}`).join('');
   // ٢ جدول الاختبارات
-  const schedRows = [...sesBy.entries()].map(([d, xs]) => xs.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${xs.length}" class="d"><b>${esc(dayName(d))}</b><br>${esc(hijri(d))}</td>` : ''}<td>${xs.length > 1 ? 'الفترة ' + SLOTN[x.slot - 1] : 'الاختبار'}<br><small>${esc(t12(x.start_time || pl.start))}</small></td>${GR.map(g => `<td>${esc((x.subjects || {})[g] || '—')}</td>`).join('')}</tr>`).join(''));
+  const schedRows = [...sesBy.entries()].map(([d, xs]) => xs.map((x, i) => `<tr>${i === 0 ? `<td rowspan="${xs.length}" class="d"><b>${esc(dayName(d))}</b><br>${esc(hijri(d).replace(/\s*هـ$/, ''))}</td>` : ''}<td>${xs.length > 1 ? 'الفترة ' + SLOTN[x.slot - 1] : 'الاختبار'}<br><small>${esc(t12(x.start_time || pl.start))}</small></td>${GR.map(g => `<td>${esc((x.subjects || {})[g] || '—')}</td>`).join('')}</tr>`).join(''));
   // ٣ الأسئلة
   const sch = [...scheduled().values()].sort((a, b) => SUBJ.indexOf(a.subject) - SUBJ.indexOf(b.subject) || GR.indexOf(a.grade) - GR.indexOf(b.grade));
   const asgFor = (sj, gr) => { const sid = (X.subjects.find(x => x.name === sj) || {}).id; return X.assign.find(a => a.subject_id === sid && a.grade_level === gr); };
@@ -944,8 +977,8 @@ function printBulletin(D) {
     ${tbl(['المادة', 'الصف', 'المعلم المكلّف بالأسئلة', 'يوم التصوير'], sch.map(r => { const a = asgFor(r.subject, r.grade); return `<tr><td>${esc(r.subject)}</td><td>${esc(GL[r.grade])}</td><td>${a ? esc(nameOf(a.responsible_teacher_id)) : '—'}</td><td>${pd[r.subject] ? esc(dayName(pd[r.subject]) + ' ' + hijri(pd[r.subject])) : '—'}</td></tr>`; }))}`;
   // ٤ لجان العمل
   const teamsHtml = teamsOf().map(t => {
-    const ms = X.members.filter(m => m.team_type === t.key).sort((a, b) => t.roles.indexOf(a.role) - t.roles.indexOf(b.role) || a.sort_order - b.sort_order);
-    return `<div class="team"><h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : ''].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(m.scope || '—')}</td>` : ''}</tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
+    const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
+    return `<div class="team"><h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : ''].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}</tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
       <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
   }).join('');
   // ٥ توزيع اللجان على المراقبين
@@ -966,15 +999,16 @@ function printBulletin(D) {
     ${sec(++n, 'لجان العمل ومهامها', `${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}${teamsHtml}`)}
     ${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
-    ${rvHtml ? sec(++n, 'لجان مراجعة التصحيح', rvHtml) : ''}
+    ${rvHtml || markNotes().some(x => x.items.length) ? sec(++n, 'لجان مراجعة التصحيح', rvHtml + markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('')) : ''}
     <div class="signs"><div><b>وكيل الشؤون التعليمية</b><span>الاسم: ............................</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
-    @page{ size:A4; margin:12mm 12mm 14mm; } *{ box-sizing:border-box; }
+    @page{ size:A4 portrait; margin:12mm 14mm 14mm; } *{ box-sizing:border-box; }
     body{ margin:0; font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
-    .doc{ max-width:186mm; margin:0 auto; padding:10px 0 30px; }
+    .doc{ max-width:186mm; margin:0 auto; padding:10px 0 30px; } table{ table-layout:auto; } td{ word-break:break-word; }
+    @media print{ .doc{ max-width:none; width:auto; margin:0; padding:0; } html,body{ width:auto; } }
     header .hd{ display:flex; gap:14px; align-items:center; border-bottom:3px solid #13233F; padding-bottom:10px; margin-bottom:14px; } header img{ height:62px; }
     .org{ font-size:12px; color:#4A5872; font-weight:700; } h1{ margin:2px 0; font-size:20px; } .sub{ font-size:12px; color:#2C4A7C; }
     section{ margin-top:16px; } h2{ font-size:15px; margin:0 0 8px; display:flex; align-items:center; gap:8px; color:#13233F; border-bottom:1.5px solid #D8E0EC; padding-bottom:4px; break-after:avoid; }
@@ -984,7 +1018,7 @@ function printBulletin(D) {
     td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
     .team{ border:1px solid #D8E0EC; border-radius:8px; padding:8px 10px; margin-bottom:10px; break-inside:avoid; } .team h3{ margin:0 0 4px; font-size:13.5px; color:#2C4A7C; }
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
-    .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .muted{ color:#8A95A8; margin:2px 0; }
+    .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .mk{ margin:10px 0 2px; font-weight:800; color:#A11D1D; text-decoration:underline; text-underline-offset:4px; } td .dv{ font-size:11px; color:#4A5872; } .muted{ color:#8A95A8; margin:2px 0; }
     .signs{ display:flex; justify-content:space-between; margin-top:28px; break-inside:avoid; } .signs div{ display:grid; gap:8px; min-width:230px; }
     @media print{ .bar{ display:none; } }
   </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div><div class="doc">${body}</div></body></html>`);
@@ -1066,6 +1100,7 @@ function injectCss() {
 .xs-dpl{ border:1.5px solid var(--xs-b); border-radius:12px; padding:10px 14px; margin:6px 0 12px; } .xs-dpl > b{ font-size:13.5px; color:var(--xs-ink); } .xs-dpc{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; } .xs-dpc small{ color:var(--slate); }
 .xs-chip{ display:inline-flex; align-items:center; gap:4px; background:#EEF4FF; color:#1E3A6B; border-radius:999px; padding:4px 6px 4px 12px; font-size:13px; font-weight:600; } .xs-chip button{ border:0; background:transparent; color:#8A96A8; cursor:pointer; font-size:12px; } .xs-chip button:disabled{ opacity:.3; cursor:not-allowed; }
 .xs-dpa{ display:flex; gap:8px; } .xs-dpa input{ flex:1; }
+.xs-mkn textarea{ font-size:13.5px; line-height:1.7; } .xs-mkn{ display:grid; gap:10px; }
 .xs-newteam{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; border:1.5px dashed var(--xs-b); border-radius:14px; padding:12px 14px; margin-bottom:10px; } .xs-newteam .xs-nt{ flex:1; min-width:220px; } .xs-nt.bad{ border-color:#C0392B; } .xs-newteam .xs-ntb{ padding:10px 18px; font-size:14px; }
 .xs-ms{ display:grid; gap:6px; }
 .xs-m{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 34px; gap:8px; align-items:center; background:#FBFCFE; border:1px solid #EEF2F8; border-radius:10px; padding:6px 8px; }
