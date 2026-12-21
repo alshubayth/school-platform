@@ -865,6 +865,67 @@ async function drawStep5(pane) {
   });
 }
 
+/* ---------- التوقيع الإلكتروني: كل لجنة تعميم مستقل في قسم التعاميم ---------- */
+const circKey = sfx => `exam:${X.period.id}:${sfx}`;
+async function loadExamCirculars() {
+  const { data } = await sb.from('circulars').select('id, title, source_key, closed, circular_recipients(profile_id, signed_at, signature)')
+    .eq('source', 'exam').like('source_key', `exam:${X.period.id}:%`);
+  const by = new Map((data || []).map(c => [c.source_key, c]));
+  const sig = (sfx, id) => { const c = by.get(circKey(sfx)); const r = c && (c.circular_recipients || []).find(x => x.profile_id === id); return r && r.signature || null; };
+  return { list: data || [], by, sig };
+}
+function examCircularSpecs() {
+  const p = X.period, su = p.setup || {}, out = [];
+  const intro = what => `نفيدكم بتكليفكم ${what} خلال ${p.name}${p.start_date ? ` (من ${dayName(p.start_date)} ${hijri(p.start_date)} إلى ${dayName(p.end_date || p.start_date)} ${hijri(p.end_date || p.start_date)})` : ''}، آملين الاطلاع على ما ورد أدناه والموافقة عليه بالتوقيع.`;
+  teamsOf().forEach(t => {
+    const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
+    if (!ms.length) return;
+    out.push({ key: 'team:' + t.key, title: `${t.title} — ${p.name}`, body: intro(`ضمن أعضاء ${t.title}`), recipients: [...new Set(ms.map(m => m.member_id))],
+      meta: { kind: 'team', scope: !!t.scope, members: ms.map(m => ({ id: m.member_id, name: nameOf(m.member_id), role: m.role || 'عضو', scope: t.scope ? scopeTxt(m.scope) : null })), tasks: teamTasks(t.key) } });
+  });
+  const rv = (su.review || []).filter(x => x.t || x.r);
+  [...new Set(rv.map(x => x.sj))].forEach(sj => {
+    const rows = rv.filter(x => x.sj === sj);
+    out.push({ key: 'review:' + sj, title: `لجنة تصحيح ومراجعة مادة ${sj} — ${p.name}`, body: intro(`بتصحيح ومراجعة مادة ${sj}`),
+      recipients: [...new Set(rows.flatMap(x => [x.t, x.r]).filter(Boolean))],
+      meta: { kind: 'review', rows: rows.map(x => ({ g: x.g, t: x.t || null, tn: x.t ? nameOf(x.t) : null, r: x.r || null, rn: x.r ? nameOf(x.r) : null })), notes: markNotes().filter(n => n.items.length) } });
+  });
+  const duties = (su.duties || []).filter(d => d.t);
+  if (duties.length) {
+    const pl = normPlan(p.day_plan), dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
+    out.push({ key: 'duty', title: `المناوبة أثناء فترة الاختبارات — ${p.name}`, body: intro('بالمناوبة'), recipients: [...new Set(duties.map(d => d.t))],
+      meta: { kind: 'duty', beforeLabel: `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, rows: duties.map(d => ({ t: d.t, tn: nameOf(d.t), before: d.before || null, after: d.after || null, note: d.note || null })) } });
+  }
+  return out;
+}
+function circBlock(D) {
+  const specs = examCircularSpecs(), C = D.circ;
+  const stale = C.list.filter(c => !specs.some(s => circKey(s.key) === c.source_key));
+  const rows = specs.map(s => { const c = C.by.get(circKey(s.key)), R = (c && c.circular_recipients) || [], n = R.length, k = R.filter(x => x.signed_at).length;
+    return `<div class="xs-cr ${c ? (k === n ? 'ok' : '') : 'new'}"><b>${esc(s.title.split(' — ')[0])}</b>${c ? `<span class="xs-crp"><i style="width:${n ? Math.round(k * 100 / n) : 0}%"></i></span><small>وقّع ${k} من ${n}</small><button type="button" class="text-action-btn" data-circ="${c.id}">فتح</button>` : `<small>${(n2 => n2 === 1 ? 'عضو واحد' : n2 === 2 ? 'عضوان' : `${n2} ${n2 <= 10 ? 'أعضاء' : 'عضوًا'}`)(s.recipients.length)} · لم يُرسل</small>`}</div>`; }).join('');
+  return `<div class="xs-h sub"><h4>التوقيع الإلكتروني</h4><p>تُرسل كل لجنة لأعضائها تعميمًا مستقلًا في قسم «التعاميم»، فيطّلع كل معلم على لجنته ومهامه ويوافق ويوقّع، وتُطبع التواقيع في النشرة داخل خانات أصحابها.</p></div>
+    ${specs.length ? `<div class="xs-crs">${rows}</div>` : '<p class="xs-note">لا توجد لجان بأعضاء بعد.</p>'}
+    ${stale.length ? `<p class="xs-note xs-warnt">${stale.length} ${stale.length <= 10 ? 'تعاميم' : 'تعميمًا'} لم تعد مطابقة لأي لجنة وستُحذف عند التحديث.</p>` : ''}
+    <div class="xs-row-btns">${specs.length ? `<button type="button" class="btn-primary" id="xs-circ">${C.list.length ? 'تحديث التعاميم وإرسال الجديد' : 'إرسال اللجان للتوقيع'}</button>` : ''}
+      ${C.list.length ? '<label class="xs-crreset"><input type="checkbox" id="xs-crreset"> طلب إعادة التوقيع ممن وقّع (عند تغيّر المهام)</label>' : ''}</div>`;
+}
+async function sendExamCirculars(pane, btn) {
+  const specs = examCircularSpecs(), C = await loadExamCirculars();
+  const stale = C.list.filter(c => !specs.some(s => circKey(s.key) === c.source_key));
+  const reset = !!($('xs-crreset') && $('xs-crreset').checked);
+  if (!confirm(`${C.list.length ? 'تحديث' : 'إرسال'} ${specs.length} ${specs.length <= 10 ? 'تعاميم' : 'تعميمًا'} للتوقيع؟${reset ? '\nسيُطلب من الجميع التوقيع من جديد.' : ''}${stale.length ? `\nوسيُحذف ${stale.length} لم يعد مطابقًا.` : ''}`)) return;
+  btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
+  const p = X.period, due = p.start_date ? new Date(p.start_date + 'T06:00:00+03:00').toISOString() : null;
+  for (const s of specs) {
+    const { error } = await sb.rpc('circular_save', { p_school: p.school_id || currentSchoolId, p_id: null, p_title: s.title, p_body: s.body, p_mode: 'approve',
+      p_att_path: null, p_att_name: null, p_att_type: null, p_due_at: due, p_recipients: s.recipients, p_source: 'exam', p_source_key: circKey(s.key),
+      p_meta: s.meta, p_audience: 'أعضاء اللجنة', p_reset: reset });
+    if (error) { alert(`تعذر إرسال «${s.title}»: ${error.message}`); break; }
+  }
+  if (stale.length) await sb.from('circulars').delete().in('id', stale.map(c => c.id));
+  drawStep6(pane);
+}
+
 /* ---------- الخطوة ٦: المراجعة والنشرة والتفعيل ---------- */
 async function loadAllForBulletin() {
   if (!X.grid || X._gridFor !== X.period.id) { await loadStep3(); X._gridFor = X.period.id; }
@@ -873,7 +934,7 @@ async function loadAllForBulletin() {
     scoped('exam_proctors', 'id, session_id, role', q => q.eq('period_id', X.period.id)),
     committeeStats(),
   ]);
-  return { ses: (ses || []).sort((a, b) => (a.exam_date + a.slot).localeCompare(b.exam_date + b.slot)), proctors: pr || [], st };
+  return { ses: (ses || []).sort((a, b) => (a.exam_date + a.slot).localeCompare(b.exam_date + b.slot)), proctors: pr || [], st, circ: await loadExamCirculars() };
 }
 // عدد مع تمييزه: (n, 'لجنة', 'لجنتان', 'لجان')
 const cnt = (n, one, two, many) => n === 1 ? `${one} واحدة`.replace(/(مناوب|مراقب|معلم) واحدة/, '$1 واحد') : n === 2 ? two : `${n} ${n <= 10 ? many : one}`;
@@ -911,6 +972,8 @@ async function drawStep6(pane) {
     <div class="xs-h sub"><h4>نشرة الاختبارات</h4><p>تُبنى من بيانات الخطوات السابقة: اليوم الاختباري، وجدول الاختبارات، والتسليم والتصوير، ولجان العمل ومهامها، وتوزيع اللجان على المراقبين، والمناوبات، ومراجعة التصحيح.</p></div>
     <div class="xs-row-btns"><button type="button" class="btn-primary" id="xs-bul">معاينة النشرة وطباعتها</button></div>
 
+    ${circBlock(D)}
+
     <div class="xs-h sub"><h4>تفعيل الفترة</h4><p>${p.status === 'active' ? 'الفترة مفعّلة الآن.' : 'عند التفعيل تصبح هذه الفترة فترة الاختبارات الحالية للمدرسة.'}</p></div>
     <div class="xs-act ${p.status}">
       <ul>
@@ -926,6 +989,8 @@ async function drawStep6(pane) {
   pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
   pane.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { X.step = +b.dataset.go; drawWizard(); });
   $('xs-bul').onclick = () => printBulletin(D);
+  const cb = $('xs-circ'); if (cb) cb.onclick = () => sendExamCirculars(pane, cb);
+  pane.querySelectorAll('[data-circ]').forEach(b => b.onclick = () => openTile('circulars', null, b.dataset.circ));
   const act = $('xs-act'); if (act) act.onclick = async () => {
     if (!confirm('تفعيل الفترة الآن؟')) return;
     act.disabled = true;
@@ -948,6 +1013,7 @@ async function drawStep6(pane) {
 }
 
 // النشرة: مستند رسمي A4 يُبنى من بيانات الإعداد
+const sigImg = src => src ? `<img class="esig" src="${src}" alt="توقيع">` : '';
 function printBulletin(D) {
   const p = X.period, su = p.setup || {}, pl = normPlan(p.day_plan), logo = printLogo();
   const days = activeDays();
@@ -979,7 +1045,7 @@ function printBulletin(D) {
   const teamsN = 1 + (D.ses.length ? 1 : 0) + (sch.length && !su.q_central ? 1 : 0) + 1;
   const teamsHtml = teamsOf().map((t, ti) => {
     const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
-    return `<div class="team pg">${ti === 0 ? `<h2><span>${teamsN}</span>لجان العمل ومهامها</h2>${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}` : `<p class="run">لجان العمل ومهامها</p>`}<h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : '', 'التوقيع'].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}<td class="sg"></td></tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
+    return `<div class="team pg">${ti === 0 ? `<h2><span>${teamsN}</span>لجان العمل ومهامها</h2>${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}` : `<p class="run">لجان العمل ومهامها</p>`}<h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : '', 'التوقيع'].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}<td class="sg">${sigImg(D.circ && D.circ.sig('team:' + t.key, m.member_id))}</td></tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
       <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
   }).join('');
   // ٥ توزيع اللجان على المراقبين
@@ -988,15 +1054,15 @@ function printBulletin(D) {
   // ٦ المناوبات
   const dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
   const duties = su.duties || [];
-  const duHtml = duties.length ? tbl(['م', 'المناوب', `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, 'وقت الانصراف', 'التوقيع'], duties.map((d, i) => `<tr${d.note ? ' class="hn"' : ''}><td${d.note ? ' rowspan="2"' : ''}>${i + 1}</td><td>${esc(nameOf(d.t))}</td><td>${esc(d.before || '—')}</td><td>${esc(d.after || '—')}</td><td class="sig"${d.note ? ' rowspan="2"' : ''}></td></tr>${d.note ? `<tr class="nt"><td colspan="3">ملاحظة: ${esc(d.note)}</td></tr>` : ''}`)) : '';
+  const duHtml = duties.length ? tbl(['م', 'المناوب', `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, 'وقت الانصراف', 'التوقيع'], duties.map((d, i) => `<tr${d.note ? ' class="hn"' : ''}><td${d.note ? ' rowspan="2"' : ''}>${i + 1}</td><td>${esc(nameOf(d.t))}</td><td>${esc(d.before || '—')}</td><td>${esc(d.after || '—')}</td><td class="sig"${d.note ? ' rowspan="2"' : ''}>${sigImg(D.circ && D.circ.sig('duty', d.t))}</td></tr>${d.note ? `<tr class="nt"><td colspan="3">ملاحظة: ${esc(d.note)}</td></tr>` : ''}`)) : '';
   // ٧ مراجعة التصحيح
   const rv = (su.review || []).filter(x => x.t || x.r);
   // لجان مراجعة التصحيح: كل مادة في صفحة، وتحت كل اسم خانة توقيعه، ثم تعليمات التصحيح والمراجعة
-  const sgCell = id => id ? `<td class="ps"><b>${esc(nameOf(id))}</b><span>التوقيع: ..............................</span></td>` : '<td>—</td>';
+  const sgCell = (id, sj) => { if (!id) return '<td>—</td>'; const im = D.circ && D.circ.sig('review:' + sj, id); return `<td class="ps"><b>${esc(nameOf(id))}</b>${im ? `<span class="si">${sigImg(im)}</span>` : '<span>التوقيع: ..............................</span>'}</td>`; };
   const mkHtml = markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('');
   const rvSubj = [...new Set(rv.map(x => x.sj))];
   const rvHtml = rvSubj.map((sj, k) => `<div class="pg">${k === 0 ? `<h2><span>@RVN@</span>لجان مراجعة التصحيح</h2>` : `<p class="run">لجان مراجعة التصحيح</p>`}<h3 class="sjh">مادة ${esc(sj)}</h3>
-    ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t)}${sgCell(x.r)}</tr>`))}${mkHtml}</div>`).join('');
+    ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t, sj)}${sgCell(x.r, sj)}</tr>`))}${mkHtml}</div>`).join('');
   const body = `
     <header><div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>نشرة ${esc(p.name)}</h1><div class="sub">${esc([p.semester, p.academic_year].filter(Boolean).join(' · '))}${p.start_date ? ` · من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div></div></header>
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
@@ -1024,7 +1090,7 @@ function printBulletin(D) {
     td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
     .team{ border:1px solid #D8E0EC; border-radius:8px; padding:10px 12px; margin-bottom:14px; } .team h3{ margin:4px 0 8px; font-size:16px; color:#13233F; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; }
     .pg{ break-before:page; page-break-before:always; } .teams{ margin-top:0; } .run{ margin:0 0 4px; font-size:11px; color:#4A5872; border-bottom:1px solid #D8E0EC; padding-bottom:3px; }
-    td.sg{ width:110px; height:30px; } td.ps{ text-align:right; padding:8px 10px; } td.ps b{ display:block; } td.ps span{ display:block; margin-top:10px; color:#4A5872; font-size:11px; }
+    td.sg{ width:110px; height:30px; } img.esig{ max-height:34px; max-width:120px; display:block; margin:0 auto; } td.ps span.si img{ margin:4px 0 0; } td.ps{ text-align:right; padding:8px 10px; } td.ps b{ display:block; } td.ps span{ display:block; margin-top:10px; color:#4A5872; font-size:11px; }
     .sjh{ margin:6px 0 10px; font-size:16px; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; } tr.nt td{ text-align:right; font-size:11px; color:#633806; background:#FFF8EC !important; } .team td{ padding:7px 6px; } .team ol li{ margin:3px 0; }
     @media print{ .team{ border:0; padding:0; } }
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
@@ -1181,6 +1247,8 @@ function injectCss() {
 .xs-kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:8px; }
 .xs-kpis div{ background:#F3F7FD; border-radius:12px; padding:10px 12px; display:grid; } .xs-kpis span{ font-size:12px; color:var(--slate); font-weight:700; } .xs-kpis b{ font-size:22px; color:var(--xs-ink); }
 .xs-warnt{ color:#A32D2D; font-weight:700; }
+.xs-crs{ display:grid; gap:6px; } .xs-cr{ display:grid; grid-template-columns:minmax(0,1.6fr) minmax(80px,1fr) auto auto; gap:10px; align-items:center; border:1px solid #EEF2F8; border-radius:10px; padding:8px 12px; background:#FBFCFE; } .xs-cr b{ font-size:13.5px; color:var(--xs-ink); } .xs-cr small{ font-size:12px; color:var(--slate); white-space:nowrap; } .xs-cr.ok{ background:#F2FBF7; border-color:#D5EEE4; } .xs-cr.new{ grid-template-columns:minmax(0,1fr) auto; border-style:dashed; }
+.xs-crp{ height:6px; border-radius:6px; background:#EEF2F8; overflow:hidden; } .xs-crp i{ display:block; height:100%; background:#1D9E75; } .xs-crreset{ display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--slate); } .xs-crreset input{ width:16px; height:16px; margin:0; }
 .xs-row-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .xs-row-btns .btn-primary,.xs-row-btns .btn-secondary{ width:auto; margin:0; padding:10px 18px; }
 .xs-ck{ display:grid; gap:6px; }
 .xs-cki{ display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; text-align:right; width:100%; height:auto; margin:0; border:1.5px solid var(--xs-b); background:#fff; border-radius:12px; padding:8px 12px; font-family:inherit; font-size:13px; color:var(--xs-ink); cursor:pointer; }

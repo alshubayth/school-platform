@@ -69,6 +69,7 @@ const icons = {
   schedule: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18"/><path d="M7.5 14.5h2M7.5 17.5h2M12 14.5h2M12 17.5h2M16.5 14.5h1M16.5 17.5h1"/></svg>',
   studentData: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="10" r="2.2"/><path d="M5.2 16.5c.7-1.8 2-2.7 3.3-2.7s2.6.9 3.3 2.7M14 9h4.5M14 12.5h4.5"/></svg>',
   accreditation: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.9 4.3-1.5 7.5-5.3 7.5-9.9V6z"/><path d="m8.8 12 2.2 2.2 4.4-4.6"/></svg>',
+  circulars: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 11h6M9 14.5h4"/><path d="M9 18.5c.9-1.3 1.6-1.3 2-.2.4 1 1 1 2.1-.3"/></svg>',
   consents: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 14.5c1-1.6 1.8-1.6 2.3-.2.5 1.3 1.2 1.3 2.4-.3"/><path d="M9.5 18h6"/></svg>',
   attendance: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="m8.5 12 2 2 4-4.5"/><path d="M8.5 17.5h7"/></svg>',
   studentProfile: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.2"/><path d="M3 19.5c1-3.3 3.3-5 6-5 1.4 0 2.6.4 3.6 1.2"/><path d="M15 20v-4M18 20v-7M21 20v-9"/></svg>',
@@ -94,7 +95,7 @@ const icons = {
 export const GROUPS = [
   { key: 'students', title: 'الطلاب', keys: ['attendance', 'student-data', 'student-profile', 'weekly', 'schedule', 'student-lists', 'consents', 'followups'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>' },
-  { key: 'teachers', title: 'المعلمين', keys: ['notes', 'visits', 'achievements', 'lesson-prep', 'weekly-tracking', 'duty', 'substitutes', 'teacher-absence', 'portal'],
+  { key: 'teachers', title: 'المعلمين', keys: ['circulars', 'notes', 'visits', 'achievements', 'lesson-prep', 'weekly-tracking', 'duty', 'substitutes', 'teacher-absence', 'portal'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 3.9 1.6 4.5 4"/></svg>' },
   { key: 'exams', title: 'الاختبارات', keys: ['exam-prep', 'exam-grading', 'exam-reports', 'final-exams'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>' },
@@ -109,6 +110,7 @@ export const tiles = [
   { key: 'accreditation', icon: icons.accreditation, title: 'الاعتماد المدرسي', desc: 'شواهد مؤشرات التقويم المدرسي وجاهزية الزيارة', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'admin' },
   { key: 'attendance', icon: icons.attendance, title: 'تحضير الطلاب', desc: 'تحضير الحصة وغياب الطلاب ورسائل أولياء الأمور', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'students' },
   { key: 'student-profile', icon: icons.studentProfile, title: 'ملف الطالب', desc: 'المستوى الدراسي لكل طالب ومقارنته بأقرانه ومواطن إخفاقه', roles: ['admin','deputy'], staff: ['counselor'], color: 'diamond-navy', group: 'students' },
+  { key: 'circulars', icon: icons.circulars, title: 'التعاميم', desc: 'تعاميم الإدارة للموافقة أو الاطلاع والتوقيع الإلكتروني', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'teachers' },
   { key: 'consents', icon: icons.consents, title: 'الموافقات الإلكترونية', desc: 'موافقة ولي الأمر على الرحلات والتدريب والظهور الإعلامي برسالة نصية وتوقيع', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
   { key: 'student-lists', icon: icons.followups, title: 'كشوف الطلاب', desc: 'صمّم كشف رصد أو حضور أو متابعة واطبعه', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'students' },
   { key: 'followups', icon: icons.followups, title: 'كشوف متابعة الطلاب', desc: 'ملاحظات وسلوك ودرجات مشاركة/اختبارات لكل فصل', roles: ['admin','deputy'], color: 'diamond-gold', group: 'students' },
@@ -295,7 +297,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-21f';
+export const ASSET_VERSION = '2026-12-21g';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -731,7 +733,7 @@ export function isTileAllowed(t) {
   // فلترة حسب الخدمات المفعّلة لهذي المدرسة (المرحلة الأولى من دعم تعدد المدارس) - لو ما فيه
   // قائمة خدمات محمّلة (توافق خلفي، أو قبل تنفيذ SQL الترقية) نسمح بعرض كل شي زي ما هو
   // الإعدادات أساسية لكل مدرسة، ما تنطفي من قائمة الخدمات
-  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && t.key !== 'ext-tools' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
+  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && t.key !== 'ext-tools' && t.key !== 'circulars' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
   return true;
 }
 
@@ -887,6 +889,7 @@ export function hideAllModules() {
   const xtm = document.getElementById('xt-module'); if (xtm) xtm.classList.add('hidden');
   const slm = document.getElementById('sl-module'); if (slm) slm.classList.add('hidden');
   const cnm = document.getElementById('cn-module'); if (cnm) cnm.classList.add('hidden');
+  const cim = document.getElementById('ci-module'); if (cim) cim.classList.add('hidden');
   const sdm = document.getElementById('sd-module'); if (sdm) sdm.classList.add('hidden');
   document.getElementById('settings-open-btn').classList.remove('active');
   document.getElementById('placeholder-module').classList.add('hidden');
@@ -1029,6 +1032,10 @@ export async function openTile(key, title, sub = null) {
     document.getElementById('sd-module').classList.remove('hidden');
     const { loadStudentDataModule } = await import('./student-data.js?v=' + ASSET_VERSION);
     loadStudentDataModule();
+  } else if (key === 'circulars') {
+    document.getElementById('ci-module').classList.remove('hidden');
+    const { loadCircularsModule } = await import('./circulars.js?v=' + ASSET_VERSION);
+    loadCircularsModule(sub);
   } else if (key === 'consents') {
     document.getElementById('cn-module').classList.remove('hidden');
     const { loadConsentsModule } = await import('./consents.js?v=' + ASSET_VERSION);
@@ -1085,6 +1092,7 @@ document.getElementById('back-to-tiles-ta').addEventListener('click', backToTile
 document.getElementById('back-to-tiles-sp').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-att').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-cn').addEventListener('click', backToTiles);
+document.getElementById('back-to-tiles-ci').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-acc').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-3').addEventListener('click', backToTiles);
 document.getElementById('back-to-tiles-4').addEventListener('click', backToTiles);

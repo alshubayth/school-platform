@@ -99,6 +99,22 @@ async function plan(ev, deps) {
     return [{ subs, title, body: parts.join('\n') || 'تنبيه من الإدارة', url: '/index.html?notice=' + n.id, tag: 'notice-' + n.id }];
   }
 
+  if (ev.type === 'circular') {
+    // تعميم جديد للتوقيع (أو تذكير لمن لم يوقّع)
+    const [c] = await sbGet(`circulars?id=eq.${ev.circular_id}&select=id,title,mode,due_at`, deps);
+    if (!c) return [];
+    let ids = Array.isArray(ev.profile_ids) && ev.profile_ids.length ? ev.profile_ids : null;
+    if (!ids) ids = (await sbGet(`circular_recipients?circular_id=eq.${c.id}&signed_at=is.null&select=profile_id`, deps)).map(r => r.profile_id);
+    if (!ids.length) return [];
+    const subs = await sbGet(`push_subscriptions?audience=eq.staff&profile_id=in.${inList(ids)}&select=*`, deps);
+    if (!subs.length) return [];
+    let due = '';
+    if (c.due_at) due = '\nآخر موعد: ' + new Date(c.due_at).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+    const title = (ev.reminder ? 'تذكير: ' : 'تعميم: ') + c.title;
+    const body = (c.mode === 'ack' ? 'للاطلاع والتوقيع' : 'للموافقة والتوقيع') + due;
+    return [{ subs, title, body, url: '/index.html#/circulars/' + c.id, tag: 'circular-' + c.id }];
+  }
+
   if (ev.type === 'schedule_day') {
     // اعتماد جدول اليوم: إشعار واحد للمعلم بكل حصصه المتغيرة
     const subs = await teacherSubs(ev.teacher_name, school, deps);
