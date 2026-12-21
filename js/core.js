@@ -120,6 +120,7 @@ export const tiles = [
   { key: 'portal', icon: icons.portal, title: 'بوابة الموظفين',      desc: 'بيانات وملفات الموظفين',       roles: ['admin','deputy'], color: 'diamond-purple', group: 'teachers' },
   { key: 'perms',  icon: icons.perms,  title: 'إدارة الصلاحيات',     desc: 'إضافة مستخدمين وأدوار',        roles: ['admin'], color: 'diamond-navy', group: 'admin' },
   { key: 'duty',   icon: icons.duty,   title: 'المناوبات',   desc: 'توزيع المناوبات الأسبوعي والحضور',      roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'teachers' },
+  { key: 'exam-forms', icon: icons.exams, title: 'المحاضر والتعهدات', desc: 'تعهدات تصوير الأسئلة ومحاضر الاختبارات وحفظها وطباعتها وتوقيعها إلكترونيًا', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exam-setup', icon: icons.exams, title: 'إعداد فترة الاختبارات', desc: 'التاريخ واليوم الاختباري ولجان العمل والمهام والمناوبات ونشرة الاختبارات', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exams',  icon: icons.exams,  title: 'اللجان وتسكين الطلاب', desc: 'الاختبارات النهائية: تسكين الطلاب والتوزيع على اللجان', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-purple', group: 'students' },
   { key: 'tracking', icon: icons.tracking, title: 'متابعة سير الاختبارات', desc: 'الاختبارات النهائية: سير ورقة الإجابة وغياب الطلاب', inGroup: 'exams', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
@@ -297,7 +298,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-21k';
+export const ASSET_VERSION = '2026-12-21l';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -724,7 +725,7 @@ export { isoDate as toIsoDate };
 
 // «الاختبارات النهائية»: تبويبا اللجان والتسكين ومتابعة سير الاختبارات (كل منهما بصلاحيته)
 export function finalExamTabs() {
-  return [['exam-setup', 'إعداد الفترة'], ['exams', 'اللجان وتسكين الطلاب'], ['tracking', 'متابعة سير الاختبارات']]
+  return [['exam-setup', 'إعداد الفترة'], ['exams', 'اللجان وتسكين الطلاب'], ['tracking', 'متابعة سير الاختبارات'], ['exam-forms', 'المحاضر والتعهدات']]
     .map(([key, title]) => ({ key, title, t: tiles.find(x => x.key === key) })).filter(x => x.t && isTileAllowed(x.t));
 }
 function renderFinalExamTabs(moduleId, active) {
@@ -885,6 +886,7 @@ export function hideAllModules() {
   document.getElementById('duty-module').classList.add('hidden');
   document.getElementById('exams-module').classList.add('hidden');
   const xsm = document.getElementById('exam-setup-module'); if (xsm) xsm.classList.add('hidden');
+  const xfm = document.getElementById('exam-forms-module'); if (xfm) xfm.classList.add('hidden');
   document.getElementById('exam-tracking-module').classList.add('hidden');
   document.getElementById('exam-reports-module').classList.add('hidden');
   document.getElementById('schedule-module').classList.add('hidden');
@@ -979,6 +981,11 @@ export async function openTile(key, title, sub = null) {
   } else if (key === 'final-exams') {
     const first = finalExamTabs()[0];
     if (first) { history.replaceState({ key: first.key }, '', '#/' + first.key); return openTile(first.key, null, sub); }
+  } else if (key === 'exam-forms') {
+    renderFinalExamTabs('exam-forms-module', 'exam-forms');
+    document.getElementById('exam-forms-module').classList.remove('hidden');
+    const { loadExamFormsModule } = await import('./exam-forms.js?v=' + ASSET_VERSION);
+    loadExamFormsModule(sub);
   } else if (key === 'exam-setup') {
     renderFinalExamTabs('exam-setup-module', 'exam-setup');
     document.getElementById('exam-setup-module').classList.remove('hidden');

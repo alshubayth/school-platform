@@ -81,7 +81,7 @@ async function drawList() {
     L.innerHTML = S.inbox.length ? `<div class="ci-cards">${S.inbox.map(c => {
       const st = c.signed_at ? ['done', 'وُقّع ' + short(c.signed_at)] : c.closed ? ['off', 'أُغلق التوقيع'] : overdue(c) ? ['late', 'متأخر عن الموعد'] : ['wait', 'بانتظار توقيعك'];
       return `<button type="button" class="ci-card ${c.signed_at ? '' : 'pending'}" data-id="${c.id}">
-        <div class="ci-card-h"><span class="ci-mode ${c.mode}">${MODE[c.mode][0]}</span>${c.source === 'exam' ? '<span class="ci-src">الاختبارات</span>' : ''}<span class="ci-st ${st[0]}">${esc(st[1])}</span></div>
+        <div class="ci-card-h"><span class="ci-mode ${c.mode}">${MODE[c.mode][0]}</span>${/^exam/.test(c.source || '') ? '<span class="ci-src">الاختبارات</span>' : ''}<span class="ci-st ${st[0]}">${esc(st[1])}</span></div>
         <b>${esc(c.title)}</b>
         <small>${esc(nameOf(c.sender_id))} · ${esc(short(c.created_at))}${c.due_at ? ` · آخر موعد ${esc(short(c.due_at))}` : ''}${c.attachment_name ? ' · 📎' : ''}</small>
       </button>`; }).join('')}</div>` : '<div class="ci-empty"><b>لا توجد تعاميم</b><span>ستظهر هنا التعاميم المرسلة إليك للموافقة أو الاطلاع.</span></div>';
@@ -89,7 +89,7 @@ async function drawList() {
     L.innerHTML = S.sent.length ? `<div class="ci-cards">${S.sent.map(c => {
       const R = c.circular_recipients || [], n = R.length, s = R.filter(x => x.signed_at).length, pct = n ? Math.round(s * 100 / n) : 0;
       return `<button type="button" class="ci-card" data-id="${c.id}">
-        <div class="ci-card-h"><span class="ci-mode ${c.mode}">${MODE[c.mode][0]}</span>${c.source === 'exam' ? '<span class="ci-src">الاختبارات</span>' : ''}${c.closed ? '<span class="ci-st off">مغلق</span>' : s === n ? '<span class="ci-st done">اكتمل التوقيع</span>' : overdue(c) ? '<span class="ci-st late">تجاوز الموعد</span>' : ''}</div>
+        <div class="ci-card-h"><span class="ci-mode ${c.mode}">${MODE[c.mode][0]}</span>${/^exam/.test(c.source || '') ? '<span class="ci-src">الاختبارات</span>' : ''}${c.closed ? '<span class="ci-st off">مغلق</span>' : s === n ? '<span class="ci-st done">اكتمل التوقيع</span>' : overdue(c) ? '<span class="ci-st late">تجاوز الموعد</span>' : ''}</div>
         <b>${esc(c.title)}</b>
         <div class="ci-prog"><i style="width:${pct}%"></i></div>
         <small>وقّع ${s} من ${n} · ${esc(short(c.created_at))}${c.audience ? ' · ' + esc(c.audience) : ''}</small>
@@ -138,6 +138,14 @@ export function metaHtml(m, myId) {
       ${(m.rows || []).map((x, i) => `<tr${x.t === myId || x.r === myId ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(GL[x.g] || x.g || '')}</td><td>${esc(x.tn || '—')}${x.t === myId ? ' <em>أنت</em>' : ''}</td><td>${esc(x.rn || '—')}${x.r === myId ? ' <em>أنت</em>' : ''}</td></tr>`).join('')}
     </tbody></table>
     ${(m.notes || []).map(n => `<h5 class="red">${esc(n.title)}</h5><ol class="ci-ol">${(n.items || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>`).join('')}`;
+  if (m.kind === 'pledge') {
+    const hj = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d || ''; } };
+    return `<table class="ci-t ci-kv"><tbody>
+      <tr><th>اسم المدرسة</th><td>${esc(m.school || '')}</td></tr><tr><th>اسم المعلم</th><td>${esc(m.teacher_name || '')}</td></tr>
+      <tr><th>المادة الدراسية</th><td>${esc(m.subject || '')}</td></tr><tr><th>الصف الدراسي</th><td>${esc((m.grades || []).join('، '))}</td></tr>
+      <tr><th>تاريخ التصوير</th><td>${esc(hj(m.date))}</td></tr><tr><th>عدد النماذج المصوّرة</th><td>${esc(m.copies || '—')}</td></tr></tbody></table>
+      <h5>التعهد بالمحافظة على سرية الأسئلة</h5><p>${esc(m.intro || '')}</p><ol class="ci-ol">${(m.items || []).map(x => `<li>${esc(x)}</li>`).join('')}</ol><p><b>${esc(m.end || '')}</b></p>`;
+  }
   if (m.kind === 'proctors') {
     const n = m.notes || { items: [], tail: [] };
     return `<ol class="ci-ol">${(n.items || []).map(i => `<li>${esc(i.t)}${(i.sub || []).length ? `<ul class="ci-ab">${i.sub.map((x, k) => `<li><b>${['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'][k] || '-'}-</b> ${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${(n.tail || []).map(x => `<p class="ci-tail">${esc(x)}</p>`).join('')}`;
@@ -181,7 +189,7 @@ function signHtml(c, me) {
   if (me.signed_at) return `<section class="ci-signed"><div class="ci-ok">✓</div><div><b>${c.mode === 'ack' ? 'اطّلعت ووقّعت' : 'وافقت ووقّعت'}</b><small>${esc(stamp(me.signed_at))}</small>${me.note ? `<p>ملاحظتك: ${esc(me.note)}</p>` : ''}</div><img src="${me.signature}" alt="توقيعي"></section>`;
   if (c.closed) return '<section class="ci-signed off"><div><b>أُغلق التوقيع على هذا التعميم</b></div></section>';
   return `<section class="ci-sign">
-    <h4>${MODE[c.mode][1]}</h4>
+    <h4>${esc((c.meta && c.meta.signLabel) || MODE[c.mode][1])}</h4>
     <div class="ci-pad"><canvas id="ci-sig"></canvas><div class="ci-line"></div><div class="ci-ph" id="ci-ph">ارسم توقيعك هنا</div></div>
     <div class="ci-pad-tools"><span>${esc(currentProfile.full_name || '')}</span><button type="button" id="ci-clr">مسح</button></div>
     <details class="ci-note"><summary>إضافة ملاحظة (اختياري)</summary><textarea id="ci-note" rows="2" maxlength="1000" placeholder="ملاحظة تصل للإدارة مع توقيعك"></textarea></details>
@@ -252,7 +260,7 @@ function trackHtml(c, recs) {
       ${signed.length < recs.length && !c.closed ? '<button type="button" class="ci-btn" id="ci-remind">تذكير من لم يوقّع</button>' : ''}
       <button type="button" class="ci-btn" id="ci-print">طباعة كشف التواقيع</button>
       <button type="button" class="ci-btn ghost" id="ci-close">${c.closed ? 'إعادة فتح التوقيع' : 'إغلاق التوقيع'}</button>
-      ${c.source !== 'exam' ? '<button type="button" class="ci-btn danger" id="ci-del">حذف</button>' : ''}
+      ${!/^exam/.test(c.source || '') ? '<button type="button" class="ci-btn danger" id="ci-del">حذف</button>' : ''}
     </div>
     <div class="ci-recs">${list.map(x => `<div class="ci-rec ${x.signed_at ? 'ok' : x.read_at ? 'seen' : ''}">
       <span class="ci-av">${esc((nameOf(x.profile_id) || '؟').trim().charAt(0))}</span>
@@ -420,6 +428,7 @@ function injectCss() {
 .ci-doc h5{ margin:14px 0 4px; font-size:14px; color:var(--ci-ink); } .ci-doc h5.red{ color:#A11D1D; }
 .ci-ol{ margin:0; padding-right:22px; } .ci-ab{ list-style:none; padding-right:14px; margin:2px 0; color:#6B2A2A; } .ci-tail{ font-weight:700; margin:8px 0 0; } .ci-ol li{ margin:4px 0; font-size:14px; line-height:1.8; }
 .ci-t{ width:100%; border-collapse:collapse; margin:6px 0 8px; font-size:13.5px; } .ci-t th{ background:#13233F; color:#fff; padding:7px; font-weight:700; } .ci-t td{ border-bottom:1px solid #EEF2F8; padding:8px; text-align:center; }
+.ci-kv th{ background:#F2F5FA !important; color:var(--ci-ink) !important; text-align:right; width:34%; } .ci-kv td{ text-align:right !important; }
 .ci-t tr.me td{ background:#FFF6E0; font-weight:700; } .ci-t em{ font-style:normal; font-size:11px; background:#E0A526; color:#fff; border-radius:20px; padding:1px 8px; margin-inline-start:4px; } .ci-t tr.nt td{ font-size:12px; color:#633806; text-align:right; border-bottom-style:dashed; }
 .ci-att{ display:flex; align-items:center; gap:12px; text-decoration:none; color:inherit; border:1.5px solid var(--ci-b); border-radius:14px; padding:12px 14px; margin-top:12px; background:#FBFCFE; }
 .ci-att span{ background:#C0392B; color:#fff; font-weight:800; font-size:12px; border-radius:8px; padding:8px 9px; } .ci-att b{ flex:1; color:var(--ci-ink); } .ci-att small{ color:var(--ci-acc); font-weight:800; }
