@@ -360,6 +360,7 @@ const PAPER_STYLES = `
   .qp-score b { background:#1d3557; color:#fff; font-size:8pt; padding:0.5mm 0; } .qp-score span { flex:1; display:flex; align-items:flex-end; justify-content:center; font-size:8.5pt; font-weight:700; padding-bottom:0.8mm; color:#1d3557; }
   .qb-img { display:flex; justify-content:center; padding:1.2mm 2mm 1mm; background:#fff; }
   .qb-img img { display:block; object-fit:contain; }
+  .qp-stu.imgs .qb-img img { zoom:0.78; } .qp-stu.imgs2 .qb-img img { zoom:0.6; } .qp-stu.imgs .qb-img { padding:0.6mm 2mm 0.4mm; }
   .qp-stu.ltr .qb-q .mk { float:right; }
   .qp-stu.ltr .qb.es .es-score { margin:1.4mm 0 0 auto; direction:ltr; }
   .qp-stu.ltr .qp-qarea, .qp-stu.ltr .qp-instr, .qp-stu.ltr .qp-title { direction:ltr; }
@@ -670,7 +671,7 @@ const FLOW_SCRIPT = `(function(){
   }
   // الضبط: حجم الخط، ارتفاع سطر المقالي، والتراص. يُجرَّب من الأوسع إلى الأضيق حتى أقل عدد صفحات
   // (الهدف ألا تتجاوز الورقة صفحتين = ورقة A3 واحدة). يُحسب لأول طالب ويُعاد استعماله لمن بعده.
-  function apply(stu, c){ if (c.lh) stu.style.setProperty('--lh', c.lh + 'mm'); else stu.style.removeProperty('--lh'); stu.classList.toggle('tight', !!c.tight); return fill(stu, c.fs); }
+  function apply(stu, c){ if (c.lh) stu.style.setProperty('--lh', c.lh + 'mm'); else stu.style.removeProperty('--lh'); stu.classList.toggle('tight', !!c.tight); stu.classList.toggle('imgs', !!c.img); stu.classList.toggle('imgs2', c.img === 2); return fill(stu, c.fs); }
   var F0 = window.QP_FS || 10, CFG = null, CFGP = 0;
   function search(stu){
     if (window.QP_SINGLE) {
@@ -683,6 +684,8 @@ const FLOW_SCRIPT = `(function(){
     for (f2 = F0 - 0.5; f2 >= Math.max(8, F0 - 2); f2 -= 0.5) list.push({ fs: f2 });
     [[F0 - 0.5, 7.2], [F0 - 1, 6.8], [F0 - 1.5, 6.4], [Math.max(8, F0 - 2), 6.2]].forEach(function(x){ list.push({ fs: Math.max(7.5, x[0]), lh: x[1] }); });
     [[Math.max(8, F0 - 1.5), 6.4], [Math.max(8, F0 - 2), 6], [7.5, 6], [7, 5.6]].forEach(function(x){ list.push({ fs: x[0], lh: x[1], tight: 1 }); });
+    // آخر الحلول: تصغير صور الأسئلة حتى لا تنتقل شبكة التظليل وحدها إلى صفحة إضافية
+    [[F0, 0, 1], [Math.max(8, F0 - 1), 0, 1], [Math.max(8, F0 - 1.5), 6.4, 1], [Math.max(8, F0 - 1), 0, 2], [7.5, 6, 2], [7, 5.6, 2]].forEach(function(x){ list.push({ fs: x[0], lh: x[1] || null, tight: x[0] < F0 ? 1 : 0, img: x[2] }); });
     var bestC = list[0], bestP = apply(stu, list[0]);
     for (var i = 1; i < list.length && bestP > 1; i++) { var pp = apply(stu, list[i]); if (pp < bestP) { bestP = pp; bestC = list[i]; } }
     return { c: bestC, p: bestP };
@@ -695,7 +698,8 @@ const FLOW_SCRIPT = `(function(){
     if (window.QP_SINGLE && r.p > 1) stu.querySelector('.qp-first .qp-qarea').style.outline = '0.8mm solid #e00';
   });
   // توحيد مكان الشبكة: كل الطلاب على عدد الصفحات نفسه لتكون الشبكة في الصفحة نفسها (قالب Remark واحد للورقة)
-  if (!window.QP_SINGLE && document.querySelector('.qp-agrid')) {
+  // ورقة المنطقة (التصحيح بالجوال) تُقرأ من أي صفحة، فلا داعي لتوحيد مكانها؛ التوحيد لقالب Remark فقط
+  if (!window.QP_SINGLE && document.querySelector('.qp-agrid') && !document.querySelector('.qp-agrid.zone')) {
     var all = Array.prototype.slice.call(document.querySelectorAll('.qp-stu')), mx = 0;
     all.forEach(function(stu){ mx = Math.max(mx, stu.querySelectorAll('.qp-page').length); });
     all.forEach(function(stu){
