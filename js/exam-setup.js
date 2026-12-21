@@ -976,9 +976,10 @@ function printBulletin(D) {
   const qHtml = `<ul class="notes">${su.q_deadline ? `<li>آخر موعد لتسليم الأسئلة الأساسية والبديلة وأسئلة اللجنة الخاصة: <b>${esc(dayName(su.q_deadline))} ${esc(hijri(su.q_deadline))}</b>.</li>` : ''}${su.envelopes_to ? `<li>تُسلَّم المظاريف إلى: <b>${esc(nameOf(su.envelopes_to))}</b>.</li>` : ''}<li>يُرفق نموذج الإجابة مفصّلًا، وتُفرز الأوراق حسب اللجان بفواصل.</li></ul>
     ${tbl(['المادة', 'الصف', 'المعلم المكلّف بالأسئلة', 'يوم التصوير'], sch.map(r => { const a = asgFor(r.subject, r.grade); return `<tr><td>${esc(r.subject)}</td><td>${esc(GL[r.grade])}</td><td>${a ? esc(nameOf(a.responsible_teacher_id)) : '—'}</td><td>${pd[r.subject] ? esc(dayName(pd[r.subject]) + ' ' + hijri(pd[r.subject])) : '—'}</td></tr>`; }))}`;
   // ٤ لجان العمل
-  const teamsHtml = teamsOf().map(t => {
+  const teamsN = 1 + (D.ses.length ? 1 : 0) + (sch.length && !su.q_central ? 1 : 0) + 1;
+  const teamsHtml = teamsOf().map((t, ti) => {
     const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
-    return `<div class="team"><h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : ''].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}</tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
+    return `<div class="team pg">${ti === 0 ? `<h2><span>${teamsN}</span>لجان العمل ومهامها</h2>${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}` : `<p class="run">لجان العمل ومهامها</p>`}<h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : '', 'التوقيع'].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}<td class="sg"></td></tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
       <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
   }).join('');
   // ٥ توزيع اللجان على المراقبين
@@ -996,8 +997,8 @@ function printBulletin(D) {
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
     ${D.ses.length ? sec(++n, 'جدول الاختبارات', tbl(['اليوم', 'الفترة', ...GR.map(g => GL[g])], schedRows)) : ''}
     ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
-    ${sec(++n, 'لجان العمل ومهامها', `${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}${teamsHtml}`)}
-    ${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
+    ${(++n, `<section class="teams">${teamsHtml}</section>`)}
+    <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
     ${rvHtml || markNotes().some(x => x.items.length) ? sec(++n, 'لجان مراجعة التصحيح', rvHtml + markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('')) : ''}
     <div class="signs"><div><b>وكيل الشؤون التعليمية</b><span>الاسم: ............................</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
@@ -1016,7 +1017,10 @@ function printBulletin(D) {
     table{ width:100%; border-collapse:collapse; margin:4px 0 8px; } th,td{ border:1px solid #9AA6BA; padding:4px 6px; text-align:center; vertical-align:middle; }
     th{ background:#13233F; color:#fff; font-size:11.5px; } tr{ break-inside:avoid; } tbody tr:nth-child(even) td{ background:#F6F8FB; }
     td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
-    .team{ border:1px solid #D8E0EC; border-radius:8px; padding:8px 10px; margin-bottom:10px; break-inside:avoid; } .team h3{ margin:0 0 4px; font-size:13.5px; color:#2C4A7C; }
+    .team{ border:1px solid #D8E0EC; border-radius:8px; padding:10px 12px; margin-bottom:14px; } .team h3{ margin:4px 0 8px; font-size:16px; color:#13233F; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; }
+    .pg{ break-before:page; page-break-before:always; } .teams{ margin-top:0; } .run{ margin:0 0 4px; font-size:11px; color:#4A5872; border-bottom:1px solid #D8E0EC; padding-bottom:3px; }
+    td.sg{ width:110px; height:30px; } .team td{ padding:7px 6px; } .team ol li{ margin:3px 0; }
+    @media print{ .team{ border:0; padding:0; } }
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
     .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .mk{ margin:10px 0 2px; font-weight:800; color:#A11D1D; text-decoration:underline; text-underline-offset:4px; } td .dv{ font-size:11px; color:#4A5872; } .muted{ color:#8A95A8; margin:2px 0; }
     .signs{ display:flex; justify-content:space-between; margin-top:28px; break-inside:avoid; } .signs div{ display:grid; gap:8px; min-width:230px; }
