@@ -378,6 +378,9 @@ const PAPER_STYLES = `
   .qp-a3 .qp-page.pr { right:0; } .qp-a3 .qp-page.pl { left:0; }
   .qp-a3 .qp-cut3 { position:absolute; left:210mm; top:0; bottom:0; width:0; border-left:0.3mm dashed #888; z-index:3; }
   .qp-a3 .qp-cut3 span { position:absolute; left:-2.4mm; font-size:10pt; color:#666; background:#fff; }
+  /* A4 بالعرض لطالب واحد: صفحتاه متجاورتان مصغّرتان (A5 لكل صفحة) */
+  .qp-a3.a4l1 { width:297mm; height:210mm; } .qp-a3.a4l1 .qp-page { zoom:0.70711; } .qp-a3.a4l1 .qp-cut3 { left:148.5mm; } .qp-a3.a4l1 .qp-cut3 span { display:none; }
+  @supports not (zoom: 1) { .qp-a3.a4l1 .qp-page { zoom:normal; transform:scale(0.70711); } .qp-a3.a4l1 .qp-page.pr { transform-origin:top right; } .qp-a3.a4l1 .qp-page.pl { transform-origin:top left; } }
   @media screen { .qp-a3 { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } }
   @media screen { body { background:#e9ecf1; padding:10mm 0; } .qp-page { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } .qp-bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; align-items:center; padding:10px; background:#16233A; color:#fff; font:600 14px Tahoma; margin:-10mm 0 10mm; } .qp-bar button { font:700 14px Tahoma; padding:8px 18px; border-radius:8px; border:0; cursor:pointer; background:#fff; color:#16233A; } }
   @media print { .qp-bar { display:none; } }
@@ -708,16 +711,17 @@ const FLOW_SCRIPT = `(function(){
     document.querySelectorAll('.qp-stu').forEach(function(stu){
       var pages = Array.prototype.slice.call(stu.querySelectorAll('.qp-page'));
       for (var i = 0; i < pages.length; i += 2) {
-        var sh = document.createElement('div'); sh.className = 'qp-a3'; pages[i].before(sh);
+        var sh = document.createElement('div'); sh.className = window.QP_A4L1 ? 'qp-a3 a4l1' : 'qp-a3'; pages[i].before(sh);
         var lt = stu.classList.contains('ltr');
         pages[i].classList.add(lt ? 'pl' : 'pr'); sh.appendChild(pages[i]);
         if (pages[i + 1]) { pages[i + 1].classList.add(lt ? 'pr' : 'pl'); sh.appendChild(pages[i + 1]); }
         var cut = document.createElement('div'); cut.className = 'qp-cut3'; cut.innerHTML = '<span style="top:3mm;">✂</span><span style="bottom:3mm;">✂</span>'; sh.appendChild(cut);
       }
     });
-    var st = document.getElementById('qp-pg'); if (st) st.textContent = '@page { size:A3 landscape; margin:0; }';
-    var hp = document.getElementById('qp-hint'); if (hp) hp.textContent = 'في نافذة الطباعة: حجم الورق A3 · المقياس 100% (الحجم الفعلي) · الهوامش: بلا';
-    var u = document.getElementById('qp-unit'); if (u) u.textContent = 'ورقة A3 بالعرض (تُقص نصفين)';
+    var L1 = !!window.QP_A4L1;
+    var st = document.getElementById('qp-pg'); if (st) st.textContent = '@page { size:' + (L1 ? 'A4' : 'A3') + ' landscape; margin:0; }';
+    var hp = document.getElementById('qp-hint'); if (hp) hp.textContent = 'في نافذة الطباعة: حجم الورق ' + (L1 ? 'A4 بالعرض' : 'A3') + ' · المقياس 100% (الحجم الفعلي) · الهوامش: بلا';
+    var u = document.getElementById('qp-unit'); if (u) u.textContent = L1 ? 'ورقة A4 بالعرض (ورقة لكل طالب)' : 'ورقة A3 بالعرض (تُقص نصفين)';
   }
   var mxP = 0; document.querySelectorAll('.qp-stu').forEach(function(stu){ mxP = Math.max(mxP, stu.querySelectorAll('.qp-page').length); });
   if (!window.QP_SINGLE && mxP > 2) { var w = document.getElementById('qp-warn'); if (w) w.textContent = 'تنبيه: الورقة ' + mxP + ' صفحات وتتجاوز ورقة A3 واحدة. قلّل سطور المقالي أو عدد الأسئلة، أو اختر خطًّا أصغر وتباعدًا مضغوطًا.'; }
@@ -761,7 +765,7 @@ const PDF_SCRIPT = `window.QP_PDF = async function(){
     for (var i = 0; i < pages.length; i++) {
       set('PDF: صفحة ' + (i + 1) + ' من ' + pages.length);
       var el = pages[i], a3 = el.classList.contains('qp-a3'), land = a3 || el.classList.contains('qp-sheet2');
-      var size = a3 ? [420, 297] : land ? [297, 210] : [210, 297];
+      var size = a3 && !el.classList.contains('a4l1') ? [420, 297] : land ? [297, 210] : [210, 297];
       var cv = await window.html2canvas(el, { scale: a3 ? 1.6 : 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
       var img = cv.toDataURL('image/jpeg', 0.9);
       if (!pdf) pdf = new window.jspdf.jsPDF({ unit: 'mm', format: size, orientation: land ? 'landscape' : 'portrait', compress: true });
@@ -789,7 +793,7 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto
   win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>${body.includes('ML__') && mlCss ? `<style>${mlCss}</style>` : ''}<style id="qp-pg">@page { size:${two ? 'A4 landscape' : 'A4 portrait'}; margin:0; }</style><style>${PAPER_STYLES}${two ? TWO_UP_STYLES : ''}</style></head><body>
     <div class="qp-bar"><span>${esc(note)} · <span id="qp-count"></span> <span id="qp-unit">${two ? 'ورقة A4 بالعرض' : 'صفحة'}</span></span><b id="qp-warn" style="color:#ffd27a;"></b><span id="qp-hint" style="font-weight:400; font-size:12px; color:#cfe3ff;">في نافذة الطباعة: المقياس 100% (الحجم الفعلي) · الهوامش: بلا</span><button onclick="window.print()">🖨️ طباعة</button><button id="qp-pdf" onclick="QP_PDF()">⬇ تحميل PDF</button></div>
     ${body}
-    <script>${PDF_SCRIPT}window.QP_AUTO = '${auto}';window.QP_HINDI = ${cur && fmtOf(cur).digits === 'hindi' && !isEn(cur) ? 'true' : 'false'};window.QP_MATH = ${body.includes('ML__') ? 'true' : 'false'};window.QP_SINGLE = ${two ? 'true' : 'false'};window.QP_A3 = ${layout === 'A3' ? 'true' : 'false'};window.QP_FS = ${Number(fs) || 10};${FLOW_SCRIPT}<\/script></body></html>`);
+    <script>${PDF_SCRIPT}window.QP_AUTO = '${auto}';window.QP_HINDI = ${cur && fmtOf(cur).digits === 'hindi' && !isEn(cur) ? 'true' : 'false'};window.QP_MATH = ${body.includes('ML__') ? 'true' : 'false'};window.QP_SINGLE = ${two ? 'true' : 'false'};window.QP_A3 = ${layout === 'A3' || layout === 'A4L1' ? 'true' : 'false'};window.QP_A4L1 = ${layout === 'A4L1' ? 'true' : 'false'};window.QP_FS = ${Number(fs) || 10};${FLOW_SCRIPT}<\/script></body></html>`);
   win.document.close();
   win.focus();
 }
@@ -2005,7 +2009,7 @@ async function renderPrint() {
   box.innerHTML = `
     <label class="as-f">الصف<select id="qp-pr-grade"><option value="">اختر الصف</option>${GRADES.map(x => `<option value="${x}"${g === x ? ' selected' : ''}>${gradeLabels[x]}</option>`).join('')}</select></label>${cur.grade_level && g && g !== cur.grade_level ? `<div class="qp-pr-warn">⚠ الورقة لـ${esc(gradeLabels[cur.grade_level])}، والطلاب المختارون من ${esc(gradeLabels[g])}. <button type="button" class="text-action-btn" id="qp-pr-fix">طلاب ${esc(gradeLabels[cur.grade_level])}</button></div>` : ''}
     ${g ? `<div class="qp-secs">${secs.map(n => `<button type="button" class="sd-chip sm${scope.sections.has(n) ? ' on' : ''}" data-s="${n}">فصل ${n}</button>`).join('')}</div><p class="qp-note">${scope.sections.size ? '' : 'كل الفصول — '}اضغط على فصل لتحديده.</p>` : ''}
-    <label class="as-f">حجم الطباعة<select id="qp-pr-layout"><option value="A3"${scope.layout === 'A3' ? ' selected' : ''}>تلقائي: A4، وA3 بالعرض إذا لم تكفِ صفحة واحدة</option><option value="A4"${scope.layout === 'A4' ? ' selected' : ''}>A4 بالطول دائمًا (التكملة على ظهر الورقة)</option><option value="A4L2"${scope.layout === 'A4L2' ? ' selected' : ''}>A4 بالعرض (طالبان + علامة قص)</option></select></label>
+    <label class="as-f">حجم الطباعة<select id="qp-pr-layout"><option value="A3"${scope.layout === 'A3' ? ' selected' : ''}>تلقائي: A4، وA3 بالعرض إذا لم تكفِ صفحة واحدة</option><option value="A4"${scope.layout === 'A4' ? ' selected' : ''}>A4 بالطول دائمًا (التكملة على ظهر الورقة)</option><option value="A4L1"${scope.layout === 'A4L1' ? ' selected' : ''}>A4 بالعرض لطالب واحد (صفحتاه متجاورتان)</option><option value="A4L2"${scope.layout === 'A4L2' ? ' selected' : ''}>A4 بالعرض (طالبان + علامة قص)</option></select></label>
     ${scope.layout === 'A3' ? '<p class="qp-note">إذا تجاوزت الأسئلة صفحة واحدة تُطبع صفحتا الطالب متجاورتين على ورقة A3 بالعرض، وتُقص من المنتصف فتصبح ورقتين A4 (التظليل في الأولى بمقاسه نفسه).</p>' : ''}
     ${nLdSel ? `<div class="as-f"><span>طلاب الطباعة</span><div class="qp-who">${[['all', `الكل (${inScope.length})`], ['ld', `صعوبات التعلم فقط (${nLdSel})`], ['reg', `بدون صعوبات التعلم (${inScope.length - nLdSel})`]].map(([v, t]) => `<button type="button" class="sd-chip sm${(scope.who || 'all') === v ? ' on' : ''}" data-who="${v}">${t}</button>`).join('')}</div></div>` : ''}
     ${scope.who === 'reg' ? '' : ldNote}
