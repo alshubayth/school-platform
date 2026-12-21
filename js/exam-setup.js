@@ -988,10 +988,15 @@ function printBulletin(D) {
   // ٦ المناوبات
   const dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
   const duties = su.duties || [];
-  const duHtml = duties.length ? tbl(['م', 'المناوب', `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, 'وقت الانصراف', 'ملاحظة', 'التوقيع'], duties.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(d.t))}</td><td>${esc(d.before || '—')}</td><td>${esc(d.after || '—')}</td><td>${esc(d.note || '')}</td><td class="sig"></td></tr>`)) : '';
+  const duHtml = duties.length ? tbl(['م', 'المناوب', `قبل الاختبار (${t12(dt.before_from)} – ${t12(dt.before_to)})`, 'وقت الانصراف', 'التوقيع'], duties.map((d, i) => `<tr${d.note ? ' class="hn"' : ''}><td${d.note ? ' rowspan="2"' : ''}>${i + 1}</td><td>${esc(nameOf(d.t))}</td><td>${esc(d.before || '—')}</td><td>${esc(d.after || '—')}</td><td class="sig"${d.note ? ' rowspan="2"' : ''}></td></tr>${d.note ? `<tr class="nt"><td colspan="3">ملاحظة: ${esc(d.note)}</td></tr>` : ''}`)) : '';
   // ٧ مراجعة التصحيح
   const rv = (su.review || []).filter(x => x.t || x.r);
-  const rvHtml = rv.length ? tbl(['المادة', 'الصف', 'المصحح', 'المراجع'], rv.map(x => `<tr><td>${esc(x.sj)}</td><td>${esc(GL[x.g] || '')}</td><td>${x.t ? esc(nameOf(x.t)) : '—'}</td><td>${x.r ? esc(nameOf(x.r)) : '—'}</td></tr>`)) : '';
+  // لجان مراجعة التصحيح: كل مادة في صفحة، وتحت كل اسم خانة توقيعه، ثم تعليمات التصحيح والمراجعة
+  const sgCell = id => id ? `<td class="ps"><b>${esc(nameOf(id))}</b><span>التوقيع: ..............................</span></td>` : '<td>—</td>';
+  const mkHtml = markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('');
+  const rvSubj = [...new Set(rv.map(x => x.sj))];
+  const rvHtml = rvSubj.map((sj, k) => `<div class="pg">${k === 0 ? `<h2><span>@RVN@</span>لجان مراجعة التصحيح</h2>` : `<p class="run">لجان مراجعة التصحيح</p>`}<h3 class="sjh">مادة ${esc(sj)}</h3>
+    ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t)}${sgCell(x.r)}</tr>`))}${mkHtml}</div>`).join('');
   const body = `
     <header><div class="hd">${logo ? `<img src="${esc(logo)}">` : ''}<div><div class="org">${esc(printOrgName())}</div><h1>نشرة ${esc(p.name)}</h1><div class="sub">${esc([p.semester, p.academic_year].filter(Boolean).join(' · '))}${p.start_date ? ` · من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div></div></header>
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
@@ -1000,7 +1005,7 @@ function printBulletin(D) {
     ${(++n, `<section class="teams">${teamsHtml}</section>`)}
     <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
     ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
-    ${rvHtml || markNotes().some(x => x.items.length) ? sec(++n, 'لجان مراجعة التصحيح', rvHtml + markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('')) : ''}
+    ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml) : '')}
     <div class="signs"><div><b>وكيل الشؤون التعليمية</b><span>الاسم: ............................</span><span>التوقيع: ....................</span></div><div><b>مدير المدرسة</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
@@ -1019,7 +1024,8 @@ function printBulletin(D) {
     td.t{ white-space:nowrap; font-weight:700; color:#2C4A7C; } td.d{ background:#EEF3F8 !important; } td small{ color:#4A5872; } td.sig{ width:70px; }
     .team{ border:1px solid #D8E0EC; border-radius:8px; padding:10px 12px; margin-bottom:14px; } .team h3{ margin:4px 0 8px; font-size:16px; color:#13233F; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; }
     .pg{ break-before:page; page-break-before:always; } .teams{ margin-top:0; } .run{ margin:0 0 4px; font-size:11px; color:#4A5872; border-bottom:1px solid #D8E0EC; padding-bottom:3px; }
-    td.sg{ width:110px; height:30px; } .team td{ padding:7px 6px; } .team ol li{ margin:3px 0; }
+    td.sg{ width:110px; height:30px; } td.ps{ text-align:right; padding:8px 10px; } td.ps b{ display:block; } td.ps span{ display:block; margin-top:10px; color:#4A5872; font-size:11px; }
+    .sjh{ margin:6px 0 10px; font-size:16px; text-align:center; background:#EEF3F8; border-radius:6px; padding:6px; } tr.nt td{ text-align:right; font-size:11px; color:#633806; background:#FFF8EC !important; } .team td{ padding:7px 6px; } .team ol li{ margin:3px 0; }
     @media print{ .team{ border:0; padding:0; } }
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
     .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .mk{ margin:10px 0 2px; font-weight:800; color:#A11D1D; text-decoration:underline; text-underline-offset:4px; } td .dv{ font-size:11px; color:#4A5872; } .muted{ color:#8A95A8; margin:2px 0; }
