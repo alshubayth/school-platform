@@ -460,6 +460,13 @@ function detectTick() {
   const found = hits.filter(Boolean);
   let ok = found.length === 4;
   if (ok) { const a = found.map(c => c.area); ok = Math.max(...a) < Math.min(...a) * 4; }
+  // والشكل الذي تكوّنه يطابق شكل الورقة: لو التقط الإطار فقاعة مظللة أو نصًا بدل المربع ينكسر الشكل
+  if (ok) {
+    const [tl, tr, bl, br] = hits.map(c => [c.x, c.y]), D = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const wT = D(tl, tr), wB = D(bl, br), hL = D(tl, bl), hR = D(tr, br);
+    const m = S.geo.marks, asp = (m[2][1] - m[0][1]) / (m[1][0] - m[0][0]), got = (hL + hR) / (wT + wB);
+    ok = Math.min(wT, wB) / Math.max(wT, wB) > 0.82 && Math.min(hL, hR) / Math.max(hL, hR) > 0.82 && Math.abs(got / asp - 1) < 0.18;
+  }
   drawGuide(G, hits.map(c => (c ? G.toScr([c.x / scale, c.y / scale]) : null)));
   if (!ok) {
     cam.match = 0;

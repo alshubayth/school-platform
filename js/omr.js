@@ -636,14 +636,19 @@ export function findMarkInRegion(g, cx, cy, half, markPx) {
   let best = null;
   for (const f of [0.65, 0.8, 1, 1.2, 1.45]) {
     const s = Math.max(3, Math.round(markPx * f)), m = Math.max(2, Math.round(s * 0.5));
-    for (let y = Math.round(cy - half - y0 - s / 2); y <= cy + half - y0 - s / 2; y++) {
-      for (let x = Math.round(cx - half - x0 - s / 2); x <= cx + half - x0 - s / 2; x++) {
+    const ext = half + markPx * 0.9;   // المربع قد يقع على حافة الإطار الموجّه أو خارجه قليلًا
+    for (let y = Math.round(cy - ext - y0 - s / 2); y <= cy + ext - y0 - s / 2; y++) {
+      for (let x = Math.round(cx - ext - x0 - s / 2); x <= cx + ext - x0 - s / 2; x++) {
         const [si, ni] = box(x, y, x + s, y + s);
         if (!ni) continue;
         const [so, no] = box(x - m, y - m, x + s + m, y + s + m);
         const ring = (so - si) / Math.max(1, no - ni), inner = si / ni;
-        const sc = ring - inner;
-        if (!best || sc > best.sc) best = { sc, x, y, s, inner, ring };
+        // المربع غامق حتى زواياه، أما الفقاعة المظللة (دائرة) فزواياها فاتحة: نأخذ أفتح زاوية
+        const c = Math.max(1, Math.round(s * 0.2));
+        let corner = 0;
+        for (const [ax, ay] of [[x, y], [x + s - c, y], [x, y + s - c], [x + s - c, y + s - c]]) { const [sc0, n0] = box(ax, ay, ax + c, ay + c); if (n0) corner = Math.max(corner, sc0 / n0); }
+        const sc = ring - Math.max(inner, corner);
+        if (!best || sc > best.sc) best = { sc, x, y, s, inner: Math.max(inner, corner), ring };
       }
     }
   }
