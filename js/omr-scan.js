@@ -800,7 +800,9 @@ function reviewOne(it, next, remaining) {
     if (!it.student) { alert('اختر الطالب أولًا'); return; }
     if (k.isPaper && !permOf(it)) { alert(permMsg(it)); return; }
     if (o.modelsOn && !it.model) { alert('حدد نموذج الطالب'); return; }
-    if (k.essay_total && it.essay == null && !confirm('لم تحدد درجة المقالي - هل تريد الحفظ بدونها (صفر)؟')) return;
+    // حالة خاصة مؤقتة: رياضيات ثالث (الفترة الثانية) فصول ١–٤ أُلغي فيها المقالي، فلا يُسأل عن درجته
+    const noEssay = k.paper && k.paper.id === '9b1c7f27-79c5-44ae-a23b-238560faf9c0' && [1, 2, 3, 4].includes(Number(it.student.class_section));
+    if (k.essay_total && it.essay == null && !noEssay && !confirm('لم تحدد درجة المقالي - هل تريد الحفظ بدونها (صفر)؟')) return;
     const btn = $w('.omr-save');
     btn.disabled = true; btn.textContent = 'جارٍ الحفظ...';
     const err = await saveScan(it);
