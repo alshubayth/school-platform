@@ -983,8 +983,8 @@ function printBulletin(D) {
       <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
   }).join('');
   // ٥ توزيع اللجان على المراقبين
-  const { zones, pinned } = zonesCfg();
-  const zHtml = zones.length ? tbl(['المراقب', 'اللجان', 'الملاحظون الثابتون'], zones.slice().sort((a, b) => a.from - b.from).map(z => `<tr><td>${esc(nameOf(z.sup))}</td><td>من ${z.from} إلى ${z.to}</td><td>${Object.keys(pinned).filter(id => pinned[id] === z.sup).map(id => esc(shortN(nameOf(id)))).join('، ') || '—'}</td></tr>`)) : '';
+  const { zones } = zonesCfg();
+  const zHtml = zones.length ? tbl(['المراقب', 'اللجان'], zones.slice().sort((a, b) => a.from - b.from).map(z => `<tr><td>${esc(nameOf(z.sup))}</td><td>من ${z.from} إلى ${z.to}</td></tr>`)) : '';
   // ٦ المناوبات
   const dt = { before_from: pl.arrive, before_to: pl.start, ...(su.duty_times || {}) };
   const duties = su.duties || [];
