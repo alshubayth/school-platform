@@ -16,7 +16,7 @@ export const TEAMS = [
   { key: 'kontrol', title: 'لجنة التحكم والضبط', roles: ['نائب الرئيس', 'مقرر', 'عضو'], tasks: [
     'التواجد يوميًا عند الساعة {arrive} صباحًا لفرز أوراق الاختبارات حسب اللجان.',
     'تسليم مراقبي اللجان أوراق الإجابة عند الساعة {distribute} صباحًا.',
-    'فتح مظاريف الأسئلة بحضور المعلم وتوزيعها حسب اللجان قبل الاختبار بخمس عشرة دقيقة.',
+    'فتح مظاريف الأسئلة بحضور لجنة التصوير وتوزيعها حسب اللجان قبل الاختبار بخمس عشرة دقيقة.',
     'استلام أوراق الطلاب من مراقبي اللجان بعد نهاية الفترة، وتسليمها للمصححين حسب كشف التسليم بالعدد.',
     'إعداد محاضر الغش والغياب وتعهد الطالب المتأخر، وتصوير الكمية اللازمة للاختبار.',
     'إعداد وتجهيز أوراق الأسئلة والإجابة يوميًا قبل خروجها إلى اللجان، ووضعها في ملف لكل لجنة حسب العدد الفعلي.',
@@ -33,7 +33,7 @@ export const TEAMS = [
     'متابعة الملاحظين في تنفيذ الواجبات المنوطة بهم، وإبلاغ إدارة المدرسة عند ملاحظة أي إخلال.',
     'استلام أوراق الأسئلة أو الإجابة الزائدة من الملاحظين، وتسليمهم نماذج محاضر غياب الطلاب لتعبئتها.',
     'استلام أوراق الإجابة من الملاحظين بعد عدّها ومطابقتها مع الكشف بالتسلسل، والتأكد من توقيع كل طالب بتسليم ورقته.',
-    'تحرير محضر عند حدوث حالة غش، والتأكد من توقيع الملاحظين والمراقب عليه.',
+    'تحرير محضر عند حدوث حالة غش، والتأكد من توقيع الطالب والملاحظين والمراقب عليه.',
     'كتابة تقرير يومي عن سير الاختبارات وتسليمه للجنة الإشراف والملاحظة.',
     'إعداد بيان بأسماء الطلاب الغائبين موضحًا فيه الصف والمادة واسم معلم المادة.',
   ] },
@@ -62,7 +62,7 @@ export const TEAMS = [
     'عدم تعديل أي درجة بعد الإدخال إلا بعد موافقة رئيس اللجنة.',
     'إغلاق الدرجات وإرسال ملف الدرجات في الموعد المحدد.',
   ] },
-  { key: 'student_supervision', title: 'لجنة الإشراف على الطلاب أثناء فترة الاختبارات', roles: ['رئيس اللجنة', 'نائب الرئيس', 'عضو'], tasks: [
+  { key: 'student_supervision', title: 'لجنة الإشراف على الطلاب أثناء فترة الاختبارات', roles: ['رئيس اللجنة', 'نائب الرئيس', 'عضو'], subs: true, tasks: [
     'الإشراف على الطلاب قبل بدء الاختبار وبعد خروجهم من اللجان.',
     'متابعة المناوبين في مواقعهم قبل الاختبار ووقت الانصراف.',
     'تنظيم خروج الطلاب وعدم السماح لهم بالبقاء في أماكن أداء الاختبار.',
@@ -83,9 +83,9 @@ const MARK_NOTES = [
 // مهام الملاحظ: كل سطر بند مرقّم، والسطر المبدوء بـ «-» بند فرعي، والمبدوء بـ «*» سطر ختامي بلا ترقيم
 const PROCTOR_NOTES = `الحرص على الحضور للدوام من يوم الخميس الموافق 1448/07/22هـ، في تمام الساعة [6:55] صباحًا.
 الحرص على الالتزام بالحضور المبكر والمحافظة على أوقات الدوام خلال هذه الفترة لما لها من أهمية بالغة.
-سوف يُقرع الجرس الأول عند الساعة [7:15] صباحًا، لدخول الطلاب والملاحظين قاعات الاختبار، ويبدأ الاختبار [7:30] صباحًا.
+سوف يُقرع الجرس الأول عند الساعة [7:10] صباحًا، لدخول الطلاب والملاحظين قاعات الاختبار، ويبدأ الاختبار [7:30] صباحًا.
 على الملاحظ معرفة عدد الحضور والغياب قبل بداية الاختبار، والتأكد من ضبط الهدوء داخل القاعة قبل الاختبار.
-الإبلاغ عن أسماء الطلاب الغائبين لمراقب اللجان أو الموجه الطلابي للاتصال بهم قبل بدء الاختبار.
+يُدخل الملاحظ غياب الطلاب عن طريق منصة مُدار فور التحقق من الحضور، ليتم التواصل مع الطلاب الغائبين قبل بدء الاختبار.
 الملاحظ مسؤول مسؤولية مباشرة عمّا يحدث داخل قاعة الاختبار من مخالفات لأنظمة الاختبارات، والتأكد من نماذج الأسئلة المخصصة لكل مرحلة وكذلك نماذج الإجابات ما لم يُبلّغ عنه في حينه لمراقب اللجنة أو لإدارة المدرسة، والتأكيد على النقاط التالية:
 - التأكيد على تحرّي الدقة أثناء توزيع الأسئلة وأوراق الإجابة على كل طالب حسب الاسم المدوّن في ورقة الإجابة.
 - التأكيد على تظليل بيانات السجل المدني بالقلم الرصاص.
@@ -101,15 +101,15 @@ const PROCTOR_NOTES = `الحرص على الحضور للدوام من يوم �
 يُمنع استخدام الهاتف الجوال في قاعة الاختبار منعًا باتًا ووضعه على الصامت.
 يُمنع الجلوس في القاعة أثناء الملاحظة.
 لا يُسمح لأي طالب بالخروج من قاعة الاختبار قبل مضي نصف الوقت مهما كانت الأسباب، ويكون بالتنسيق مع المراقب.
-لا يُسمح بإدخال الطالب المتأخر إلى قاعة الاختبار إلا بإذن من مراقب اللجنة أو إدارة المدرسة.
+لا يُسمح بإدخال الطالب المتأخر إلى قاعة الاختبار إلا بإذن مراقب اللجنة أو إدارة المدرسة.
 التأكد من توقيع الطالب عند تسليم ورقة الإجابة، والتأكد من اكتمال محتويات ورقة الإجابة عند الاستلام بأن كامل البيانات موجودة وواضحة ومظللة حسب التعليمات.
 على الملاحظ تعبئة إشعار الغياب للطالب الغائب والتوقيع عليه، ثم تدوين اسم الطالب الغائب وسجله المدني وكتابة "غائب" على ورقة الإجابة وكشف المناداة.
-التأكد من عدد أوراق إجابة الطلاب وترتيبها وفق أرقام الجلوس قبل تسليمها لمراقب اللجنة بعد نهاية الاختبار.
+التأكد من عدد أوراق إجابة الطلاب ==وترتيبها وفق أرقام الجلوس== قبل تسليمها لمراقب اللجنة بعد نهاية الاختبار.
 في جميع الحالات يُمنع على الملاحظ الاجتهاد أو اتخاذ قرار يعيق الطالب من تأدية الاختبار إلا بعد الرجوع لإدارة المدرسة.
 يتم التوقيع على كشف الملاحظة اليومية بعد التوقيع في موارد.
 التعاون مع إدارة المدرسة بشأن الدقة في تطبيق النظام المدرسي، وعدم السماح لأي طالب بإثارة الفوضى والتساهل في اتباع التعليمات والتوجيهات المدرسية، سواء داخل قاعة الاختبار أو في أي مكان بالمدرسة.
 لا يُسمح بإخراج الطلاب من قاعة الاختبار إلا بعد التنسيق مع مراقب اللجنة، وللضرورة القصوى.
-* مهام الموجه الطلابي: التواصل مع أولياء الأمور في حالات تأخر وغياب الطلاب.
+* مهام الموجه الطلابي: التواصل مع أولياء الأمور بناءً على حالات التأخر والغياب المرصودة في منصة مُدار.
 * مهام المشرف الصحي: متابعة الحالات الصحية للطلاب والتعامل مع أي حالة طارئة.`;
 const proctorNotesText = () => { const v = X.period && X.period.setup && X.period.setup.proctor_notes; return typeof v === 'string' && v.trim() ? v : PROCTOR_NOTES; };
 export function parseNotes(txt) {
@@ -122,7 +122,8 @@ export function parseNotes(txt) {
   return { items, tail };
 }
 const ABJ = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'];
-export const notesHtml = n => `<ol class="pn">${n.items.map(i => `<li>${esc(i.t)}${i.sub.length ? `<ul class="ab">${i.sub.map((x, k) => `<li><span>${ABJ[k] || '-'}-</span> ${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${n.tail.map(x => { const k = x.indexOf(':'); return `<p class="pt">${k > 0 ? `<b>${esc(x.slice(0, k + 1))}</b>${esc(x.slice(k + 1))}` : esc(x)}</p>`; }).join('')}`;
+const hl = x => esc(x).replace(/==(.+?)==/g, '<mark>$1</mark>');
+export const notesHtml = n => `<ol class="pn">${n.items.map(i => `<li>${hl(i.t)}${i.sub.length ? `<ul class="ab">${i.sub.map((x, k) => `<li><span>${ABJ[k] || '-'}-</span> ${hl(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${n.tail.map(x => { const k = x.indexOf(':'); return `<p class="pt">${k > 0 ? `<b>${esc(x.slice(0, k + 1))}</b>${esc(x.slice(k + 1))}` : esc(x)}</p>`; }).join('')}`;
 const markNotes = () => { const v = X.period && X.period.setup && X.period.setup.mark_notes; return Array.isArray(v) && v.length ? v : MARK_NOTES; };
 // ترتيب أعضاء اللجنة: بالصفة، ثم ببداية نطاق اللجان (1–8 قبل 9–16)، ثم بالترتيب المحفوظ
 const scopeStart = sc => { const m = String(sc || '').match(/\d+/); return m ? +m[0] : Infinity; };
@@ -270,7 +271,7 @@ async function newPeriod() {
 async function openPeriod(p, step = null) {
   X.period = p;
   setSubRoute(p.id, true);
-  const { data } = await scoped('exam_period_teams', 'id, team_type, member_id, role, scope, sort_order', q => q.eq('period_id', p.id));
+  const { data } = await scoped('exam_period_teams', 'id, team_type, member_id, role, scope, sort_order, sub_no', q => q.eq('period_id', p.id));
   X.members = data || [];
   const done = (p.setup && p.setup.done) || {};
   X.step = step || ([1, 2, 3, 4, 5, 6].find(n => !done[n]) || 6);
@@ -437,7 +438,7 @@ function bindFooter(pane, save) {
 function teamTasks(key) {
   const t = teamsOf().find(x => x.key === key) || { tasks: [] }, saved = X.period.setup && X.period.setup.tasks && X.period.setup.tasks[key];
   const plan = { ...DEF_PLAN, ...(X.period.day_plan || {}) };
-  return (Array.isArray(saved) ? saved : t.tasks).map(s => s.replace('{arrive}', t12(plan.arrive)).replace('{distribute}', t12(plan.distribute)));
+  return (Array.isArray(saved) ? saved : t.tasks).map(s => s.replace('{arrive}', t12(plan.arrive)).replace('{distribute}', t12(plan.distribute)).replace(/ ص صباحًا/g, ' صباحًا').replace(/ م مساءً/g, ' مساءً'));
 }
 function drawStep2(pane) {
   const load = new Map(); X.members.forEach(m => load.set(m.member_id, (load.get(m.member_id) || 0) + 1));
@@ -452,7 +453,7 @@ function drawStep2(pane) {
         <div class="xs-ms">${ms.map(m => `<div class="xs-m" data-id="${m.id}">
           <span class="xs-mn">${esc(nameOf(m.member_id))}${load.get(m.member_id) > 1 ? `<i class="xs-ld" title="عضو في أكثر من لجنة">${load.get(m.member_id) === 2 ? 'لجنتان' : load.get(m.member_id) + ' لجان'}</i>` : ''}</span>
           <select class="xs-mr">${t.roles.map(r => `<option ${r === m.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
-          ${t.scope ? `<input class="xs-msc" value="${esc(m.scope || '')}" placeholder="${t.scope === 'اللجان' ? 'اللجان: 1 – 8' : 'الصفوف'}">` : '<span></span>'}
+          ${t.scope ? `<input class="xs-msc" value="${esc(m.scope || '')}" placeholder="${t.scope === 'اللجان' ? 'اللجان: 1 – 8' : 'الصفوف'}">` : t.subs ? `<select class="xs-msub" title="بديل ملاحظ"><option value="">ليس بديلًا</option>${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${m.sub_no === k + 1 ? 'selected' : ''}>بديل ملاحظ ${k + 1}</option>`).join('')}</select>` : '<span></span>'}
           <button type="button" class="xs-mx" aria-label="حذف">✕</button></div>`).join('')}</div>
         <div class="xs-add"><input class="xs-an" list="xs-staff" placeholder="اكتب اسم المعلم لإضافته"><select class="xs-ar">${t.roles.map(r => `<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn-secondary xs-ab">إضافة</button></div>
         <details class="xs-tasks"><summary>مهام اللجنة (${teamTasks(t.key).length})</summary>
@@ -500,7 +501,7 @@ function drawStep2(pane) {
       if (!s) { box.querySelector('.xs-an').focus(); box.querySelector('.xs-an').classList.add('bad'); return; }
       if (X.members.some(m => m.team_type === key && m.member_id === s.id)) { alert('المعلم مضاف في هذه اللجنة'); return; }
       const row = { period_id: X.period.id, team_type: key, member_id: s.id, role: box.querySelector('.xs-ar').value, sort_order: X.members.filter(m => m.team_type === key).length };
-      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order').single());
+      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order, sub_no').single());
       if (error) { alert('تعذر الإضافة: ' + error.message); return; }
       X.members.push(data); drawStep2(pane);
     };
@@ -510,6 +511,7 @@ function drawStep2(pane) {
       const id = row.dataset.id, m = X.members.find(x => x.id === id);
       row.querySelector('.xs-mx').onclick = async () => { const { error } = await sb.from('exam_period_teams').delete().eq('id', id); if (error) { alert(error.message); return; } X.members = X.members.filter(x => x.id !== id); drawStep2(pane); };
       row.querySelector('.xs-mr').onchange = async e => { const { error } = await sb.from('exam_period_teams').update({ role: e.target.value }).eq('id', id); if (!error) m.role = e.target.value; };
+      const sb2 = row.querySelector('.xs-msub'); if (sb2) sb2.onchange = async e => { const v = e.target.value ? Number(e.target.value) : null; const { error } = await sb.from('exam_period_teams').update({ sub_no: v }).eq('id', id); if (error) alert(error.message); else m.sub_no = v; };
       const sc = row.querySelector('.xs-msc'); if (sc) sc.onchange = async e => { const v = e.target.value.trim() || null; const { error } = await sb.from('exam_period_teams').update({ scope: v }).eq('id', id); if (!error) m.scope = v; };
     });
     box.querySelector('.xs-tk-save').onclick = async () => {
@@ -871,7 +873,7 @@ function bindZones(pane) {
     if (ex) { await sb.from('exam_period_teams').update({ role: 'مراقب لجان' }).eq('id', ex.id); ex.role = 'مراقب لجان'; }
     else {
       const row = { period_id: X.period.id, team_type: 'supervision', member_id: t.id, role: 'مراقب لجان', sort_order: X.members.filter(m => m.team_type === 'supervision').length };
-      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order').single());
+      const { data, error } = await writeWithSchool(extra => sb.from('exam_period_teams').insert({ ...row, ...extra }).select('id, team_type, member_id, role, scope, sort_order, sub_no').single());
       if (error) { alert('تعذر الإضافة: ' + error.message); return; }
       X.members.push(data);
     }
@@ -932,7 +934,7 @@ function examCircularSpecs(D) {
     const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
     if (!ms.length) return;
     out.push({ key: 'team:' + t.key, title: `${t.title} — ${p.name}`, body: intro(`ضمن أعضاء ${t.title}`), recipients: [...new Set(ms.map(m => m.member_id))],
-      meta: { kind: 'team', scope: !!t.scope, members: ms.map(m => ({ id: m.member_id, name: nameOf(m.member_id), role: m.role || 'عضو', scope: t.scope ? scopeTxt(m.scope) : null })), tasks: teamTasks(t.key) } });
+      meta: { kind: 'team', scope: !!t.scope, members: ms.map(m => ({ id: m.member_id, name: nameOf(m.member_id), role: (m.role || 'عضو') + (m.sub_no ? ` — بديل ملاحظ ${m.sub_no}` : ''), scope: t.scope ? scopeTxt(m.scope) : null })), tasks: teamTasks(t.key) } });
   });
   const rv = (su.review || []).filter(x => x.t || x.r);
   [...new Set(rv.map(x => x.sj))].forEach(sj => {
@@ -1073,6 +1075,8 @@ function printBulletin(D) {
   const days = activeDays();
   const sesBy = new Map(); D.ses.forEach(x => { if (!sesBy.has(x.exam_date)) sesBy.set(x.exam_date, []); sesBy.get(x.exam_date).push(x); });
   const sec = (n, t, body) => `<section><h2><span>${n}</span>${esc(t)}</h2>${body}</section>`;
+  // اعتماد المدير ورئيس لجان الاختبارات أسفل كل لجنة وكل صفحة (يسارًا)
+  const MGR = `<div class="signs mgr"><span></span><div><b>مدير المدرسة ورئيس لجان الاختبارات</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
   const tbl = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
   let n = 0;
   // ١ اليوم الاختباري
@@ -1099,8 +1103,8 @@ function printBulletin(D) {
   const teamsN = 1 + (D.ses.length ? 1 : 0) + (sch.length && !su.q_central ? 1 : 0) + 1;
   const teamsHtml = teamsOf().map((t, ti) => {
     const ms = X.members.filter(m => m.team_type === t.key).sort(memberOrder(t));
-    return `<div class="team pg">${ti === 0 ? `<h2><span>${teamsN}</span>لجان العمل ومهامها</h2>${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}` : `<p class="run">لجان العمل ومهامها</p>`}<h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : '', 'التوقيع'].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}<td class="sg">${sigImg(D.circ && D.circ.sig('team:' + t.key, m.member_id))}</td></tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
-      <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>`;
+    return `<div class="team pg">${ti === 0 ? `<h2><span>${teamsN}</span>لجان العمل ومهامها</h2>${su.chair ? `<p>رئيس لجان الاختبارات: <b>${esc(su.chair)}</b></p>` : ''}` : `<p class="run">لجان العمل ومهامها</p>`}<h3>${esc(t.title)}</h3>${ms.length ? tbl(['م', 'الاسم', 'الصفة', t.scope ? 'النطاق' : '', 'التوقيع'].filter(Boolean), ms.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(nameOf(m.member_id))}</td><td>${esc(m.role || 'عضو')}${m.sub_no ? `<div class="subn">بديل ملاحظ ${m.sub_no}</div>` : ''}</td>${t.scope ? `<td>${esc(scopeTxt(m.scope))}</td>` : ''}<td class="sg">${sigImg(D.circ && D.circ.sig('team:' + t.key, m.member_id))}</td></tr>`)) : '<p class="muted">لم يُحدَّد أعضاء.</p>'}
+      <p class="th">المهام:</p><ol>${teamTasks(t.key).map(x => `<li>${esc(x)}</li>`).join('')}</ol>${MGR}</div>`;
   }).join('');
   // ٥ توزيع اللجان على المراقبين
   const { zones } = zonesCfg();
@@ -1123,18 +1127,18 @@ function printBulletin(D) {
   const mkHtml = markNotes().filter(x => x.items.length).map(x => `<p class="mk">${esc(x.title)}</p><ol>${x.items.map(i => `<li>${esc(i)}</li>`).join('')}</ol>`).join('');
   const rvSubj = [...new Set(rv.map(x => x.sj))];
   const rvHtml = rvSubj.map((sj, k) => `<div class="pg">${k === 0 ? `<h2><span>@RVN@</span>لجان مراجعة التصحيح</h2>` : `<p class="run">لجان مراجعة التصحيح</p>`}<h3 class="sjh">مادة ${esc(sj)}</h3>
-    ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t, sj)}${sgCell(x.r, sj)}</tr>`))}${mkHtml}</div>`).join('');
+    ${tbl(['م', 'الصف', 'المصحح', 'المراجع'], rv.filter(x => x.sj === sj).map((x, i) => `<tr><td>${i + 1}</td><td>${esc(GL[x.g] || '')}</td>${sgCell(x.t, sj)}${sgCell(x.r, sj)}</tr>`))}${mkHtml}${MGR}</div>`).join('');
   const body = `
     <div class="ttl"><h1>نشرة ${esc(p.name)}</h1><div class="sub">${p.start_date ? `من ${esc(dayName(p.start_date))} ${esc(hijri(p.start_date))} إلى ${esc(dayName(p.end_date || p.start_date))} ${esc(hijri(p.end_date || p.start_date))}` : ''}</div></div>
     ${sec(++n, 'اليوم الاختباري', dayHtml)}
     ${D.ses.length ? sec(++n, 'جدول الاختبارات', tbl(['اليوم', 'الفترة', ...GR.map(g => GL[g])], schedRows)) : ''}
     ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
+    ${MGR}
     ${(++n, `<section class="teams">${teamsHtml}</section>`)}
-    <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml) : ''}
-    ${prHtml ? `<div class="pg"></div>${sec(++n, 'الملاحظون ومهامهم', prHtml)}` : ''}
-    ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml) : ''}
-    ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml) : '')}
-    <div class="signs"><span></span><div><b>مدير المدرسة ورئيس لجان الاختبارات</b><span>الاسم: ${su.chair ? esc(su.chair) : '............................'}</span><span>التوقيع: ....................</span></div></div>`;
+    <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml + (prHtml ? '' : MGR)) : ''}
+    ${prHtml ? `<div class="pg"></div>${sec(++n, 'الملاحظون ومهامهم', prHtml + MGR)}` : ''}
+    ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml + MGR) : ''}
+    ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml + MGR) : '')}`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
@@ -1159,6 +1163,7 @@ function printBulletin(D) {
     .th{ margin:4px 0 0; font-weight:700; } ol{ margin:2px 0 0; padding-right:20px; } ol li{ margin:1px 0; } .notes{ margin:0 0 6px; padding-right:18px; }
     .gh{ margin:6px 0 2px; font-weight:700; color:#633806; } .mk{ margin:10px 0 2px; font-weight:800; color:#A11D1D; text-decoration:underline; text-underline-offset:4px; } td .dv{ font-size:11px; color:#4A5872; } .muted{ color:#8A95A8; margin:2px 0; }
     .signs{ display:flex; justify-content:space-between; margin-top:28px; break-inside:avoid; } .signs div{ display:grid; gap:8px; min-width:230px; }
+    .signs.mgr{ margin-top:18px; font-size:12px; } .signs.mgr div{ gap:5px; } mark{ background:#FFE34D; padding:0 2px; } .subn{ font-size:10.5px; font-weight:700; color:#7A4E07; background:#FFF3D6; border-radius:4px; padding:0 5px; margin-top:2px; display:inline-block; }
     @media print{ .bar{ display:none; } }
   </style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div><div class="doc">${officialFrame(body, [p.academic_year ? 'العام الدراسي ' + p.academic_year : '', p.semester || '', 'نشرة ' + p.name])}</div></body></html>`);
   w.document.close();

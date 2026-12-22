@@ -148,7 +148,8 @@ export function metaHtml(m, myId) {
   }
   if (m.kind === 'proctors') {
     const n = m.notes || { items: [], tail: [] };
-    return `<ol class="ci-ol">${(n.items || []).map(i => `<li>${esc(i.t)}${(i.sub || []).length ? `<ul class="ci-ab">${i.sub.map((x, k) => `<li><b>${['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'][k] || '-'}-</b> ${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${(n.tail || []).map(x => `<p class="ci-tail">${esc(x)}</p>`).join('')}`;
+    const hl = x => esc(x).replace(/==(.+?)==/g, '<mark>$1</mark>');
+    return `<ol class="ci-ol">${(n.items || []).map(i => `<li>${hl(i.t)}${(i.sub || []).length ? `<ul class="ci-ab">${i.sub.map((x, k) => `<li><b>${['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'][k] || '-'}-</b> ${hl(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>${(n.tail || []).map(x => `<p class="ci-tail">${esc(x)}</p>`).join('')}`;
   }
   if (m.kind === 'duty') return `
     <table class="ci-t"><thead><tr><th>م</th><th>المناوب</th><th>${esc(m.beforeLabel || 'قبل الاختبار')}</th><th>وقت الانصراف</th></tr></thead><tbody>
