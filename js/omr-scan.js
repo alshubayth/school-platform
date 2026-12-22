@@ -593,7 +593,63 @@ async function processFiles(files) {
   if (fails.length) alert(`لم تُقرأ ${fails.length} صورة:\n` + fails.slice(0, 8).join('\n'));
   if (skipped && !items.length) alert(`لم يُعثر على ورقة تظليل في ${skipped} صفحة من ملف PDF. تأكد أن الملف يحوي صفحات التظليل وأن دقة السكان ٢٠٠ نقطة/بوصة فأكثر.`);
   else if (skipped) alert(`قُرئت ${items.length} ورقة، وتُجوهلت ${skipped} صفحة بلا منطقة تظليل (صفحات الأسئلة غالبًا). راجع العدد قبل الحفظ.`);
-  if (items.length) openReview(items);
+  if (items.length > 1) batchReview(items);
+  else if (items.length) openReview(items);
+}
+
+/* ---------- دفعة أوراق (ملف PDF أو عدة صور): ما قُرئ كاملًا يُعتمد تلقائيًا، والباقي للمراجعة ---------- */
+function needsReview(it) {
+  const k = S.key, o = keyOpts(k), r = [];
+  if (!it.student) r.push(it.barcode ? 'الطالب غير موجود' : 'لم يُقرأ الباركود');
+  else if (S.scans.get(String(it.student.national_id))) r.push('مصحّحة من قبل');
+  if (it.student && k.isPaper && !permOf(it)) r.push('ليست من نموذج هذا الاختبار');
+  const un = it.unsure.filter(Boolean).length; if (un) r.push(`${un} ${un === 1 ? 'خانة غير واضحة' : 'خانات غير واضحة'}`);
+  const bl = it.answers.filter(a => a === -1 || a == null).length; if (bl) r.push(`${bl} فارغة`);
+  const mu = it.answers.filter(a => a === -2).length; if (mu) r.push(`${mu} متعددة`);
+  if (o.modelsOn && (!it.model || it.modelUnsure)) r.push('النموذج غير واضح');
+  if (k.essay_total && (it.essay == null || it.essayUnsure)) r.push('درجة المقالي');
+  return r;
+}
+async function batchReview(items) {
+  const k = S.key;
+  const ok = [], bad = [];
+  items.forEach(it => { const r = needsReview(it); (r.length ? bad : ok).push({ it, r }); });
+  const wrap = document.createElement('div');
+  wrap.className = 'omr-rev-wrap';
+  wrap.innerHTML = `<div class="omr-rev omr-batch" role="dialog" aria-label="نتيجة القراءة">
+    <div class="omr-rev-head"><div class="omr-rev-st"><b>قُرئت ${items.length} ورقة</b><span>تُعتمد الأوراق المقروءة كاملة تلقائيًا، وتُراجَع الباقية ورقةً ورقة.</span></div><button type="button" class="omr-rev-x" aria-label="إغلاق">✕</button></div>
+    <div class="omr-rev-body">
+      <div class="omr-bt-sum"><div class="g"><b>${ok.length}</b><span>مقروءة كاملة</span></div><div class="y"><b>${bad.length}</b><span>تحتاج مراجعة</span></div></div>
+      <p class="omr-bt-msg" id="omr-bt-msg"></p>
+      ${bad.length ? `<h5 class="omr-bt-h">تحتاج مراجعة</h5><div class="omr-bt-list">${bad.map(({ it, r }, i) => `<div class="omr-bt-row y" data-b="${i}"><span class="omr-bt-n">${esc(it.student ? it.student.full_name || it.student.national_id : (it.barcode ? 'هوية ' + it.barcode : 'بدون باركود'))}</span><span class="omr-bt-c">${esc(it.student ? (it.student.class_section || '') : '')}</span><span class="omr-bt-s">${fmt(scoreOf(it.answers, it))}</span><span class="omr-bt-r">${esc(r.join('، '))}</span></div>`).join('')}</div>` : ''}
+      ${ok.length ? `<h5 class="omr-bt-h">مقروءة كاملة (${ok.length})</h5><div class="omr-bt-list">${ok.map(({ it }) => `<div class="omr-bt-row g"><span class="omr-bt-n">${esc(it.student.full_name || it.student.national_id)}</span><span class="omr-bt-c">${esc(it.student.class_section || '')}</span><span class="omr-bt-s">${fmt(scoreOf(it.answers, it) + (k.essay_total ? Number(it.essay) || 0 : 0))} / ${fmt(k.essay_total ? totalOf(k) : mcMax(k))}</span><span class="omr-bt-r">✓</span></div>`).join('')}</div>` : ''}
+    </div>
+    <div class="omr-rev-foot">
+      ${ok.length ? `<button type="button" class="btn-primary omr-bt-save">✓ اعتماد ${ok.length} ${ok.length === 1 ? 'ورقة' : 'ورقة'}${bad.length ? ` ثم مراجعة ${bad.length}` : ''}</button>` : `<button type="button" class="btn-primary omr-bt-rev">مراجعة ${bad.length} ورقة</button>`}
+      <button type="button" class="text-action-btn omr-bt-all">مراجعة الكل ورقةً ورقة</button>
+    </div></div>`;
+  (S.cam ? S.cam.ov : document.body).appendChild(wrap);
+  const $w = sel => wrap.querySelector(sel);
+  const close = () => wrap.remove();
+  $w('.omr-rev-x').onclick = close;
+  $w('.omr-bt-all').onclick = () => { close(); openReview(items); };
+  const rv = $w('.omr-bt-rev'); if (rv) rv.onclick = () => { close(); openReview(bad.map(x => x.it)); };
+  const sv = $w('.omr-bt-save');
+  if (sv) sv.onclick = async () => {
+    sv.disabled = true; $w('.omr-bt-all').disabled = true;
+    const msg = $w('#omr-bt-msg'), errs = [];
+    for (let i = 0; i < ok.length; i++) {
+      msg.textContent = `جارٍ اعتماد الورقة ${i + 1} من ${ok.length}...`;
+      const e = await saveScan(ok[i].it, true);
+      if (e) errs.push(`${ok[i].it.student.full_name || ok[i].it.student.national_id}: ${e}`);
+    }
+    msg.textContent = 'جارٍ تحديث التقرير...';
+    const e2 = await rebuildReport(); if (e2) errs.push('التقرير: ' + e2);
+    renderScans();
+    close();
+    if (errs.length) alert(`تعذر حفظ ${errs.length}:\n` + errs.slice(0, 8).join('\n'));
+    if (bad.length) openReview(bad.map(x => x.it));
+  };
 }
 
 /* ---------- قراءة صورة ← نتائج (ورقة أو ورقتين) ---------- */
@@ -712,7 +768,7 @@ function reviewOne(it, next, remaining) {
       <div class="omr-rev-essay ${k.essay_total ? '' : 'hidden'}"><label>درجة المقالي <input type="number" min="0" max="${k.essay_total}" step="0.5" inputmode="decimal"> / ${k.essay_total}</label></div>
       <div class="omr-legend"><i class="ok"></i>صحيحة <i class="no"></i>خاطئة <i class="bl"></i>فارغة/متعددة <i class="un"></i>راجعها</div>
       <div class="omr-grid"></div>
-      ${it.thumb ? '<details class="omr-photo"><summary>صورة الورقة</summary><div class="omr-photo-box"></div></details>' : ''}
+      ${it.thumb ? `<details class="omr-photo"${needsReview(it).length ? ' open' : ''}><summary>صورة الورقة</summary><div class="omr-photo-box"></div></details>` : ''}
     </div>
     <div class="omr-rev-foot">
       <button type="button" class="btn-primary omr-save">✓ حفظ${remaining ? ' والتالي' : ''}</button>
@@ -860,7 +916,7 @@ function drawThumbMarks(it) {
 }
 
 /* ---------- الحفظ وبناء التقرير ---------- */
-async function saveScan(it) {
+async function saveScan(it, defer = false) {
   const k = S.key;
   const st = it.student;
   const id = String(st.national_id).trim();
@@ -894,6 +950,7 @@ async function saveScan(it) {
   if (error) return error.message;
   if (it.saved && it.saved.national_id !== id) S.scans.delete(it.saved.national_id);
   S.scans.set(id, saved);
+  if (defer) return null;
   const e2 = await rebuildReport();
   return e2;
 }
