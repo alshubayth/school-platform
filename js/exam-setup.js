@@ -1135,9 +1135,9 @@ function printBulletin(D) {
     ${sch.length && !su.q_central ? sec(++n, 'إعداد الأسئلة وتسليمها وتصويرها', qHtml) : ''}
     ${MGR}
     ${(++n, `<section class="teams">${teamsHtml}</section>`)}
-    <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml + (prHtml ? '' : MGR)) : ''}
+    <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml + MGR) : ''}
     ${prHtml ? `<div class="pg"></div>${sec(++n, 'الملاحظون ومهامهم', prHtml + MGR)}` : ''}
-    ${duHtml ? sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml + MGR) : ''}
+    ${duHtml ? `<div class="pg"></div>${sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml + MGR)}` : ''}
     ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml + MGR) : '')}`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
