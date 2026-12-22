@@ -136,6 +136,7 @@ function draw(view, D) {
           ${!teacher && allowed('exam-prep') ? `<button type="button" class="xh-btn" data-act="edit-papers">${I.pen}<span>تحرير الاختبارات</span></button>` : ''}
           ${allowed('exam-grading') ? `<button type="button" class="xh-btn" data-act="grade">${I.phone}<span>تصحيح الأوراق</span></button>` : ''}
           ${allowed('exam-reports') ? `<button type="button" class="xh-btn" data-act="results">${I.list}<span>نتائج الاختبارات</span></button>` : ''}
+          ${allowed('grade-gaps') ? `<button type="button" class="xh-btn" data-act="gaps">${I.check}<span>نواقص الرصد</span></button>` : ''}
           <a class="xh-btn" href="/lajna" target="_blank" rel="noopener">${I.list}<span>شاشة اللجنة</span></a>
         </div>
       </div>
@@ -237,6 +238,7 @@ function draw(view, D) {
     'edit-papers': () => { try { sessionStorage.setItem('qp-manage', '1'); } catch (e) { /* التخزين ممنوع */ } go('exam-prep', 'paper'); },
     grade: () => go('exam-grading'), 'grade-upload': () => go('exam-grading', 'upload'), 'grade-manual': () => go('exam-grading', 'manual'),
     results: () => go('exam-reports'),
+    gaps: () => go('grade-gaps'),
     publish: () => go('exam-reports', null, { act: 'publish' }),
     absence: () => go('exam-reports', null, { act: 'absence' }),
     audit: () => go('exam-reports', null, { act: 'audit' }),
