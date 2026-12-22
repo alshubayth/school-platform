@@ -97,7 +97,7 @@ export const GROUPS = [
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>' },
   { key: 'teachers', title: 'المعلمين', keys: ['circulars', 'notes', 'visits', 'achievements', 'lesson-prep', 'weekly-tracking', 'duty', 'substitutes', 'teacher-absence', 'portal'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.3 0 3.9 1.6 4.5 4"/></svg>' },
-  { key: 'exams', title: 'الاختبارات', keys: ['exam-prep', 'exam-grading', 'exam-reports', 'final-exams'],
+  { key: 'exams', title: 'الاختبارات', keys: ['exam-prep', 'exam-grading', 'exam-reports', 'grade-gaps', 'final-exams'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>' },
   { key: 'admin', title: 'الإدارة', keys: ['accreditation', 'plan', 'admin-tasks', 'drop', 'budget', 'computerlab', 'ext-tools', 'schools-admin', 'more'],
     icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 20V9"/></svg>' },
@@ -126,6 +126,7 @@ export const tiles = [
   { key: 'tracking', icon: icons.tracking, title: 'متابعة سير الاختبارات', desc: 'الاختبارات النهائية: سير ورقة الإجابة وغياب الطلاب', inGroup: 'exams', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
   { key: 'exam-prep', icon: icons.examprep, title: 'إعداد الاختبار', desc: 'الأسئلة ونموذج الإجابة والمهارات، وطباعة أوراق الإجابة والأسئلة', roles: ['admin','deputy','teacher'], color: 'diamond-purple', group: 'students', mod: 'exam-reports', step: 1 },
   { key: 'exam-grading', icon: icons.examgrade, title: 'التصحيح', desc: 'بالجوال، أو برفع ملف Remark، أو بإدخال الإجابات يدويًا', roles: ['admin','deputy','teacher'], color: 'diamond-purple', group: 'students', mod: 'exam-reports', step: 2 },
+  { key: 'grade-gaps', icon: icons.examgrade, title: 'نواقص الرصد', desc: 'الخانات غير المرصودة في نور يعبّئها معلمو المواد ثم تُرصد بالأداة', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students' },
   { key: 'exam-reports', icon: icons.examreports, title: 'النتائج والتقارير', desc: 'درجات الطلاب وتحليل الأسئلة والمهارات والنشر لأولياء الأمور', roles: ['admin','deputy','teacher'], color: 'diamond-purple', group: 'students', step: 3 },
   { key: 'final-exams', icon: icons.exams, title: 'الاختبارات النهائية', desc: 'اللجان وتسكين الطلاب ومتابعة سير الاختبارات', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students', virtual: true },
   { key: 'budget', icon: icons.budget, title: 'ميزانية المدرسة',     desc: 'الإيرادات والمصروفات وطلبات الصرف', roles: ['admin','deputy','teacher'], color: 'diamond-green', group: 'admin' },
@@ -298,7 +299,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-22h';
+export const ASSET_VERSION = '2026-12-22g';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -752,7 +753,7 @@ export function isTileAllowed(t) {
   // فلترة حسب الخدمات المفعّلة لهذي المدرسة (المرحلة الأولى من دعم تعدد المدارس) - لو ما فيه
   // قائمة خدمات محمّلة (توافق خلفي، أو قبل تنفيذ SQL الترقية) نسمح بعرض كل شي زي ما هو
   // الإعدادات أساسية لكل مدرسة، ما تنطفي من قائمة الخدمات
-  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && t.key !== 'ext-tools' && t.key !== 'circulars' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
+  if (t.key !== 'settings' && t.key !== 'student-data' && t.key !== 'drop' && t.key !== 'ext-tools' && t.key !== 'grade-gaps' && t.key !== 'circulars' && Array.isArray(currentSchoolModules) && !currentSchoolModules.includes(t.mod || t.key)) return false;
   return true;
 }
 
@@ -907,6 +908,7 @@ export function hideAllModules() {
   const dpm = document.getElementById('drop-module'); if (dpm) dpm.classList.add('hidden');
   const lpm = document.getElementById('lp-module'); if (lpm) lpm.classList.add('hidden');
   const xtm = document.getElementById('xt-module'); if (xtm) xtm.classList.add('hidden');
+  const ggm = document.getElementById('gg-module'); if (ggm) ggm.classList.add('hidden');
   const slm = document.getElementById('sl-module'); if (slm) slm.classList.add('hidden');
   const cnm = document.getElementById('cn-module'); if (cnm) cnm.classList.add('hidden');
   const cim = document.getElementById('ci-module'); if (cim) cim.classList.add('hidden');
@@ -1073,6 +1075,10 @@ export async function openTile(key, title, sub = null) {
     document.getElementById('lp-module').classList.remove('hidden');
     const { loadLessonPrepModule } = await import('./lesson-prep.js?v=' + ASSET_VERSION);
     loadLessonPrepModule();
+  } else if (key === 'grade-gaps') {
+    document.getElementById('gg-module').classList.remove('hidden');
+    const { loadGradeGapsModule } = await import('./grade-gaps.js?v=' + ASSET_VERSION);
+    loadGradeGapsModule();
   } else if (key === 'ext-tools') {
     document.getElementById('xt-module').classList.remove('hidden');
     const { loadExtToolsModule } = await import('./ext-tools.js?v=' + ASSET_VERSION);
