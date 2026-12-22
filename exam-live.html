@@ -93,7 +93,9 @@ button:disabled{opacity:.55;cursor:default}
 .sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .sec-h h2{font-size:22px;font-weight:800;color:var(--navy)} .sec-h small{display:block;font-size:13px;color:var(--slate);font-family:'IBM Plex Sans Arabic'}
 .counts{display:flex;gap:6px;flex-wrap:wrap}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:9px;align-content:start;overflow:auto;padding:2px;flex:1 1 auto;min-height:120px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:9px;align-content:start;overflow:auto;padding:2px;flex:1 1 0;min-height:0}
+.grid.compact .st{padding:7px 10px;gap:3px;min-height:0} .grid.compact .gr{display:none} .grid.compact .nm{font-size:14px;line-height:1.3}
+.app.fit{min-height:0;overflow:hidden} .app.fit .p-body{min-height:0} .app.fit .att{min-height:0;overflow:hidden}
 .st{min-height:84px;border-radius:14px;border:1.5px solid var(--border);background:#fff;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;text-align:right}
 .st .t{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .st .seat{font-size:14px;font-weight:700;color:var(--slate)}
@@ -344,17 +346,47 @@ function render() {
   const g = document.querySelector('.grid'); if (g) g.scrollTop = keep.gy;
   const a = document.querySelector('.alerts'); if (a) a.scrollTop = keep.ay;
   const r = document.querySelector('.reqs'); if (r) r.scrollTop = keep.ry;
+  fitScreen();
   ticker();
 }
 
 /* ---------- المؤقت ---------- */
+/* ---------- ملاءمة الشاشات الكبيرة ---------- */
+function fitScreen() {
+  const app = $('app'); if (!app) return;
+  const z = Math.max(0.75, Math.min(2.4, Math.min(innerWidth / 1920, innerHeight / 1000)));
+  app.style.zoom = z;
+  const wide = innerWidth / z > 1180;
+  app.classList.toggle('fit', wide && S && S.kind === 'proctor');
+  app.style.height = wide && S && S.kind === 'proctor' ? Math.floor(innerHeight / z) + 'px' : '';
+  fitGrid();
+}
+function fitGrid() {
+  const g = document.querySelector('.grid'); if (!g || !$('app').classList.contains('fit')) { if (g) { g.style.gridTemplateColumns = ''; g.style.gridAutoRows = ''; g.classList.remove('compact'); } return; }
+  const n = g.querySelectorAll('.st').length; if (!n) return;
+  const W = g.clientWidth - 6, H = g.clientHeight - 12, gap = 9;
+  let best = null;
+  for (let c = 4; c <= 12; c++) {
+    const r = Math.ceil(n / c), cw = (W - gap * (c - 1)) / c, ch = (H - gap * (r - 1)) / r;
+    if (cw < 132) break;
+    const ok = ch >= 64;
+    const score = Math.min(cw / 176, ch / 88);
+    if (ok && (!best || score > best.score)) best = { c, ch, score };
+  }
+  if (!best) { g.style.gridTemplateColumns = ''; g.style.gridAutoRows = ''; g.classList.remove('compact'); return; }
+  g.style.gridTemplateColumns = `repeat(${best.c}, minmax(0, 1fr))`;
+  g.style.gridAutoRows = Math.floor(Math.min(best.ch, 120)) + 'px';
+  g.classList.toggle('compact', best.ch < 96);
+}
+addEventListener('resize', fitScreen);
+
 function ticker() {
   if (!S) return;
   const ss = S.session, st = new Date(ss.starts).getTime(), en = new Date(ss.ends).getTime(), t = now();
   const el = document.querySelector('.timer');
   if (el) {
     let lbl, val, pct, cls = '';
-    if (t < st) { lbl = 'يبدأ الاختبار بعد'; val = clock((st - t) / 1000); pct = 0; }
+    if (t < st) { lbl = 'يبدأ الاختبار بعد'; const dd = Math.floor((st - t) / 86400000); val = dd >= 1 ? (dd === 1 ? 'يوم' : dd === 2 ? 'يومين' : dd + (dd <= 10 ? ' أيام' : ' يومًا')) : clock((st - t) / 1000); pct = 0; }
     else if (t < en) { lbl = 'الوقت المتبقي'; val = clock((en - t) / 1000); pct = (t - st) / (en - st) * 100; if (en - t < 15 * 60000) cls = 'warn'; }
     else { lbl = 'انتهى وقت الاختبار'; val = '00:00'; pct = 100; cls = 'over'; }
     el.classList.toggle('warn', cls === 'warn'); el.classList.toggle('over', cls === 'over');
