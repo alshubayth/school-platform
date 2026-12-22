@@ -382,7 +382,9 @@ const PAPER_STYLES = `
   .qp-a3 .qp-cut3 span { position:absolute; left:-2.4mm; font-size:10pt; color:#666; background:#fff; }
   /* A4 بالعرض لطالب واحد: صفحتاه متجاورتان مصغّرتان (A5 لكل صفحة) */
   /* التصغير بـ transform لا يعيد توزيع النص، فيبقى توزيع الأسئلة كما قيس تمامًا (zoom قد يغيّر التفاف السطور فيُقص سؤال) */
-  .qp-a3.a4l1 { width:297mm; height:210mm; overflow:hidden; } .qp-a3.a4l1 .qp-page { transform:scale(0.70711); } .qp-a3.a4l1 .qp-page.pr { transform-origin:top right; } .qp-a3.a4l1 .qp-page.pl { transform-origin:top left; }
+  .qp-a3.a4l1 { width:297mm; height:210mm; }
+  /* A4 بالعرض لطالب واحد: الصفحة تُصغَّر من البداية (قبل توزيع الأسئلة) فيتطابق القياس مع الطباعة ولا يُقص شيء */
+  body.l1 .qp-page { zoom:0.70711; }
   .qp-a3.a4l1 .qp-cut3 { left:148.5mm; } .qp-a3.a4l1 .qp-cut3 span { display:none; }
   @media screen { .qp-a3 { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } }
   @media screen { body { background:#e9ecf1; padding:10mm 0; } .qp-page { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } .qp-bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; align-items:center; padding:10px; background:#16233A; color:#fff; font:600 14px Tahoma; margin:-10mm 0 10mm; } .qp-bar button { font:700 14px Tahoma; padding:8px 18px; border-radius:8px; border:0; cursor:pointer; background:#fff; color:#16233A; } }
@@ -717,7 +719,7 @@ const FLOW_SCRIPT = `(function(){
     });
   }
   // A3 بالعرض: إذا احتاج أي طالب أكثر من صفحة تُطبع كل صفحتين متجاورتين (الأولى يمين) وتُقص من المنتصف
-  if (window.QP_A3 && document.querySelector('.qp-next')) {
+  if (window.QP_A3 && (window.QP_A4L1 || document.querySelector('.qp-next'))) {
     document.querySelectorAll('.qp-stu').forEach(function(stu){
       var pages = Array.prototype.slice.call(stu.querySelectorAll('.qp-page'));
       for (var i = 0; i < pages.length; i += 2) {
@@ -802,7 +804,7 @@ function openPrintWindow(win, title, bundles, note, layout = 'A4', fs = 10, auto
     }
   }
   win.document.open();
-  win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>${body.includes('ML__') && mlCss ? `<style>${mlCss}</style>` : ''}<style id="qp-pg">@page { size:${two ? 'A4 landscape' : 'A4 portrait'}; margin:0; }</style><style>${PAPER_STYLES}${two ? TWO_UP_STYLES : ''}</style></head><body>
+  win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(title)}</title>${body.includes('ML__') && mlCss ? `<style>${mlCss}</style>` : ''}<style id="qp-pg">@page { size:${two ? 'A4 landscape' : 'A4 portrait'}; margin:0; }</style><style>${PAPER_STYLES}${two ? TWO_UP_STYLES : ''}</style></head><body${layout === 'A4L1' ? ' class="l1"' : ''}>
     <div class="qp-bar"><span>${esc(note)} · <span id="qp-count"></span> <span id="qp-unit">${two ? 'ورقة A4 بالعرض' : 'صفحة'}</span></span><b id="qp-warn" style="color:#ffd27a;"></b><span id="qp-hint" style="font-weight:400; font-size:12px; color:#cfe3ff;">في نافذة الطباعة: المقياس 100% (الحجم الفعلي) · الهوامش: بلا</span><button onclick="window.print()">🖨️ طباعة</button><button id="qp-pdf" onclick="QP_PDF()">⬇ تحميل PDF</button></div>
     ${body}
     <script>${PDF_SCRIPT}window.QP_AUTO = '${auto}';window.QP_HINDI = ${cur && fmtOf(cur).digits === 'hindi' && !isEn(cur) ? 'true' : 'false'};window.QP_MATH = ${body.includes('ML__') ? 'true' : 'false'};window.QP_SINGLE = ${two ? 'true' : 'false'};window.QP_A3 = ${layout === 'A3' || layout === 'A4L1' ? 'true' : 'false'};window.QP_A4L1 = ${layout === 'A4L1' ? 'true' : 'false'};window.QP_FS = ${Number(fs) || 10};${FLOW_SCRIPT}<\/script></body></html>`);
