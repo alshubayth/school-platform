@@ -182,7 +182,7 @@ function printPledges(list) {
   }).join('');
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تعهدات تصوير الأسئلة المركزية</title><style>
     @page{ size:A4; margin:12mm 14mm; } *{ box-sizing:border-box; }
-    body{ margin:0; font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:13px; line-height:1.85; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body{ margin:0; font-family:Calibri, Tahoma, Arial, sans-serif; color:#13233F; font-size:13px; line-height:1.85; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; z-index:3; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
     .pg{ max-width:182mm; margin:0 auto; padding:10px 0 20px; } .pg + .pg{ break-before:page; page-break-before:always; }
     ${OFFICIAL_CSS}

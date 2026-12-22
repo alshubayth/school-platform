@@ -2232,7 +2232,7 @@ async function openAbsenceReport() {
     // نافذة الطباعة تُفتح فورًا (قبل الانتظار) حتى لا يمنعها المتصفح
     const win = window.open('', '_blank');
     if (!win) { $b('#ar-err').textContent = 'اسمح بالنوافذ المنبثقة لطباعة التقرير'; $b('#ar-err').style.display = 'block'; return; }
-    win.document.write('<p dir="rtl" style="font-family:Tahoma;padding:30px">جارٍ تجهيز التقرير...</p>');
+    win.document.write('<p dir="rtl" style="font-family:Calibri, Tahoma;padding:30px">جارٍ تجهيز التقرير...</p>');
     go.disabled = true; go.textContent = 'جارٍ التجهيز...';
     try {
       const tests = [];
@@ -2287,7 +2287,7 @@ function printAbsenceReport(win, tests, { gl, sec, mode, nPicked }) {
   const logo = printLogo();
   win.document.open();
   win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تقرير غياب الطلاب عن الاختبارات</title>
-  <style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#152238;font-size:12.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:14px}
+  <style>body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:24px;color:#152238;font-size:12.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:14px}
   .hd img{height:56px}h1{font-size:18px;margin:0 0 3px}h2{font-size:14px;margin:16px 0 6px}h3{font-size:13.5px;margin:16px 0 6px}h3 small{font-weight:normal;color:#555}.sub{color:#555;font-size:12px}
   .kp{display:flex;gap:8px;margin:10px 0}.kp div{flex:1;border:1px solid #d6dbe4;border-radius:8px;padding:8px;text-align:center;color:#555;font-size:11px}.kp b{display:block;font-size:18px;color:#152238}
   table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}th,td{border:1px solid #c9ced8;padding:5px 6px;text-align:center}th{background:#152238;color:#fff}td.n{text-align:right}
@@ -2342,7 +2342,7 @@ async function printResultsSheet(d, groups) {
   }).join('');
   win.document.open();
   win.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف نتائج ${esc(d.rep.title)}</title>
-  <style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;margin:0;color:#152238;font-size:12px}
+  <style>@page{size:A4;margin:12mm}body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:0;color:#152238;font-size:12px}
   .pg{break-after:page;padding:4px}.pg:last-child{break-after:auto}
   .hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:8px;margin-bottom:10px}.hd img{height:54px}.t h1{font-size:16px;margin:0 0 3px}.sub{color:#555;font-size:12px}
   .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;margin:6px 0 10px;color:#333}

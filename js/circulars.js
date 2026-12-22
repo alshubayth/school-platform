@@ -296,7 +296,7 @@ function printRecord(c, recs) {
   const list = [...recs].sort((a, b) => nameOf(a.profile_id).localeCompare(nameOf(b.profile_id), 'ar'));
   const w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(c.title)}</title><style>
-    @page{ size:A4; margin:14mm; } body{ font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    @page{ size:A4; margin:14mm; } body{ font-family:Calibri, Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     ${OFFICIAL_CSS} .ttl{ text-align:center; margin-bottom:10px; } h1{ font-size:18px; margin:2px 0; } .ttl div{ color:#4A5872; }
     .body p{ margin:4px 0; } table{ width:100%; border-collapse:collapse; margin-top:10px; } th,td{ border:1px solid #9AA6BA; padding:5px 7px; text-align:center; } th{ background:#13233F; color:#fff; }
     td img{ max-height:38px; max-width:150px; } td.n{ text-align:right; } .me{ background:#FFF8E6; } h5{ margin:10px 0 2px; font-size:13px; } h5.red{ color:#A11D1D; } em{ font-style:normal; } .ci-ol{ margin:2px 0; padding-right:20px; }

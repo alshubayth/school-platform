@@ -62,7 +62,7 @@ export function seatMapInner({ title, location, rows, cols, year = '', semester 
 export const SEAT_PRINT_CSS = `
   @page{ size:A4 landscape; margin:8mm; }
   *{ box-sizing:border-box; }
-  body{ margin:0; font-family:Tahoma, Arial, sans-serif; color:#13254A; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  body{ margin:0; font-family:Calibri, Tahoma, Arial, sans-serif; color:#13254A; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   .sm-page{ page-break-after:always; padding:4mm; } .sm-page:last-child{ page-break-after:auto; }
   .sm-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:10px; border-bottom:2px solid #13254A; padding-bottom:6px; }
   .sm-head h1{ margin:0; font-size:22px; } .sm-head p{ margin:2px 0 0; font-size:12px; color:#4A5872; }

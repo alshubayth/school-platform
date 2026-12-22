@@ -488,7 +488,7 @@ function printProfile(s, a) {
   const logo = printLogo();
   const typeNote = filt.type === 'all' ? 'كل الاختبارات' : `الاختبارات ${TYPE_PLURAL[filt.type] || ''}`;
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>ملف الطالب - ${esc(s.name)}</title>
-  <style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#152238;font-size:12.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:14px}
+  <style>body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:24px;color:#152238;font-size:12.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:14px}
   .hd img{height:56px}h1{font-size:18px;margin:0 0 3px}h2{font-size:16px;margin:0 0 4px}h4{margin:16px 0 6px;font-size:13.5px}.sub{color:#555;font-size:12px}
   .kp{display:flex;gap:8px;margin:10px 0}.kp div{flex:1;border:1px solid #d6dbe4;border-radius:8px;padding:8px;text-align:center;color:#555;font-size:11px}.kp b{display:block;font-size:17px;color:#152238}
   .box{border:1px solid #d6dbe4;border-radius:8px;padding:10px 12px;line-height:1.9;background:#f7f9fc}

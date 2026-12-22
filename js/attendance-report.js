@@ -250,7 +250,7 @@ function printReport(C, stu, dayList, clsList) {
   const VT = { stu: 'حسب الطالب', day: 'حسب اليوم', cls: 'حسب الفصل' }[R.view];
   const tot = k => C.rows.filter(r => r.k === k).length;
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تقرير الغياب</title>
-  <style>@page{size:A4;margin:12mm}body{font-family:Tahoma,Arial,sans-serif;color:#152238;font-size:11.5px;margin:0}.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #152238;padding-bottom:8px;margin-bottom:12px}
+  <style>@page{size:A4;margin:12mm}body{font-family:Calibri, Tahoma,Arial,sans-serif;color:#152238;font-size:11.5px;margin:0}.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #152238;padding-bottom:8px;margin-bottom:12px}
   .hd img{height:54px}.hd .o{text-align:left;font-size:11px;line-height:1.6}h1{font-size:17px;margin:0 0 2px}.sub{color:#4a5872;font-size:11.5px;margin-bottom:10px}
   .kp{display:flex;gap:8px;margin:8px 0 12px}.kp div{flex:1;border:1px solid #d6dbe4;border-radius:8px;padding:6px;text-align:center;color:#555;font-size:10.5px}.kp b{display:block;font-size:16px;color:#152238}
   .rule{border:1px dashed #b9c5d6;border-radius:8px;padding:6px 10px;background:#f7f9fc;font-size:10.5px;margin-bottom:10px}

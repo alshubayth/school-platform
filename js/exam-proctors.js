@@ -315,7 +315,7 @@ function pickProctor(box, btn, reserve = false) {
 }
 
 /* ---------- الطباعة ---------- */
-const PRINT_CSS = `@page{ size:A4 landscape; margin:8mm; } body{ font-family:Tahoma, Arial, sans-serif; margin:0; color:#13254A; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+const PRINT_CSS = `@page{ size:A4 landscape; margin:8mm; } body{ font-family:Calibri, Tahoma, Arial, sans-serif; margin:0; color:#13254A; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   h1{ font-size:18px; margin:0 0 2px; } .sub{ font-size:11px; color:#4A5872; margin:0 0 8px; }
   table{ width:100%; border-collapse:collapse; } th,td{ border:1px solid #8A95A8; padding:3px 4px; font-size:10px; text-align:center; vertical-align:middle; }
   thead th{ background:#13254A; color:#fff; } tbody th{ background:#EEF2F8; white-space:nowrap; } small{ display:block; font-weight:normal; font-size:9px; }

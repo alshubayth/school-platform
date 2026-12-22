@@ -909,7 +909,7 @@ function printVoucher(r, items, total) {
 <style>
   * { box-sizing: border-box; }
   @page { size: A4; margin: 12mm; }
-  body { font-family: 'Tahoma', 'Arial', sans-serif; padding: 10mm; margin: 0; color:#16233A; }
+  body { font-family: Calibri, 'Tahoma', 'Arial', sans-serif; padding: 10mm; margin: 0; color:#16233A; }
   .doc { width: 100%; max-width: 186mm; margin: 0 auto; border: 2px solid #16233A; border-radius: 6px; padding: 10mm 12mm; }
 
   .header { display:flex; align-items:center; justify-content:space-between; border-bottom: 2px solid #16233A; padding-bottom: 14px; margin-bottom: 18px; gap:10px; }

@@ -496,7 +496,7 @@ $('dd-print').addEventListener('click', () => {
   const w = window.open('', '_blank');
   if (!w) return;
   w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جدول ${esc(day)}</title><style>
-    @page{ size:A4 landscape; margin:10mm; } body{ font-family:Tahoma, Arial, sans-serif; color:#111; }
+    @page{ size:A4 landscape; margin:10mm; } body{ font-family:Calibri, Tahoma, Arial, sans-serif; color:#111; }
     h1{ font-size:18px; margin:0 0 4px; } .st{ font-size:12px; margin:0 0 8px; }
     table{ border-collapse:collapse; width:100%; } th, td{ border:1px solid #999; padding:4px; text-align:center; font-size:11px; }
     table.g td.ch{ background:#E6EFFC; } table.l{ margin-top:10px; page-break-before:auto; } table.l td{ text-align:right; }

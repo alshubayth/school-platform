@@ -396,7 +396,7 @@ document.getElementById('lab-print-btn').addEventListener('click', async () => {
     --ink: #24262b; --muted: #7a7f8a;
   }
   * { box-sizing: border-box; }
-  body { font-family: Tahoma, Arial, sans-serif; margin: 0; color: var(--ink); }
+  body { font-family: Calibri, Tahoma, Arial, sans-serif; margin: 0; color: var(--ink); }
   .page {
     width: 210mm; height: 297mm; page-break-after: always;
     display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 1fr);

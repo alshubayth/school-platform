@@ -287,7 +287,7 @@ function printSheet() {
   const r = S.cur, R = S.recs, logo = printLogo();
   const n = s => R.filter(x => x.status === s).length;
   const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(r.title)} · كشف الموافقات</title><style>
-    @page{ size:A4 portrait; margin:12mm; } body{ font-family:Tahoma, Arial, sans-serif; color:#13254A; margin:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    @page{ size:A4 portrait; margin:12mm; } body{ font-family:Calibri, Tahoma, Arial, sans-serif; color:#13254A; margin:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .hd{ display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #13254A; padding-bottom:8px; } .hd img{ height:52px; }
     .hd h1{ font-size:18px; margin:0; text-align:center; } .hd p{ margin:2px 0 0; font-size:11px; color:#4A5872; text-align:center; }
     .info{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px 12px; font-size:11.5px; margin:10px 0; background:#F4F6FA; border-radius:8px; padding:8px 10px; }

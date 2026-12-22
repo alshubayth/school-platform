@@ -844,7 +844,7 @@ function printReport() {
   const mark = x => x.status === 'ok' ? `<td class="ok">${x.count}</td>` : x.status === 'part' || x.status === 'review' ? `<td class="part">${x.count}/${x.rule.min}${x.pending ? '*' : ''}</td>` : '<td class="none">✗</td>';
   const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>متابعة ملفات الإنجاز</title>
   <style>
-    body{font-family:Tahoma,Arial,sans-serif;margin:18px;color:#152238}
+    body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:18px;color:#152238}
     h1{font-size:18px;margin:0 0 4px} .meta{font-size:12px;color:#555;margin-bottom:12px}
     table{width:100%;border-collapse:collapse;font-size:11px} th,td{border:1px solid #9aa3af;padding:4px 5px;text-align:center}
     th{background:#0F2447;color:#fff;font-weight:700} td.n{text-align:right;white-space:nowrap} td.ok{background:#E7F5EC}

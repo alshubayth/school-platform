@@ -514,7 +514,7 @@ function pageHtml(p, L, headH) {
 
 const SL_STYLES = `
   * { box-sizing:border-box; margin:0; padding:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  body { background:#fff; font-family:'Tahoma','Arial',sans-serif; color:#000; direction:rtl; }
+  body { background:#fff; font-family:Calibri, 'Tahoma','Arial',sans-serif; color:#000; direction:rtl; }
   .sl-page { position:relative; overflow:hidden; background:#fff; display:flex; flex-direction:column; page-break-after:always; break-after:page; }
   .sl-page:last-child { page-break-after:auto; break-after:auto; }
   .sl-hd { display:flex; flex-direction:column; justify-content:flex-end; gap:1.2mm; padding-bottom:2mm; }

@@ -1139,7 +1139,7 @@ function printBulletin(D) {
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
     @page{ size:A4 portrait; margin:12mm 14mm 14mm; } *{ box-sizing:border-box; }
-    body{ margin:0; font-family:Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body{ margin:0; font-family:Calibri, Tahoma, Arial, sans-serif; color:#13233F; font-size:12px; line-height:1.7; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
     .doc{ max-width:186mm; margin:0 auto; padding:10px 0 30px; } table{ table-layout:auto; } td{ word-break:break-word; }
     @media print{ .doc{ max-width:none; width:auto; margin:0; padding:0; } html,body{ width:auto; } }

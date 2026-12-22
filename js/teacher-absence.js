@@ -725,7 +725,7 @@ function printReport(onlySelected) {
     ${tbl('الإشغال', byDate(t.cover), [['التاريخ', r => fmtLong(r.entry_date)], ['الحصة', r => periodBadge(r.period)], ['الفصل', r => r.classes || ''], ['المادة', r => r.subject || '']])}
     ${tbl('الغياب', byDate(t.absence), [['التاريخ', r => fmtLong(r.entry_date)], ['الحصة', r => periodBadge(r.period)], ['الفصل', r => r.classes || ''], ['السبب', r => r.reason || '']])}`;
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${one ? 'تقرير ' + esc(one.name) : 'غياب وإشغال المعلمين'}</title>
-    <style>body{font-family:Tahoma,Arial,sans-serif;margin:26px;color:#152238}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:16px}
+    <style>body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:26px;color:#152238}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:16px}
     .hd img{height:56px}h1{font-size:19px;margin:0 0 3px}h2{font-size:16px;margin:0 0 10px}h4{margin:14px 0 6px;font-size:13.5px}.sub{color:#555;font-size:12px}
     .kp{display:flex;gap:10px;margin:6px 0 10px}.kp div{flex:1;border:1px solid #d6dbe4;border-radius:8px;padding:8px;text-align:center;font-size:11.5px;color:#555}.kp b{display:block;font-size:18px;color:#152238}
     table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px}th,td{border:1px solid #c9ced8;padding:5px 6px;text-align:center}th{background:#152238;color:#fff}

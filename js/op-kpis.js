@@ -306,7 +306,7 @@ function printReport() {
   }).join('');
   const table = (t, lv) => `<h3>${t}</h3><table><thead><tr><th>#</th><th>المؤشر</th><th>المقياس</th><th>الحالي</th><th>المستهدف</th><th>المتحقق</th><th>الحالة</th><th>البرنامج والمسؤول</th></tr></thead><tbody>${rows(lv)}</tbody></table>`;
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تقرير مؤشرات الأداء</title>
-  <style>body{font-family:Tahoma,Arial,sans-serif;margin:22px;color:#152238;font-size:11.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:12px}
+  <style>body{font-family:Calibri, Tahoma,Arial,sans-serif;margin:22px;color:#152238;font-size:11.5px}.hd{display:flex;align-items:center;gap:14px;border-bottom:2px solid #152238;padding-bottom:10px;margin-bottom:12px}
   .hd img{height:54px}h1{font-size:18px;margin:0 0 3px}h3{font-size:14px;margin:16px 0 6px}.sub{color:#555;font-size:12px}
   .kp{display:flex;gap:8px;margin:8px 0}.kp div{flex:1;border:1px solid #d6dbe4;border-radius:8px;padding:7px;text-align:center;color:#555;font-size:11px}.kp b{display:block;font-size:17px;color:#152238}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9ced8;padding:5px;text-align:center;vertical-align:middle}th{background:#152238;color:#fff}td.n{text-align:right}.t{color:#666;font-size:10.5px;margin-top:2px}

@@ -200,7 +200,7 @@ function printPlan(needs, stats, studs) {
   const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>الخطة العلاجية - ${esc(A.rep.title)}</title>
   <style>
     @page{ size:A4; margin:14mm; }
-    body{ font-family:Tahoma,'IBM Plex Sans Arabic',sans-serif; color:#14233A; font-size:12px; margin:0; }
+    body{ font-family:Calibri, Tahoma,'IBM Plex Sans Arabic',sans-serif; color:#14233A; font-size:12px; margin:0; }
     .hd{ display:flex; align-items:center; gap:12px; border-bottom:2px solid #1D4E89; padding-bottom:8px; margin-bottom:12px; }
     .hd img{ height:48px; } .hd h1{ font-size:17px; margin:0; } .hd p{ margin:2px 0 0; color:#5B6B80; }
     .it{ border:1px solid #D9E0EA; border-radius:8px; padding:10px 12px; margin-bottom:12px; break-inside:avoid; }

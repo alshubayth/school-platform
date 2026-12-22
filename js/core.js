@@ -298,7 +298,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-21p';
+export const ASSET_VERSION = '2026-12-22a';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -445,7 +445,7 @@ export function officialFrame(body, leftLines = []) {
 export const OFFICIAL_CSS = `
   table.off-frame{ width:100%; border-collapse:collapse; margin:0; } table.off-frame > thead > tr > td, table.off-frame > tbody > tr > td{ border:0; padding:0; text-align:inherit; vertical-align:top; background:none !important; }
   table.off-frame > thead{ display:table-header-group; }
-  .ofh{ display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:2.5px solid #13233F; padding:0 0 7px; margin-bottom:12px; font-family:Tahoma, Arial, sans-serif; }
+  .ofh{ display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:2.5px solid #13233F; padding:0 0 7px; margin-bottom:12px; font-family:Calibri, Tahoma, Arial, sans-serif; }
   table.off-frame > tbody > tr, table.off-frame > thead > tr{ break-inside:auto !important; page-break-inside:auto !important; }
   .ofh-c img{ height:62px !important; max-height:none !important; max-width:none !important; display:block; margin:0 !important; } .ofh-l{ text-align:right; font-size:11px; line-height:1.75; color:#13233F; font-weight:700; }
   .ofh-l div{ direction:rtl; }`;
