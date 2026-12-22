@@ -11,6 +11,7 @@ import { fetchSavedKeys, sheetGeometry, PAGE, itemKinds, TF_LETTERS } from './an
 import { grayFromImageData, findMarkInRegion, locateSheet, readSheet, readBarcode, rectifyToCanvas } from './omr.js';
 import { computeExamStats, gradeWithModels, rawFromIdx, canonSubject, canonGrade } from './exam-reports.js';
 import { kindLabel, reportTypeOf, dateLine, loadGradingOpen, isGradingOpen } from './exam-kinds.js';
+import { loadPdfJs } from './lib-loader.js';
 
 const AR = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
 const EN = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -152,7 +153,7 @@ function renderPanel() {
       <div class="omr-actions hidden" id="omr-actions">
         <button type="button" class="btn-primary" id="omr-start">📷 ابدأ التصحيح بالكاميرا</button>
         <label class="btn-secondary omr-file-btn">📸 صورة بكاميرا الجوال<input type="file" id="omr-shot" accept="image/*" capture="environment" hidden></label>
-        <label class="btn-secondary omr-file-btn">🖼 صور من الجهاز<input type="file" id="omr-files" accept="image/*" multiple hidden></label>
+        <label class="btn-secondary omr-file-btn">🖼 صور أو PDF من الجهاز<input type="file" id="omr-files" accept="image/*,application/pdf,.pdf" multiple hidden></label>
         <button type="button" class="btn-secondary omr-manual-btn" id="omr-manual">✍️ إدخال ورقة يدويًا</button>
       </div>
       <div class="omr-tips">
@@ -539,26 +540,59 @@ function flash(el, kind) {
 }
 
 /* ---------- صور من الجهاز ---------- */
+// ملف PDF من السكانر: كل صفحة تُرسم صورةً بدقة كافية لقراءة التظليل (~٢٠٠ نقطة/بوصة) ثم تُصحَّح كالصور
+const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+async function pdfPages(file) {
+  await loadPdfJs();
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+  const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out = [];
+  for (let n = 1; n <= pdf.numPages; n++) out.push({ name: `${file.name} · صفحة ${n}`, render: async () => {
+    const page = await pdf.getPage(n), vp1 = page.getViewport({ scale: 1 });
+    const scale = Math.min(200 / 72, 4200 / Math.max(vp1.width, vp1.height));
+    const vp = page.getViewport({ scale }), c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise; page.cleanup();
+    return c;
+  } });
+  return out;
+}
 async function processFiles(files) {
   if (!files.length || !S.key) return;
   const items = [], fails = [];
   const st = $('omr-key-info');
-  for (let i = 0; i < files.length; i++) {
-    st.dataset.prev = st.dataset.prev || st.innerHTML;
-    st.innerHTML = `<i>جارٍ قراءة الصورة ${i + 1} من ${files.length}...</i>`;
-    await new Promise(r => setTimeout(r, 20));
-    try {
-      const bm = await createImageBitmap(files[i]);
+  st.dataset.prev = st.dataset.prev || st.innerHTML;
+  // تجهيز المصادر: الصور كما هي، وكل صفحة PDF مصدر مستقل
+  const srcs = [];
+  for (const f of files) {
+    if (isPdf(f)) {
+      st.innerHTML = `<i>جارٍ فتح الملف ${esc(f.name)}...</i>`;
+      try { srcs.push(...await pdfPages(f)); } catch (e) { fails.push(f.name + ': تعذر فتح ملف PDF'); }
+    } else srcs.push({ name: f.name, render: async () => {
+      const bm = await createImageBitmap(f);
       const k = Math.min(1, 4200 / Math.max(bm.width, bm.height));
       const c = document.createElement('canvas');
       c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
       c.getContext('2d', { willReadFrequently: true }).drawImage(bm, 0, 0, c.width, c.height);
-      const r = processCanvas(c);
-      if (r.ok) items.push(...r.items); else fails.push(files[i].name + ': ' + r.msg);
-    } catch (e) { fails.push(files[i].name + ': تعذر فتح الصورة'); }
+      return c;
+    } });
+  }
+  let skipped = 0;
+  for (let i = 0; i < srcs.length; i++) {
+    st.innerHTML = `<i>جارٍ قراءة ${srcs.length > 1 ? `الصفحة ${i + 1} من ${srcs.length}` : 'الصورة'}... (قُرئت ${items.length})</i>`;
+    await new Promise(r => setTimeout(r, 20));
+    try {
+      const r = processCanvas(await srcs[i].render());
+      if (r.ok) items.push(...r.items);
+      else if (/\· صفحة/.test(srcs[i].name)) skipped++; // صفحات الأسئلة في ملف السكانر لا تحوي منطقة تظليل
+      else fails.push(srcs[i].name + ': ' + r.msg);
+    } catch (e) { fails.push(srcs[i].name + ': تعذر فتح الصورة'); }
   }
   st.innerHTML = st.dataset.prev || ''; delete st.dataset.prev;
   if (fails.length) alert(`لم تُقرأ ${fails.length} صورة:\n` + fails.slice(0, 8).join('\n'));
+  if (skipped && !items.length) alert(`لم يُعثر على ورقة تظليل في ${skipped} صفحة من ملف PDF. تأكد أن الملف يحوي صفحات التظليل وأن دقة السكان ٢٠٠ نقطة/بوصة فأكثر.`);
+  else if (skipped) alert(`قُرئت ${items.length} ورقة، وتُجوهلت ${skipped} صفحة بلا منطقة تظليل (صفحات الأسئلة غالبًا). راجع العدد قبل الحفظ.`);
   if (items.length) openReview(items);
 }
 
