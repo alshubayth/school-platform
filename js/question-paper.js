@@ -305,6 +305,7 @@ const PAPER_STYLES = `
   .qp-bcbox { position:absolute; border:0.35mm solid #1d3557; border-radius:2mm; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.8mm; background:#fff; }
   .qp-instr { position:absolute; display:flex; align-items:center; justify-content:center; font-size:8.6pt; font-weight:700; background:#eef1f6; border-radius:1.5mm; color:#1d3557; text-align:center; padding:0 3mm; }
   .qp-qarea { position:absolute; overflow:hidden; }
+  .qp-page.qp-blank { background:#fff; }
   .qb { border:0.25mm solid #b9c3d1; border-radius:1.6mm; margin-bottom:1.3mm; overflow:hidden; break-inside:avoid; }
   .qb-q { background:#eef1f6; padding:0.9mm 2.2mm; font-weight:700; font-size:var(--qfs,10pt); line-height:1.45; }
   .qb-q .n { color:#1d3557; font-weight:900; margin-inline-end:1.2mm; }
@@ -380,8 +381,9 @@ const PAPER_STYLES = `
   .qp-a3 .qp-cut3 { position:absolute; left:210mm; top:0; bottom:0; width:0; border-left:0.3mm dashed #888; z-index:3; }
   .qp-a3 .qp-cut3 span { position:absolute; left:-2.4mm; font-size:10pt; color:#666; background:#fff; }
   /* A4 بالعرض لطالب واحد: صفحتاه متجاورتان مصغّرتان (A5 لكل صفحة) */
-  .qp-a3.a4l1 { width:297mm; height:210mm; } .qp-a3.a4l1 .qp-page { zoom:0.70711; } .qp-a3.a4l1 .qp-cut3 { left:148.5mm; } .qp-a3.a4l1 .qp-cut3 span { display:none; }
-  @supports not (zoom: 1) { .qp-a3.a4l1 .qp-page { zoom:normal; transform:scale(0.70711); } .qp-a3.a4l1 .qp-page.pr { transform-origin:top right; } .qp-a3.a4l1 .qp-page.pl { transform-origin:top left; } }
+  /* التصغير بـ transform لا يعيد توزيع النص، فيبقى توزيع الأسئلة كما قيس تمامًا (zoom قد يغيّر التفاف السطور فيُقص سؤال) */
+  .qp-a3.a4l1 { width:297mm; height:210mm; overflow:hidden; } .qp-a3.a4l1 .qp-page { transform:scale(0.70711); } .qp-a3.a4l1 .qp-page.pr { transform-origin:top right; } .qp-a3.a4l1 .qp-page.pl { transform-origin:top left; }
+  .qp-a3.a4l1 .qp-cut3 { left:148.5mm; } .qp-a3.a4l1 .qp-cut3 span { display:none; }
   @media screen { .qp-a3 { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } }
   @media screen { body { background:#e9ecf1; padding:10mm 0; } .qp-page { margin:0 auto 8mm; box-shadow:0 2px 14px rgba(0,0,0,.18); } .qp-bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:6px 14px; justify-content:center; align-items:center; padding:10px; background:#16233A; color:#fff; font:600 14px Tahoma; margin:-10mm 0 10mm; } .qp-bar button { font:700 14px Tahoma; padding:8px 18px; border-radius:8px; border:0; cursor:pointer; background:#fff; color:#16233A; } }
   @media print { .qp-bar { display:none; } }
@@ -626,6 +628,10 @@ const FLOW_SCRIPT = `(function(){
     document.querySelectorAll('.qp-stu').forEach(function(st){ conv(st); st.querySelectorAll('template').forEach(function(t){ conv(t.content); }); });
   }
   var RUN = function(){
+  // هامش أمان: قياس الشاشة قد يختلف قليلًا عن الطباعة (تقريب الخطوط والتصغير)، فلا نملأ الصفحة حتى آخر ملّيمتر
+  function SAFE(a){ return 4 * mmPx(a); }
+  // هل تجاوز المحتوى المساحة المتاحة ناقص هامش الأمان؟ (scrollHeight لا يقل عن ارتفاع الصندوق، فنقيس آخر عنصر)
+  function over(a){ var k = a.lastElementChild; if (!k) return false; return a.scrollHeight > a.clientHeight + 0.5 || k.offsetTop + k.offsetHeight > a.clientHeight - SAFE(a); }
   function fill(stu, fs){
     stu.querySelectorAll('.qp-next').forEach(function(p){ p.remove(); });
     var area = stu.querySelector('.qp-first .qp-qarea'); area.innerHTML = '';
@@ -635,13 +641,13 @@ const FLOW_SCRIPT = `(function(){
     if (area.dataset.cut) { area.style.height = area.dataset.h0; delete area.dataset.cut; } else if (!area.dataset.h0) area.dataset.h0 = area.style.height;
     if (window.QP_SINGLE) { var gS = stu.querySelector('template.qp-agrid-tpl'); stu.querySelectorAll('.qp-agrid, .qp-page .qp-mark.x, .qp-zone').forEach(function(e){ e.remove(); });
       if (gS) { var g1 = gridEl(stu); area.style.height = (area.clientHeight - mmPx(area) * (parseFloat(g1.dataset.h) + (g1.classList.contains('zone') ? parseFloat(g1.dataset.strip) : 0) + 3)) + 'px'; area.dataset.cut = '1'; placeGrid(stu, stu.querySelector('.qp-first'), g1); }
-      blocks.forEach(function(b){ area.appendChild(b); }); return area.scrollHeight > area.clientHeight + 0.5 ? 2 : 1; }
+      blocks.forEach(function(b){ area.appendChild(b); }); return over(area) ? 2 : 1; }
     var gT = stu.querySelector('template.qp-agrid-tpl');
     function newPage(){ var holder = document.createElement('div'); holder.innerHTML = stu.querySelector('template.qp-next-tpl').innerHTML; var pg = holder.firstElementChild; last.after(pg); last = pg; pages++; area = pg.querySelector('.qp-qarea'); area.style.setProperty('--qfs', fs + 'pt'); area.style.setProperty('--ofs', (fs - 0.4) + 'pt'); return pg; }
     stu.querySelectorAll('.qp-agrid, .qp-page .qp-mark.x, .qp-zone').forEach(function(e){ e.remove(); });
     blocks.forEach(function(b){
       area.appendChild(b);
-      if (area.scrollHeight > area.clientHeight + 0.5 && area.children.length > 1) {
+      if (over(area) && area.children.length > 1) {
         area.removeChild(b);
         // عنوان القسم لا يبقى يتيمًا آخر الصفحة: ينتقل مع أول سؤال فيه
         var hold = [];
@@ -656,7 +662,7 @@ const FLOW_SCRIPT = `(function(){
       var g = gridEl(stu), first = last.classList.contains('qp-first');
       var need = (parseFloat(g.dataset.h) + (first && !g.classList.contains('zone') ? 0 : parseFloat(g.dataset.strip)) + 3) * mmPx(area);
       var kids = area.children, used = kids.length ? kids[kids.length - 1].offsetTop + kids[kids.length - 1].offsetHeight : 0;
-      if (area.clientHeight - used < need) newPage();
+      if (area.clientHeight - used - SAFE(area) < need) newPage();
       placeGrid(stu, last, g);
     }
     return pages;
@@ -727,6 +733,8 @@ const FLOW_SCRIPT = `(function(){
     var hp = document.getElementById('qp-hint'); if (hp) hp.textContent = 'في نافذة الطباعة: حجم الورق ' + (L1 ? 'A4 بالعرض' : 'A3') + ' · المقياس 100% (الحجم الفعلي) · الهوامش: بلا';
     var u = document.getElementById('qp-unit'); if (u) u.textContent = L1 ? 'ورقة A4 بالعرض (ورقة لكل طالب)' : 'ورقة A3 بالعرض (تُقص نصفين)';
   }
+  // الطباعة على الوجهين (A4): ورقة الطالب ذات الصفحات الفردية (٣ مثلًا) تُكمَّل بصفحة بيضاء حتى لا تبدأ ورقة الطالب التالي على ظهرها
+  if (!window.QP_SINGLE && !window.QP_A3) document.querySelectorAll('.qp-stu').forEach(function(stu){ var ps = stu.querySelectorAll('.qp-page'); if (ps.length > 1 && ps.length % 2) { var bl = document.createElement('div'); bl.className = 'qp-page qp-blank'; ps[ps.length - 1].after(bl); } });
   var mxP = 0; document.querySelectorAll('.qp-stu').forEach(function(stu){ mxP = Math.max(mxP, stu.querySelectorAll('.qp-page').length); });
   if (!window.QP_SINGLE && mxP > 2) { var w = document.getElementById('qp-warn'); if (w) w.textContent = 'تنبيه: الورقة ' + mxP + ' صفحات وتتجاوز ورقة A3 واحدة. قلّل سطور المقالي أو عدد الأسئلة، أو اختر خطًّا أصغر وتباعدًا مضغوطًا.'; }
   var n = document.querySelectorAll('.qp-sheet2').length || document.querySelectorAll('.qp-a3').length || document.querySelectorAll('.qp-page').length; var c = document.getElementById('qp-count'); if (c) c.textContent = n; window.QP_READY = true; if (window.QP_AUTO === 'print') setTimeout(function(){ window.print(); }, 300); if (window.QP_AUTO === 'pdf') setTimeout(function(){ window.QP_PDF(); }, 300);
