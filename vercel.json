@@ -27,6 +27,10 @@
     {
       "source": "/c/:k",
       "destination": "/consent.html?k=:k"
+    },
+    {
+      "source": "/lajna",
+      "destination": "/exam-live.html"
     }
   ],
   "headers": [

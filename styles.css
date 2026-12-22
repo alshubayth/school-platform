@@ -5031,6 +5031,7 @@ button.acf-box:hover{ border-color:var(--acf-blue); }
 .xh-hero p{ font-size:14.5px; line-height:1.9; color:#3A465A; margin:6px 0 0; max-width:38em; }
 .xh-cta{ display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 .xh-btn{ display:inline-flex; align-items:center; gap:7px; width:auto; margin:0; font:inherit; font-size:13.5px; font-weight:700; color:var(--ink); background:#fff; border:1px solid var(--ink); border-radius:6px; padding:9px 18px; cursor:pointer; }
+a.xh-btn{ text-decoration:none; }
 .xh-btn svg{ display:none; }
 .xh-btn:hover, .xh-btn.pri{ background:var(--ink); color:#fff; } .xh-btn.pri:hover{ background:#0E2445; }
 .xh-btn:focus-visible, .xh-link:focus-visible, .xh-rep:focus-visible, .xh-recent button:focus-visible, .xh-mix button:focus-visible, .xh-more:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }

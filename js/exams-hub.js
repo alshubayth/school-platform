@@ -136,6 +136,7 @@ function draw(view, D) {
           ${!teacher && allowed('exam-prep') ? `<button type="button" class="xh-btn" data-act="edit-papers">${I.pen}<span>تحرير الاختبارات</span></button>` : ''}
           ${allowed('exam-grading') ? `<button type="button" class="xh-btn" data-act="grade">${I.phone}<span>تصحيح الأوراق</span></button>` : ''}
           ${allowed('exam-reports') ? `<button type="button" class="xh-btn" data-act="results">${I.list}<span>نتائج الاختبارات</span></button>` : ''}
+          <a class="xh-btn" href="/lajna" target="_blank" rel="noopener">${I.list}<span>شاشة اللجنة</span></a>
         </div>
       </div>
       <div class="xh-stats">

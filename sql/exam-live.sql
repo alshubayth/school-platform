@@ -1,0 +1,6 @@
+-- شاشات اللجان أثناء الاختبار (exam-live.html / mudaar.online/lajna)
+-- طُبّقت عبر الترحيل exam_live_screens في Supabase:
+-- الجداول: exam_live_tokens, exam_live_marks, exam_live_requests, exam_live_committees, exam_live_reports
+-- الدوال (anon): exam_live_login, exam_live_state, exam_live_mark, exam_live_checkin, exam_live_request,
+--   exam_live_request_act, exam_live_end, exam_live_receive, exam_live_report, exam_live_logout
+-- الدخول بالرقم الوظيفي = الجزء الأول من login_email، والجلسة تُحدد من exam_proctors / exam_period_teams (supervision).
