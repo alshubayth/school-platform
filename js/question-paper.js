@@ -891,7 +891,7 @@ let papers = [];
 let cur = null;          // الورقة المفتوحة
 let dirty = false;
 let studentsList = null;
-let scope = { grade: '', sections: new Set(), layout: (() => { try { return localStorage.getItem('qp-layout') || 'A3'; } catch (_) { return 'A3'; } })() };
+let scope = { grade: '', sections: new Set(), picked: new Set(), layout: (() => { try { return localStorage.getItem('qp-layout') || 'A3'; } catch (_) { return 'A3'; } })() };
 
 function blankPaper() {
   return { id: null, title: '', subject: '', grade_level: '', questions: [], settings: { shuffleQ: true, shuffleOpts: true, order: 'mcq' }, perms: {} };
@@ -1540,7 +1540,7 @@ function renderEditor() {
     };
   }
   // صف الطباعة يتبع الورقة المفتوحة: عند فتح ورقة أخرى يُعاد ضبطه على صفها
-  if (scope.paperId !== (p.id || 'new') || !scope.grade) { scope.grade = p.grade_level || ''; scope.sections = new Set(); scope.who = 'all'; scope.paperId = p.id || 'new'; }
+  if (scope.paperId !== (p.id || 'new') || !scope.grade) { scope.grade = p.grade_level || ''; scope.sections = new Set(); scope.who = 'all'; scope.picked = new Set(); scope.paperId = p.id || 'new'; }
   renderQuestions();
   renderPrint();
 }
@@ -2023,7 +2023,11 @@ async function renderPrint() {
     : `<p class="qp-ldnote">يشمل التحديد <b>${nLdSel}</b> ${nLdSel === 1 ? 'طالب' : 'طلاب'} صعوبات تعلم. أضف «نموذج صعوبات التعلم» من أعلى الأسئلة لتُطبع لهم ورقة خاصة، وإلا تُطبع لهم ورقة النموذج الرئيسي.</p>`;
   box.innerHTML = `
     <label class="as-f">الصف<select id="qp-pr-grade"><option value="">اختر الصف</option>${GRADES.map(x => `<option value="${x}"${g === x ? ' selected' : ''}>${gradeLabels[x]}</option>`).join('')}</select></label>${cur.grade_level && g && g !== cur.grade_level ? `<div class="qp-pr-warn">⚠ الورقة لـ${esc(gradeLabels[cur.grade_level])}، والطلاب المختارون من ${esc(gradeLabels[g])}. <button type="button" class="text-action-btn" id="qp-pr-fix">طلاب ${esc(gradeLabels[cur.grade_level])}</button></div>` : ''}
-    ${g ? `<div class="qp-secs">${secs.map(n => `<button type="button" class="sd-chip sm${scope.sections.has(n) ? ' on' : ''}" data-s="${n}">فصل ${n}</button>`).join('')}</div><p class="qp-note">${scope.sections.size ? '' : 'كل الفصول — '}اضغط على فصل لتحديده.</p>` : ''}
+    ${g && !scope.picked.size ? `<div class="qp-secs">${secs.map(n => `<button type="button" class="sd-chip sm${scope.sections.has(n) ? ' on' : ''}" data-s="${n}">فصل ${n}</button>`).join('')}</div><p class="qp-note">${scope.sections.size ? '' : 'كل الفصول — '}اضغط على فصل لتحديده.</p>` : ''}
+    <div class="as-f qp-pick"><span>طالب محدد <small class="as-muted">(اختياري: لإعادة طباعة ورقة طالب بعينه بنفس نموذجه)</small></span>
+      ${scope.picked.size ? `<div class="qp-secs">${list.filter(x => scope.picked.has(x.id)).map(x => `<button type="button" class="sd-chip sm on" data-unpick="${x.id}" title="إزالة">${esc(x.full_name)} · ${esc(GSHORT[x.grade_level] || '')}${x.class_section ? ' ' + esc(x.class_section) : ''} ✕</button>`).join('')}<button type="button" class="text-action-btn" id="qp-unpick-all">إلغاء التحديد</button></div>` : ''}
+      <input type="search" id="qp-pick-q" placeholder="ابحث باسم الطالب أو رقم هويته" autocomplete="off" style="padding:9px 12px; border-radius:10px; border:1px solid var(--border,#dde2ea); font:inherit;">
+      <div id="qp-pick-res" class="qp-pick-res"></div></div>
     <label class="as-f">حجم الطباعة<select id="qp-pr-layout"><option value="A3"${scope.layout === 'A3' ? ' selected' : ''}>تلقائي: A4، وA3 بالعرض إذا لم تكفِ صفحة واحدة</option><option value="A4"${scope.layout === 'A4' ? ' selected' : ''}>A4 بالطول دائمًا (التكملة على ظهر الورقة)</option><option value="A4L1"${scope.layout === 'A4L1' ? ' selected' : ''}>A4 بالعرض لطالب واحد (صفحتاه متجاورتان)</option><option value="A4L2"${scope.layout === 'A4L2' ? ' selected' : ''}>A4 بالعرض (طالبان + علامة قص)</option></select></label>
     ${scope.layout === 'A3' ? '<p class="qp-note">إذا تجاوزت الأسئلة صفحة واحدة تُطبع صفحتا الطالب متجاورتين على ورقة A3 بالعرض، وتُقص من المنتصف فتصبح ورقتين A4 (التظليل في الأولى بمقاسه نفسه).</p>' : ''}
     ${nLdSel ? `<div class="as-f"><span>طلاب الطباعة</span><div class="qp-who">${[['all', `الكل (${inScope.length})`], ['ld', `صعوبات التعلم فقط (${nLdSel})`], ['reg', `بدون صعوبات التعلم (${inScope.length - nLdSel})`]].map(([v, t]) => `<button type="button" class="sd-chip sm${(scope.who || 'all') === v ? ' on' : ''}" data-who="${v}">${t}</button>`).join('')}</div></div>` : ''}
@@ -2040,11 +2044,23 @@ async function renderPrint() {
       <button type="button" class="text-action-btn" id="qp-preview">معاينة طالب</button>
     </div>
     <div id="qp-pr-msg" class="qp-status"></div>`;
-  $('qp-pr-grade').onchange = e => { scope.grade = e.target.value; scope.sections = new Set(); renderPrint(); };
+  $('qp-pr-grade').onchange = e => { scope.grade = e.target.value; scope.sections = new Set(); scope.picked = new Set(); renderPrint(); };
   const fx = $('qp-pr-fix'); if (fx) fx.onclick = () => { scope.grade = cur.grade_level; scope.sections = new Set(); renderPrint(); };
   $('qp-pr-layout').onchange = e => { scope.layout = e.target.value; try { localStorage.setItem('qp-layout', scope.layout); } catch (_) { /* التخزين غير متاح */ } renderPrint(); };
   box.querySelectorAll('.qp-who button').forEach(b => b.onclick = () => { scope.who = b.dataset.who; renderPrint(); });
-  box.querySelectorAll('.qp-secs button').forEach(b => b.onclick = () => { const n = Number(b.dataset.s); if (scope.sections.has(n)) scope.sections.delete(n); else scope.sections.add(n); renderPrint(); });
+  box.querySelectorAll('[data-unpick]').forEach(b => b.onclick = () => { scope.picked.delete(b.dataset.unpick); renderPrint(); });
+  const ua = $('qp-unpick-all'); if (ua) ua.onclick = () => { scope.picked.clear(); renderPrint(); };
+  const pq = $('qp-pick-q'), pr = $('qp-pick-res');
+  const norm = t => String(t || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+  pq.oninput = () => {
+    const q = norm(pq.value), dq = pq.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+    if (q.length < 2) { pr.innerHTML = ''; return; }
+    const pool = list.filter(x => !scope.picked.has(x.id) && (!cur.grade_level || x.grade_level === cur.grade_level));
+    const hits = pool.filter(x => (dq.length >= 3 && String(x.national_id || '').includes(dq)) || q.split(' ').every(w => norm(x.full_name).includes(w))).slice(0, 8);
+    pr.innerHTML = hits.length ? hits.map(x => `<button type="button" data-pick="${x.id}"><b>${esc(x.full_name)}</b><small>${esc(GSHORT[x.grade_level] || '')}${x.class_section ? ' · فصل ' + esc(x.class_section) : ''} · ${esc(x.national_id || '')}</small></button>`).join('') : '<span class="as-muted">لا توجد نتائج</span>';
+    pr.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const st = list.find(x => x.id === b.dataset.pick); scope.picked.add(b.dataset.pick); if (st) scope.grade = st.grade_level; renderPrint(); setTimeout(() => { const i = $('qp-pick-q'); if (i) i.focus(); }, 0); });
+  };
+  box.querySelectorAll('.qp-secs button[data-s]').forEach(b => b.onclick = () => { const n = Number(b.dataset.s); if (scope.sections.has(n)) scope.sections.delete(n); else scope.sections.add(n); renderPrint(); });
   $('qp-print-st').onclick = () => printStudents(false, 'print');
   $('qp-pdf-st').onclick = () => printStudents(false, 'pdf');
   $('qp-preview').onclick = () => printStudents(true);
@@ -2059,6 +2075,7 @@ async function renderPrint() {
 const applyWho = (list, sup) => scope.who === 'ld' ? list.filter(s => sup.has(s.id)) : scope.who === 'reg' ? list.filter(s => !sup.has(s.id)) : list;
 
 function selectedStudents(list) {
+  if (scope.picked && scope.picked.size) return list.filter(s => scope.picked.has(s.id));
   if (!scope.grade) return [];
   return list.filter(s => s.grade_level === scope.grade && (!scope.sections.size || scope.sections.has(Number(s.class_section) || 0)))
     .sort((a, b) => (Number(a.class_section) || 0) - (Number(b.class_section) || 0) || String(a.full_name).localeCompare(String(b.full_name), 'ar'));
