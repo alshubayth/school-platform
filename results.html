@@ -189,12 +189,10 @@
 <main>
   <section class="card lookup rise" id="lookup">
     <h2>الاستعلام عن النتيجة</h2>
-    <p class="sub">أدخل الاسم الأول للطالب، وآخر أربعة أرقام من جوال ولي الأمر المسجل لدى المدرسة.</p>
+    <p class="sub">أدخل رقم هوية الطالب لعرض نتائجه.</p>
     <form id="form" autocomplete="off" novalidate>
-      <label class="field"><span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></i>الاسم الأول للطالب</span><small>كما هو مسجل في المدرسة، مثل: محمد، عبدالله</small>
-        <div class="inp"><input id="nm" maxlength="30" placeholder="الاسم الأول" autocomplete="off" required></div></label>
-      <label class="field"><span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></i>آخر أربعة أرقام من جوال ولي الأمر</span><small>الرقم المسجل لدى المدرسة، الذي تصلكم عليه رسائلها</small>
-        <div class="inp"><input id="l4" inputmode="numeric" maxlength="4" placeholder="••••" required><span class="cnt" id="l4-c">0/4</span></div></label>
+      <label class="field"><span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M14 10h4M14 14h3"/></svg></i>رقم هوية الطالب</span>
+        <div class="inp"><input id="nid" inputmode="numeric" maxlength="10" placeholder="1xxxxxxxxx" required><span class="cnt" id="nid-c">0/10</span></div></label>
       <button class="btn" id="go" type="submit"><span class="spin" aria-hidden="true"></span><span id="go-t">عرض النتيجة</span></button>
       <div class="msg" id="msg" role="alert"></div>
     </form>
@@ -228,42 +226,29 @@ let cred = null;   // للاستعلام عن ملفات التقارير بعد
   if (logo) { $('logo').src = logo; $('logo').alt = 'شعار ' + data.name; }
 })();
 
-$('l4').addEventListener('input', e => {
-  const v = digits(e.target.value).slice(0, 4); if (e.target.value !== v) e.target.value = v;
-  $('l4-c').textContent = `${v.length}/4`;
-  e.target.closest('.inp').classList.toggle('done', v.length === 4);
+$('nid').addEventListener('input', e => {
+  const v = digits(e.target.value).slice(0, 10); if (e.target.value !== v) e.target.value = v;
+  $('nid-c').textContent = `${v.length}/10`;
+  e.target.closest('.inp').classList.toggle('done', v.length === 10);
 });
-$('nm').addEventListener('input', e => e.target.closest('.inp').classList.toggle('done', e.target.value.trim().length >= 2));
-const clearPick = () => { const o = document.getElementById('pick'); if (o) o.remove(); };
-$('nm').addEventListener('input', clearPick); $('l4').addEventListener('input', clearPick);
 const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
 const setBusy = on => { const b = $('go'); b.disabled = on; b.classList.toggle('loading', on); $('go-t').textContent = on ? 'جارٍ البحث...' : 'عرض النتيجة'; };
 
-async function lookup(pick) {
-  const nm = $('nm').value.trim(), l4 = digits($('l4').value), msg = $('msg');
+async function lookup() {
+  const nid = digits($('nid').value), msg = $('msg');
   msg.textContent = '';
-  if (nm.replace(/\s/g, '').length < 2) { msg.textContent = 'اكتب الاسم الأول للطالب'; shake($('nm').closest('.inp')); $('nm').focus(); return; }
-  if (l4.length !== 4) { msg.textContent = 'أدخل آخر أربعة أرقام من الجوال'; shake($('l4').closest('.inp')); $('l4').focus(); return; }
+  if (nid.length !== 10) { msg.textContent = 'رقم الهوية يتكون من عشرة أرقام'; shake($('nid').closest('.inp')); $('nid').focus(); return; }
   setBusy(true);
-  const { data, error } = await sb.rpc('parent_results_v2', { p_school_slug: slug, p_first: nm, p_last4: l4, p_pick: pick || null });
+  const { data, error } = await sb.rpc('parent_results_v3', { p_school_slug: slug, p_nid: nid });
   setBusy(false);
   if (error) { msg.textContent = 'تعذر الاتصال، حاول مرة أخرى'; return; }
-  if (data.error === 'multiple') {
-    clearPick();
-    const box = document.createElement('div'); box.id = 'pick'; box.className = 'pick';
-    box.innerHTML = `<b>يوجد أكثر من طالب بهذا الاسم مرتبط بهذا الجوال، اختر صف الطالب:</b><div>${(data.options || []).map(o => `<button type="button" class="btn ghost" data-pick="${o.pick}">${esc(GRADES[o.grade] || o.grade || '')}${o.section ? ' · فصل ' + esc(o.section) : ''}</button>`).join('')}</div>`;
-    $('msg').before(box);
-    box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => lookup(+b.dataset.pick));
-    return;
-  }
-  if (data.error) shake($('lookup'));
   if (data.error) {
+    shake($('lookup'));
     msg.textContent = data.error === 'locked' ? 'تجاوزت عدد المحاولات المسموح بها، حاول مرة أخرى بعد ساعة.'
-      : data.error === 'not_found' ? `البيانات غير مطابقة. تأكد من كتابة الاسم الأول كما هو مسجل في المدرسة، ومن آخر أربعة أرقام من الجوال المسجل.${data.left != null && data.left < 3 ? ` (المحاولات المتبقية: ${data.left})` : ''}`
-      : data.error === 'school' ? 'رابط المدرسة غير صحيح، اطلب الرابط من المدرسة.' : 'تحقق من البيانات المدخلة.';
+      : data.error === 'not_found' ? `رقم الهوية غير مسجل في المدرسة، تأكد من الرقم.${data.left != null && data.left < 3 ? ` (المحاولات المتبقية: ${data.left})` : ''}`
+      : data.error === 'school' ? 'رابط المدرسة غير صحيح، اطلب الرابط من المدرسة.' : 'تحقق من رقم الهوية.';
     return;
   }
-  clearPick();
   cred = { token: data.token };
   await ncReady;
   render(data);
@@ -283,7 +268,7 @@ function render(d) {
   $('lookup').classList.add('hidden');
   out.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  $('again').onclick = () => { cred = null; out.classList.add('hidden'); out.innerHTML = ''; $('lookup').classList.remove('hidden'); ['nm', 'l4'].forEach(id => { $(id).value = ''; $(id).dispatchEvent(new Event('input')); }); $('nm').focus(); };
+  $('again').onclick = () => { cred = null; out.classList.add('hidden'); out.innerHTML = ''; $('lookup').classList.remove('hidden'); $('nid').value = ''; $('nid').dispatchEvent(new Event('input')); $('nid').focus(); };
   // ظهور البطاقات تباعًا، وعدّاد للأرقام
   out.querySelectorAll('.res').forEach((c, k) => { c.classList.add('rise'); c.style.animationDelay = (0.12 + k * 0.1) + 's'; c.querySelectorAll('tbody tr').forEach((tr, j) => { tr.style.animationDelay = (0.25 + k * 0.1 + j * 0.05) + 's'; }); });
   out.querySelectorAll('[data-count]').forEach(countUp);
