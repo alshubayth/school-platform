@@ -16,6 +16,7 @@ import { sb, currentUserId, currentProfile, currentSchoolId, readScopedBySchool,
 import { code128Svg } from './answer-sheet.js';
 import { mapPaperAnswers } from './grading-core.js';
 import { kindLabel, kindOptions } from './exam-kinds.js';
+import { downloadWord } from './paper-word.js';
 
 const AR = ['أ', 'ب', 'ج', 'د'];
 const EN = ['A', 'B', 'C', 'D'];
@@ -2033,6 +2034,8 @@ async function renderPrint() {
       <button type="button" class="btn-secondary" id="qp-pdf-st" style="width:auto; padding:10px 16px;" ${chosen.length ? '' : 'disabled'}>⬇ أوراق الطلاب PDF</button>
       <button type="button" class="btn-secondary" id="qp-print-key" style="width:auto; padding:10px 14px;">نسخة المعلم</button>
       <button type="button" class="btn-secondary" id="qp-pdf-key" style="width:auto; padding:10px 14px;">⬇ نسخة المعلم PDF</button>
+      <button type="button" class="btn-secondary" id="qp-word-q" style="width:auto; padding:10px 14px;">⬇ ورقة الأسئلة Word</button>
+      <button type="button" class="btn-secondary" id="qp-word-k" style="width:auto; padding:10px 14px;">⬇ نموذج الإجابة Word</button>
       ${ldOn ? '<button type="button" class="btn-secondary" id="qp-print-key-ld" style="width:auto; padding:10px 14px;">نسخة المعلم (الصعوبات)</button>' : ''}
       <button type="button" class="text-action-btn" id="qp-preview">معاينة طالب</button>
     </div>
@@ -2047,6 +2050,8 @@ async function renderPrint() {
   $('qp-preview').onclick = () => printStudents(true);
   $('qp-print-key').onclick = () => printKey(false, 'print');
   $('qp-pdf-key').onclick = () => printKey(false, 'pdf');
+  $('qp-word-q').onclick = () => exportWord(false);
+  $('qp-word-k').onclick = () => exportWord(true);
   const kl = $('qp-print-key-ld'); if (kl) kl.onclick = () => printKey(true);
 }
 
@@ -2120,6 +2125,54 @@ async function printStudents(previewOnly, auto = '') {
     return studentBundle(pp, perm, st, {});
   });
   openPrintWindow(win, `${p.title} — أوراق الطلاب`, bundles, previewOnly ? 'معاينة (غير محفوظة)' : `${targets.length} طالب`, scope.layout, FS[fmtOf(p).size], auto);
+}
+
+/* ---------- تصدير Word: ورقة الأسئلة أو نموذج الإجابة بالترتيب الأصلي ---------- */
+function wordModel(paper, key) {
+  const en = isEn(paper), t = tx(paper), f = fmtOf(paper), perm = identityPerm(paper), es = essaysOf(paper);
+  const blocks = [];
+  let sec = 0, last = null, lastPid = null; const shown = new Map();
+  const psg = (q) => {
+    const ps = q && q.pid ? psgOf(paper, q.pid) : null;
+    if (!ps) { lastPid = null; return; }
+    if (ps.id === lastPid) return; lastPid = ps.id;
+    if (shown.has(ps.id)) { blocks.push({ k: 'ref', text: (en ? 'Refer to the passage' : 'ارجع إلى النص') + (ps.title ? ` «${String(ps.title).replace(/\\\(|\\\)|\$/g, '')}»` : '') }); return; }
+    shown.set(ps.id, shown.size + 1);
+    const n = passagesOf(paper).length > 1 ? shown.get(ps.id) : 1;
+    blocks.push({ k: 'psg', lead: en ? `Read the following passage${n > 1 ? ` (${n})` : ''}, then answer the questions` : `اقرأ النص الآتي${n > 1 ? ` (${['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'][n] || n})` : ''}، ثم أجب عن الأسئلة التي تليه`, title: ps.title || '', text: ps.text || '', img: ps.img || null });
+  };
+  const HEAD_W = { mcq: en ? 'Choose the correct answer' : 'اختر الإجابة الصحيحة فيما يأتي', tf: en ? 'Mark (✓) for true statements and (✗) for false ones' : 'ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام العبارة الخاطئة', essay: en ? HEAD_EN.essay : HEAD_TXT.essay };
+  const head = (type, total) => { if (f.heads) blocks.push({ k: 'head', text: en ? `Question ${++sec}: ${HEAD_W[type]}` : `السؤال ${ORD[sec++] || ''}: ${HEAD_W[type]}`, marks: f.showMarks ? marksTxt(total, en) : '' }); };
+  perm.q.forEach((qi, pos) => {
+    const q = paper.questions[qi];
+    if (q.type !== last) { head(q.type, paper.questions.filter(x => x.type === q.type).reduce((a, x) => a + markOf(x), 0)); last = q.type; lastPid = null; }
+    psg(q);
+    const acc = acceptedOf(q);
+    const opts = q.type === 'tf' ? t.tf.map((x, s) => ({ text: x, ok: acc.includes(s) })) : (q.options || []).map((x, s) => ({ text: x, ok: acc.includes(s) }));
+    blocks.push({ k: 'q', n: pos + 1, text: q.text, img: q.img || null, tf: q.type === 'tf', opts, marks: f.showMarks ? marksTxt(markOf(q), en) : '' });
+  });
+  if (es.length) {
+    head('essay', es.reduce((a, q) => a + markOf(q), 0)); lastPid = null;
+    es.forEach((q, i) => { psg(q); blocks.push({ k: 'es', n: perm.q.length + i + 1, text: q.text, img: q.img || null, lines: Math.min(20, Math.max(1, Number(q.lines) || 3)), model: q.model || '', markNum: num(markOf(q)), marks: f.showMarks ? marksTxt(markOf(q), en) : '' }); });
+  }
+  return {
+    lang: en ? 'en' : 'ar', key, size: f.size, hindi: f.digits === 'hindi' && !en, letters: lettersOf(paper), logo: printLogo(), school: printOrgName(),
+    title: paper.title || t.exam, subtitle: [paper.subject, gradeTxt(paper, paper.grade_level)].filter(Boolean).join(' · '), grade: gradeTxt(paper, paper.grade_level),
+    total: f.total ? num(totalsOf(paper).all) : '', time: f.time || '', instr: '',
+    L: { keyCopy: en ? 'Answer key' : 'نموذج الإجابة', score: t.score, outOf: t.outOf, time: t.time, name: t.name, grade: t.grade, cls: t.cls, esScore: t.esScore, end: en ? 'End of questions — Good luck' : 'انتهت الأسئلة، مع تمنياتي لكم بالتوفيق' },
+    blocks,
+  };
+}
+async function exportWord(key) {
+  toMain();
+  const msg = $('qp-pr-msg');
+  const prob = readyProblems();
+  if (prob) { if (msg) { msg.textContent = prob; msg.className = 'qp-status warn'; } return; }
+  if (msg) { msg.textContent = 'جارٍ تجهيز ملف Word...'; msg.className = 'qp-status'; }
+  try {
+    await downloadWord(wordModel(cur, key), `${cur.title || 'ورقة أسئلة'}${cur.subject ? ' - ' + cur.subject : ''} - ${key ? 'نموذج الإجابة' : 'ورقة الأسئلة'}`);
+    if (msg) { msg.textContent = 'نُزّل ملف Word'; msg.className = 'qp-status ok'; }
+  } catch (e) { if (msg) { msg.textContent = 'تعذّر إنشاء ملف Word: ' + e.message; msg.className = 'qp-status warn'; } }
 }
 
 async function printKey(ld = false, auto = '') {
