@@ -487,6 +487,8 @@ function dialog(title, body, footer) {
   const ov = document.createElement('div'); ov.className = 'ov';
   ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button type="button" class="x" aria-label="إغلاق">×</button></header><div class="bd">${body}</div><footer>${footer || ''}</footer></div>`;
   document.body.appendChild(ov);
+  const opened = Date.now();
+  ['click', 'pointerup', 'touchend'].forEach(ev => ov.addEventListener(ev, e => { if (Date.now() - opened < 600) { e.stopPropagation(); e.preventDefault(); } }, true));
   const close = () => ov.remove();
   ov.querySelector('.x').onclick = close; ov.onclick = e => { if (e.target === ov) close(); };
   return { ov, close, q: s => ov.querySelector(s), qa: s => ov.querySelectorAll(s) };
@@ -517,11 +519,29 @@ function service(kind) {
   if (kind === 'wc') {
     const d = dialog('خروج طالب إلى دورة المياه', `<div style="font-size:14px;color:var(--slate)">اختر الطالب، ويصل الطلب للمراقب للموافقة.</div>${pickStudentHtml(present)}`,
       `<button type="button" class="btn" id="d-ok" disabled>إرسال الطلب</button>`);
-    d.qa('[data-p]').forEach(b => b.onclick = () => { d.qa('[data-p]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sel = b.dataset.p; d.q('#d-ok').disabled = false; });
-    d.q('#d-ok').onclick = async () => { d.q('#d-ok').disabled = true; try { await rpc('exam_live_request', { p_token: token, p_kind: 'wc', p_student: sel, p_note: null }); d.close(); toast('أُرسل الطلب للمراقب'); refresh(); } catch (e) { toast(e.message, 4000); d.q('#d-ok').disabled = false; } };
+    d.qa('[data-p]').forEach(b => b.onclick = () => { d.qa('[data-p]').forEach(x => x.classList.remove('on')); b.classList.add('on'); sel = b.dataset.p;
+      const st = S.students.find(x => x.id === sel); d.q('#d-ok').disabled = false; d.q('#d-ok').textContent = 'إرسال طلب خروج: ' + (st ? st.name.split(' ').slice(0, 2).join(' ') : ''); });
+    d.q('#d-ok').onclick = async () => { if (!sel) return; d.q('#d-ok').disabled = true; try { await rpc('exam_live_request', { p_token: token, p_kind: 'wc', p_student: sel, p_note: null }); d.close(); toast('أُرسل الطلب للمراقب'); refresh(); } catch (e) { toast(e.message, 4000); d.q('#d-ok').disabled = false; } };
     return;
   }
-  const OPT = { paper: ['ورقة إجابة إضافية', 'ورقة إجابة بديلة', 'ورقة أسئلة بديلة', 'ورقة مسودة'], supervisor: ['حالة غش', 'استفسار عن سؤال', 'إزعاج داخل اللجنة', 'أمر آخر'] };
+  if (kind === 'paper') {
+    let typ = null, why = null;
+    const d = dialog('طلب أوراق', `<b style="font-size:15px">نوع الورقة الناقصة</b>
+      <div class="opts" id="o-t"><button type="button" data-t="ورقة إجابة">ورقة إجابة</button><button type="button" data-t="ورقة أسئلة">ورقة أسئلة</button></div>
+      <b style="font-size:15px">سبب الطلب</b>
+      <div class="opts" id="o-w"><button type="button" data-w="ناقصة">ناقصة على طالب</button><button type="button" data-w="بديلة">بديلة عن ورقة تالفة</button></div>
+      <b style="font-size:15px">الطالب <small style="font-weight:500;color:var(--slate)">(اختياري)</small></b>${pickStudentHtml(present)}`,
+      `<button type="button" class="btn" id="d-ok" disabled>اختر نوع الورقة وسبب الطلب</button>`);
+    const upd = () => { const ok = typ && why; const b = d.q('#d-ok'); b.disabled = !ok; b.textContent = ok ? 'إرسال طلب: ' + typ + (why === 'بديلة' ? ' بديلة' : ' إضافية') : 'اختر نوع الورقة وسبب الطلب'; };
+    d.qa('[data-t]').forEach(b => b.onclick = () => { d.qa('[data-t]').forEach(x => x.classList.remove('on')); b.classList.add('on'); typ = b.dataset.t; upd(); });
+    d.qa('[data-w]').forEach(b => b.onclick = () => { d.qa('[data-w]').forEach(x => x.classList.remove('on')); b.classList.add('on'); why = b.dataset.w; upd(); });
+    d.qa('[data-p]').forEach(b => b.onclick = () => { const on = b.classList.contains('on'); d.qa('[data-p]').forEach(x => x.classList.remove('on')); if (!on) { b.classList.add('on'); sel = b.dataset.p; } else sel = null; });
+    d.q('#d-ok').onclick = async () => { if (!typ || !why) return; d.q('#d-ok').disabled = true;
+      try { await rpc('exam_live_request', { p_token: token, p_kind: 'paper', p_student: sel, p_note: typ + (why === 'بديلة' ? ' بديلة عن ورقة تالفة' : ' إضافية') }); d.close(); toast('أُرسل الطلب للمراقب'); refresh(); }
+      catch (e) { toast(e.message, 4000); d.q('#d-ok').disabled = false; } };
+    return;
+  }
+  const OPT = { supervisor: ['حالة غش', 'استفسار عن سؤال', 'إزعاج داخل اللجنة', 'أمر آخر'] };
   if (kind === 'health') {
     const d = dialog('حالة صحية', `<div style="font-size:14px;color:var(--slate)">اختر الطالب، ويصل تنبيه عاجل للمراقب.</div>${pickStudentHtml(S.students.filter(s => s.status !== 'absent'))}`,
       `<button type="button" class="btn" id="d-ok" style="background:var(--red)">إرسال تنبيه عاجل</button>`);
