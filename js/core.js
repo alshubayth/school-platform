@@ -300,7 +300,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-24c';
+export const ASSET_VERSION = '2026-12-24d';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -598,6 +598,25 @@ document.getElementById('logout-btn').addEventListener('click', () => doLogout()
 const bootDone = () => document.documentElement.classList.remove('booting');
 
 sb.auth.getSession().then(({ data }) => { if (data.session) return loadProfileAndShowDashboard(data.session.user.id); }).catch(e => console.error('boot', e)).finally(bootDone);
+
+// حماية: إذا سقطت جلسة الدخول على هذا الجهاز والمنصة مفتوحة (من تبويب آخر أو بانتهاء الجلسة)،
+// لا نترك المستخدم يرى صفحات فارغة كأن البيانات حُذفت، بل نعيده لشاشة الدخول.
+let sessionLostShown = false;
+function sessionLost() {
+  if (sessionLostShown || loggingOut || !currentUserId) return;
+  sessionLostShown = true;
+  const n = document.createElement('div');
+  n.setAttribute('role', 'alert');
+  n.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,36,71,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit';
+  n.innerHTML = '<div style="background:#fff;border-radius:18px;padding:26px 28px;max-width:420px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.2)"><b style="display:block;font-size:19px;margin-bottom:8px;color:#0F2447">انتهت جلسة الدخول</b><p style="margin:0 0 16px;color:#475569;line-height:1.8">انتهت جلسة الدخول على هذا الجهاز، وبياناتك محفوظة. سجّل الدخول مرة أخرى لمتابعة العمل.</p><button type="button" style="border:0;border-radius:12px;background:#2455A4;color:#fff;font:inherit;font-weight:700;padding:11px 26px;cursor:pointer">تسجيل الدخول</button></div>';
+  n.querySelector('button').onclick = () => location.replace(location.pathname);
+  document.body.appendChild(n);
+}
+sb.auth.onAuthStateChange((event, session) => { if (event === 'SIGNED_OUT' || (event === 'TOKEN_REFRESHED' && !session)) sessionLost(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !currentUserId) return;
+  sb.auth.getSession().then(({ data }) => { if (!data.session) sessionLost(); }).catch(() => {});
+});
 
 /* ===== أدوات مشتركة لعزل بيانات كل مدرسة (المرحلة الثانية) =====
  * تُستخدم بكل الملفات اللي تحتاج تفلتر قراءة/كتابة جدول بعمود school_id، مع نفس منطق التوافق
