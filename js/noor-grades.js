@@ -64,7 +64,7 @@ async function rowsFor(period) {
   const [year, sem] = S.sem.split('|');
   const out = [];
   for (let from = 0; from < 100000; from += 1000) {
-    const { data, error } = await sb.from('noor_grades').select('grade_level, class_section, subject, student_nid, student_name, cols')
+    const { data, error } = await sb.from('noor_grades').select('grade_level, class_section, subject, student_nid, student_name, cols, track')
       .eq('school_id', currentSchoolId).eq('year_label', year).eq('sem_label', sem).eq('period', period).order('id').range(from, from + 999);
     if (error) throw error;
     out.push(...data);
@@ -90,7 +90,7 @@ export async function loadNoorGradesModule() {
 }
 
 /* ---------- الهيكل ---------- */
-const TABS = [['analysis', 'تحليل المواد والمعلمين'], ['sheet', 'كشف درجات الفصل'], ['risk', 'المتعثرون والمتفوقون'], ['compare', 'مقارنة الفترتين']];
+const TABS = [['analysis', 'تحليل المواد والمعلمين'], ['sheet', 'كشف درجات الفصل'], ['noorsheets', 'كشوف رصد المواد'], ['risk', 'المتعثرون والمتفوقون'], ['compare', 'مقارنة الفترتين']];
 async function render() {
   const root = $('ng-root');
   if (!S.sem) {
@@ -108,7 +108,7 @@ async function render() {
       </div>
       <div class="ng-hero-side">
         ${S.sems.length > 1 ? `<select id="ng-sem" aria-label="الفصل الدراسي">${S.sems.map(x => `<option value="${esc(x.k)}" ${x.k === S.sem ? 'selected' : ''}>${esc([x.year, x.sem].join(' — '))}</option>`).join('')}</select>` : ''}
-        <div class="ng-periods">${PERIODS.map(([v, t, c]) => `<button type="button" class="ng-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" ${S.periods.includes(v) ? '' : 'disabled'} ${S.tab === 'compare' ? 'hidden' : ''}>${t}</button>`).join('')}</div>
+        <div class="ng-periods">${PERIODS.map(([v, t, c]) => `<button type="button" class="ng-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" ${S.periods.includes(v) ? '' : 'disabled'} ${S.tab === 'compare' || S.tab === 'noorsheets' ? 'hidden' : ''}>${t}</button>`).join('')}</div>
       </div>
     </section>
     <nav class="ng-tabs" role="tablist">${TABS.map(([k, t]) => `<button type="button" role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')}</nav>
@@ -117,7 +117,7 @@ async function render() {
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   root.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { S.period = b.dataset.period; render(); });
   const sm = $('ng-sem'); if (sm) sm.onchange = async e => { S.sem = e.target.value; S.period = null; await loadMeta(); render(); };
-  try { await ({ analysis: renderAnalysis, sheet: renderSheet, risk: renderRisk, compare: renderCompare })[S.tab](); }
+  try { await ({ analysis: renderAnalysis, sheet: renderSheet, noorsheets: renderNoorSheets, risk: renderRisk, compare: renderCompare })[S.tab](); }
   catch (e) { $('ng-body').innerHTML = `<div class="ng-empty err">${esc(e.message)}</div>`; }
 }
 
@@ -212,6 +212,121 @@ async function renderSheet() {
     const body = studs.map(st => [st.name, st.nid, ...subjects.flatMap(s => { const r = st.by[s]; if (!r) return S.detail ? [...colsOf[s].map(() => ''), ''] : ['']; const sum = r.c.status === 'ok' ? r.c.tot : STATUS_TXT[r.c.status]; return S.detail ? [...(r.cols || []).map(c => c.a === '2' ? 'غ' : c.a === '3' ? 'غش' : c.a === '4' ? 0 : (c.v === '' ? '' : Number(c.v))), sum] : [sum]; }), st.incomplete ? '' : r1(st.pct), st.rank || '']);
     out(x, `كشف درجات ${GFULL[S.grade]} / فصل ${S.section} — ${pLabel(S.period)}`, head, body, true);
   });
+}
+
+
+/* ---------- كشوف رصد المواد بتصميم نور ----------
+ * نفس كشف «رصد درجات المادة» في نور: الترويسة، والفترات بأعمدتها ومجموع كل فترة.
+ * كل فصل ومادة في صفحة واحدة، واسم الطالب في سطر واحد. */
+const HDR_KEY = () => `mudaar.noorSheetHeader.${currentSchoolId}`;
+const defaultHeader = () => ['المملكة العربية السعودية', 'وزارة التعليم', 'الهيئة الملكية - الجبيل', printOrgName()];
+const getHeader = () => { try { const v = JSON.parse(localStorage.getItem(HDR_KEY())); if (Array.isArray(v) && v.length) return v; } catch (e) {} return defaultHeader(); };
+const numTxt = v => { const n = Number(String(v).replace(/[^\d.]/g, '')); return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : String(v); };
+const cellTxt = c => !c ? '' : c.a === '2' ? 'غ' : c.a === '3' ? 'غش' : c.a === '4' ? '0' : (c.v === '' || c.v == null ? '' : numTxt(c.v));
+async function allPeriodRows() {
+  const out = {};
+  for (const p of S.periods) out[p] = await rowsFor(p);
+  return out;
+}
+function sheetModel(byP, grade, section, subject) {
+  const periods = PERIODS.map(p => p[0]).filter(p => byP[p] && byP[p].some(r => r.grade_level === grade && String(r.class_section) === String(section) && r.subject === subject));
+  const groups = periods.map(p => {
+    const rows = byP[p].filter(r => r.grade_level === grade && String(r.class_section) === String(section) && r.subject === subject);
+    const cols = []; rows.forEach(r => (r.cols || []).forEach(c => { if (!cols.some(x => x.n === c.n)) cols.push({ n: c.n, max: c.max }); }));
+    return { p, cat: p === 'نهاية فصل' ? 'اختبار نهائي' : 'تقييم مستمر', cols, by: new Map(rows.map(r => [r.student_nid, r])) };
+  });
+  const studs = new Map();
+  groups.forEach(g => g.by.forEach((r, nid) => { if (!studs.has(nid)) studs.set(nid, { nid, name: r.student_name, track: r.track }); }));
+  const list = [...studs.values()].sort((a, b) => sortAr(a.name, b.name));
+  const track = (list.find(x => x.track) || {}).track || 'منتظم';
+  return { grade, section, subject, groups, list, track };
+}
+function sheetHtml(m, meta, header, logo) {
+  const tot = r => { if (!r) return ''; const c = r.c || calc(r); if (c.status === 'miss' && (r.cols || []).every(x => x.v === '' && x.a === '1')) return ''; return c.status === 'abs' || c.status === 'cheat' ? fmt(c.tot) : fmt(c.tot); };
+  const head1 = m.groups.map(g => `<th colspan="${g.cols.length + 1}" class="h">${esc(g.p)}</th>`).join('');
+  const head2 = m.groups.map(g => `<th colspan="${g.cols.length}" class="h">${esc(g.cat)}</th><th rowspan="2" class="h sum">مجموع</th>`).join('');
+  const head3 = m.groups.map(g => g.cols.map(c => `<th class="h col">${esc(c.n)} (${esc(numTxt(c.max))})</th>`).join('')).join('');
+  const body = m.list.map(s => `<tr><td class="nid">${esc(s.nid)}</td><td class="nm">${esc(s.name)}</td>${m.groups.map(g => { const r = g.by.get(s.nid); return g.cols.map(c => `<td>${esc(cellTxt(r && (r.cols || []).find(x => x.n === c.n)))}</td>`).join('') + `<td class="sum">${esc(tot(r))}</td>`; }).join('')}</tr>`).join('');
+  return `<section class="sheet"><div class="fit">
+    <div class="top">
+      <div class="r">${header.map(l => `<div>${esc(l)}</div>`).join('')}</div>
+      <div class="c">${logo ? `<img src="${esc(logo)}" alt="" onerror="this.remove()">` : ''}<div class="ttl">كشف رصد درجات مادة ${esc(m.subject)}</div></div>
+      <div class="l"><table>
+        <tr><td>العام الدراسي</td><td>:</td><td>${esc(meta.year)}</td></tr>
+        <tr><td>الفصل الدراسي</td><td>:</td><td>${esc(meta.sem)}</td></tr>
+        <tr><td>الصف</td><td>:</td><td>${esc(GFULL[m.grade] || m.grade)}</td></tr>
+        <tr><td>القسم</td><td>:</td><td>التعليم العام</td></tr>
+        <tr><td>النظام الدراسي</td><td>:</td><td>${esc(m.track)}</td></tr>
+        <tr><td>الفصل</td><td>:</td><td>${esc(m.section)}</td></tr>
+      </table></div>
+    </div>
+    <table class="g"><thead>
+      <tr><th rowspan="3" class="h">رقم الهوية</th><th rowspan="3" class="h">اسم الطالب</th>${head1}</tr>
+      <tr>${head2}</tr><tr>${head3}</tr>
+    </thead><tbody>${body}</tbody></table></div></section>`;
+}
+const SHEET_CSS = `@page{ size:A4 portrait; margin:8mm; } *{ box-sizing:border-box; } body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
+  .sheet{ width:194mm; height:281mm; overflow:hidden; page-break-after:always; break-after:page; position:relative; } .sheet:last-child{ page-break-after:auto; break-after:auto; }
+  .fit{ transform-origin:top right; width:194mm; }
+  .top{ display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; margin-bottom:6px; }
+  .top .r{ text-align:center; font-weight:700; font-size:12.5px; line-height:1.9; }
+  .top .c{ text-align:center; } .top .c img{ height:72px; display:block; margin:0 auto 4px; } .top .ttl{ font-weight:700; font-size:13.5px; }
+  .top .l table{ margin-right:auto; border-collapse:collapse; font-size:12.5px; font-weight:700; } .top .l td{ padding:1px 4px; white-space:nowrap; } .top .l td:last-child{ font-weight:400; }
+  table.g{ width:100%; border-collapse:collapse; table-layout:auto; }
+  table.g th, table.g td{ border:1px solid #000; padding:4px 5px; text-align:center; font-size:13px; }
+  table.g th.h{ background:#D3DEF1; color:#E77713; font-weight:700; font-size:10px; } table.g thead tr:first-child th.h:nth-child(-n+2){ font-size:12px; }
+  table.g th.col{ font-size:9.5px; line-height:1.3; max-width:70px; }
+  table.g td.nm{ text-align:right; white-space:nowrap; font-size:13px; } table.g td.nid{ white-space:nowrap; font-size:13px; }
+  table.g thead{ display:table-header-group; } table.g tr{ break-inside:avoid; }
+  @media screen{ body{ background:#e9edf2; } .sheet{ background:#fff; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.15); padding:0; } }`;
+const FIT_JS = `<script>
+  function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var k=Math.min(1, s.clientHeight/f.scrollHeight, s.clientWidth/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
+  window.addEventListener('load', function(){ fit(); setTimeout(function(){ window.print(); }, 350); });
+<\/script>`;
+
+async function renderNoorSheets() {
+  const byP = await allPeriodRows();
+  const any = Object.values(byP).flat();
+  if (!S.grade) S.grade = GRADES.find(g => any.some(r => r.grade_level === g)) || '';
+  const inG = any.filter(r => r.grade_level === S.grade);
+  const secs = [...new Set(inG.map(r => r.class_section).filter(x => x != null))].sort((a, b) => a - b);
+  const subjects = [...new Set(inG.map(r => r.subject))].sort(sortAr);
+  if (S.sheetSec && !secs.map(String).includes(String(S.sheetSec))) S.sheetSec = '';
+  if (S.sheetSubj && !subjects.includes(S.sheetSubj)) S.sheetSubj = '';
+  const pairs = [];
+  secs.filter(x => !S.sheetSec || String(x) === String(S.sheetSec)).forEach(sec => subjects.filter(x => !S.sheetSubj || x === S.sheetSubj).forEach(sj => {
+    if (inG.some(r => String(r.class_section) === String(sec) && r.subject === sj)) pairs.push([sec, sj]);
+  }));
+  const header = getHeader();
+  const missingP = PERIODS.map(p => p[0]).filter(p => !S.periods.includes(p));
+  $('ng-body').innerHTML = `
+    <div class="ng-bar">${gradeSel(any, false)}
+      <select id="ng-ssec" aria-label="الفصل"><option value="">كل الفصول</option>${secs.map(x => `<option value="${x}" ${String(x) === String(S.sheetSec) ? 'selected' : ''}>فصل ${x}</option>`).join('')}</select>
+      <select id="ng-ssubj" aria-label="المادة"><option value="">كل المواد</option>${subjects.map(x => `<option ${x === S.sheetSubj ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <div class="ng-tools"><button type="button" class="ng-tb pri" id="ng-sprint" ${pairs.length ? '' : 'disabled'}>طباعة ${pairs.length} كشفًا</button></div></div>
+    <div class="ng-card ng-hdr"><h4>ترويسة الكشف <small>تظهر يمين الكشف كما في نور، وتُحفظ لهذه المدرسة</small></h4>
+      <div class="ng-hdr-in">${[0, 1, 2, 3].map(i => `<input type="text" data-hl="${i}" value="${esc(header[i] || '')}" aria-label="سطر ${i + 1}">`).join('')}</div>
+      ${missingP.length ? `<div class="ng-note">لم تُحفظ بعد درجات: ${missingP.map(pLabel).join('، ')}؛ ستظهر في الكشف بعد سحبها من الأداة.</div>` : ''}</div>
+    <div class="ng-card"><h4>معاينة <small>${pairs.length ? `${esc(GFULL[S.grade])} / فصل ${esc(pairs[0][0])} — ${esc(pairs[0][1])}` : ''}</small></h4>
+      <div class="ng-prev">${pairs.length ? '<iframe id="ng-pf" title="معاينة الكشف"></iframe>' : '<div class="ng-empty sm">لا توجد درجات لهذا الاختيار.</div>'}</div></div>`;
+  $('ng-ssec').onchange = e => { S.sheetSec = e.target.value; render(); };
+  $('ng-ssubj').onchange = e => { S.sheetSubj = e.target.value; render(); };
+  document.querySelectorAll('#ng-body [data-hl]').forEach(inp => inp.onchange = () => {
+    const h = [0, 1, 2, 3].map(i => document.querySelector(`#ng-body [data-hl="${i}"]`).value.trim());
+    try { localStorage.setItem(HDR_KEY(), JSON.stringify(h)); } catch (e) {}
+    render();
+  });
+  const g = $('ng-grade'); if (g) g.onchange = e => { S.grade = e.target.value; S.sheetSec = ''; render(); };
+  const semObj = S.sems.find(x => x.k === S.sem) || {};
+  const meta = { year: semObj.year || '', sem: String(semObj.sem || '').replace(/\s*-\s*الدور.*$/, '') };
+  const logo = 'moe-logo.png';
+  const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var k=Math.min(1,s.clientHeight/f.scrollHeight,s.clientWidth/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
+  const pf = $('ng-pf');
+  if (pf) { pf.srcdoc = docHtml([pairs[0]], false).replace('<head>', `<head><base href="${location.origin}/">`); }
+  $('ng-sprint').onclick = () => {
+    const w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(docHtml(pairs, true).replace('<head>', `<head><base href="${location.origin}/">`)); w.document.close();
+  };
 }
 
 /* ---------- 3) المتعثرون والمتفوقون ---------- */
