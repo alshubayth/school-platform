@@ -265,9 +265,9 @@ function sheetHtml(m, meta, header, logo) {
       <tr>${head2}</tr><tr>${head3}</tr>
     </thead><tbody>${body}</tbody></table></div></section>`;
 }
-const SHEET_CSS = `@page{ size:A4 portrait; margin:8mm; } *{ box-sizing:border-box; } body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
-  .sheet{ width:194mm; height:281mm; overflow:hidden; page-break-after:always; break-after:page; position:relative; } .sheet:last-child{ page-break-after:auto; break-after:auto; }
-  .fit{ transform-origin:top right; width:194mm; }
+const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; } html, body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
+  .sheet{ width:210mm; height:296mm; padding:0; overflow:hidden; page-break-after:always; break-after:page; position:relative; } .sheet:last-child{ page-break-after:auto; break-after:auto; }
+  .fit{ transform-origin:top right; width:194mm; position:absolute; top:8mm; right:8mm; }
   .top{ display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; margin-bottom:6px; }
   .top .r{ text-align:center; font-weight:700; font-size:12.5px; line-height:1.9; }
   .top .c{ text-align:center; } .top .c img{ height:72px; display:block; margin:0 auto 4px; } .top .ttl{ font-weight:700; font-size:13.5px; }
@@ -280,7 +280,7 @@ const SHEET_CSS = `@page{ size:A4 portrait; margin:8mm; } *{ box-sizing:border-b
   table.g thead{ display:table-header-group; } table.g tr{ break-inside:avoid; }
   @media screen{ body{ background:#e9edf2; } .sheet{ background:#fff; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.15); padding:0; } }`;
 const FIT_JS = `<script>
-  function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var k=Math.min(1, s.clientHeight/f.scrollHeight, s.clientWidth/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
+  function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var m=s.clientWidth*8/210; var k=Math.min(1, (s.clientHeight-2*m)/f.scrollHeight, (s.clientWidth-2*m)/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
   window.addEventListener('load', function(){ fit(); setTimeout(function(){ window.print(); }, 350); });
 <\/script>`;
 
@@ -321,7 +321,7 @@ async function renderNoorSheets() {
   const meta = { year: semObj.year || '', sem: String(semObj.sem || '').replace(/\s*-\s*الدور.*$/, '') };
   if (S.moeLogo === undefined) { const { data } = await sb.from('school_settings').select('value').eq('school_id', currentSchoolId).eq('key', 'noor_moe_logo').maybeSingle(); S.moeLogo = data && typeof data.value === 'string' ? data.value : null; }
   const logo = S.moeLogo || 'moe-logo.png';
-  const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var k=Math.min(1,s.clientHeight/f.scrollHeight,s.clientWidth/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
+  const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var m=s.clientWidth*8/210;var k=Math.min(1,(s.clientHeight-2*m)/f.scrollHeight,(s.clientWidth-2*m)/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
   const pf = $('ng-pf');
   if (pf) { pf.srcdoc = docHtml([pairs[0]], false).replace('<head>', `<head><base href="${location.origin}/">`); }
   $('ng-sprint').onclick = () => {
