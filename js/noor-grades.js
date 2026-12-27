@@ -306,7 +306,6 @@ async function renderNoorSheets() {
       <div class="ng-tools"><button type="button" class="ng-tb pri" id="ng-sprint" ${pairs.length ? '' : 'disabled'}>طباعة ${pairs.length} كشفًا</button></div></div>
     <div class="ng-card ng-hdr"><h4>ترويسة الكشف <small>تظهر يمين الكشف كما في نور، وتُحفظ لهذه المدرسة</small></h4>
       <div class="ng-hdr-in">${[0, 1, 2, 3].map(i => `<input type="text" data-hl="${i}" value="${esc(header[i] || '')}" aria-label="سطر ${i + 1}">`).join('')}</div>
-      ${S.moeLogo ? '' : '<div class="ng-note warn">شعار الوزارة لم يُحفظ بعد: افتح أي كشف تقرير في نور (مثل «كشف رصد درجات المادة») واضغط زر «حفظ شعار هذا الكشف في مُدار» الذي تُظهره الأداة أسفل الصفحة، ثم حدّث هذه الصفحة.</div>'}
       ${missingP.length ? `<div class="ng-note">لم تُحفظ بعد درجات: ${missingP.map(pLabel).join('، ')}؛ ستظهر في الكشف بعد سحبها من الأداة.</div>` : ''}</div>
     <div class="ng-card"><h4>معاينة <small>${pairs.length ? `${esc(GFULL[S.grade])} / فصل ${esc(pairs[0][0])} — ${esc(pairs[0][1])}` : ''}</small></h4>
       <div class="ng-prev">${pairs.length ? '<iframe id="ng-pf" title="معاينة الكشف"></iframe>' : '<div class="ng-empty sm">لا توجد درجات لهذا الاختيار.</div>'}</div></div>`;
@@ -321,7 +320,7 @@ async function renderNoorSheets() {
   const semObj = S.sems.find(x => x.k === S.sem) || {};
   const meta = { year: semObj.year || '', sem: String(semObj.sem || '').replace(/\s*-\s*الدور.*$/, '') };
   if (S.moeLogo === undefined) { const { data } = await sb.from('school_settings').select('value').eq('school_id', currentSchoolId).eq('key', 'noor_moe_logo').maybeSingle(); S.moeLogo = data && typeof data.value === 'string' ? data.value : null; }
-  const logo = S.moeLogo;
+  const logo = S.moeLogo || 'moe-logo.png';
   const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var k=Math.min(1,s.clientHeight/f.scrollHeight,s.clientWidth/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
   const pf = $('ng-pf');
   if (pf) { pf.srcdoc = docHtml([pairs[0]], false).replace('<head>', `<head><base href="${location.origin}/">`); }
