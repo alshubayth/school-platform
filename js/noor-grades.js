@@ -282,7 +282,7 @@ const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box
   table.g th.col{ font-size:10px; line-height:1.3; max-width:82px; }
   table.g td.nm{ text-align:right; white-space:nowrap; font-size:14px; } table.g td.nid{ white-space:nowrap; font-size:14px; }
   table.g thead{ display:table-header-group; } table.g tr{ break-inside:avoid; }
-  .sig{ display:flex; justify-content:space-between; margin-top:18px; padding:0 18px; font-size:13px; } .sig > div > div{ margin-bottom:14px; white-space:nowrap; }
+  .sig{ display:flex; justify-content:space-between; margin-top:22px; padding:0 24px; font-size:19px; font-weight:700; } .sig > div > div{ margin-bottom:18px; white-space:nowrap; } .sig b{ font-weight:800; }
   @media screen{ body{ background:#e9edf2; } .sheet{ background:#fff; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.15); padding:0; } }`;
 const FIT_JS = `<script>
   function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var m=s.clientWidth*8/210; var k=Math.min(1.5, (s.clientHeight-2*m)/f.scrollHeight, (s.clientWidth-2*m)/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
