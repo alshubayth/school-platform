@@ -271,21 +271,21 @@ function sheetHtml(m, meta, header, logo) {
 }
 const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; } html, body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
   .sheet{ width:210mm; height:296mm; padding:0; overflow:hidden; page-break-after:always; break-after:page; position:relative; } .sheet:last-child{ page-break-after:auto; break-after:auto; }
-  .fit{ transform-origin:top right; width:194mm; position:absolute; top:8mm; right:8mm; }
+  .fit{ transform-origin:top right; width:max-content; min-width:150mm; position:absolute; top:8mm; right:8mm; }
   .top{ display:grid; grid-template-columns:1fr 1.25fr 1fr; align-items:start; margin-bottom:6px; }
   .top .r{ text-align:center; font-weight:700; font-size:12.5px; line-height:1.9; }
   .top .c{ text-align:center; } .top .c img{ height:72px; display:block; margin:0 auto 4px; } .top .ttl{ font-weight:700; font-size:13.5px; }
   .top .l table{ margin-right:auto; border-collapse:collapse; font-size:12.5px; font-weight:700; } .top .l td{ padding:1px 4px; white-space:nowrap; } .top .l td:last-child{ font-weight:400; }
-  table.g{ width:100%; border-collapse:collapse; table-layout:auto; }
-  table.g th, table.g td{ border:1px solid #000; padding:4px 5px; text-align:center; font-size:13px; }
+  table.g{ width:100%; border-collapse:collapse; table-layout:auto; } .fit .top{ width:100%; }
+  table.g th, table.g td{ border:1px solid #000; padding:2px 6px; line-height:1.3; text-align:center; font-size:14px; }
   table.g th.h{ background:#D3DEF1; color:#E77713; font-weight:700; font-size:10px; } table.g thead tr:first-child th.h:nth-child(-n+2){ font-size:12px; }
-  table.g th.col{ font-size:9.5px; line-height:1.3; max-width:70px; }
-  table.g td.nm{ text-align:right; white-space:nowrap; font-size:13px; } table.g td.nid{ white-space:nowrap; font-size:13px; }
+  table.g th.col{ font-size:10px; line-height:1.3; max-width:82px; }
+  table.g td.nm{ text-align:right; white-space:nowrap; font-size:14px; } table.g td.nid{ white-space:nowrap; font-size:14px; }
   table.g thead{ display:table-header-group; } table.g tr{ break-inside:avoid; }
   .sig{ display:flex; justify-content:space-between; margin-top:18px; padding:0 18px; font-size:13px; } .sig > div > div{ margin-bottom:14px; white-space:nowrap; }
   @media screen{ body{ background:#e9edf2; } .sheet{ background:#fff; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.15); padding:0; } }`;
 const FIT_JS = `<script>
-  function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var m=s.clientWidth*8/210; var k=Math.min(1, (s.clientHeight-2*m)/f.scrollHeight, (s.clientWidth-2*m)/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
+  function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var m=s.clientWidth*8/210; var k=Math.min(1.5, (s.clientHeight-2*m)/f.scrollHeight, (s.clientWidth-2*m)/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
   window.addEventListener('load', function(){ fit(); setTimeout(function(){ window.print(); }, 350); });
 <\/script>`;
 
@@ -326,7 +326,7 @@ async function renderNoorSheets() {
   const meta = { year: semObj.year || '', sem: String(semObj.sem || '').replace(/\s*-\s*الدور.*$/, '') };
   if (S.moeLogo === undefined) { const { data } = await sb.from('school_settings').select('value').eq('school_id', currentSchoolId).eq('key', 'noor_moe_logo').maybeSingle(); S.moeLogo = data && typeof data.value === 'string' ? data.value : null; }
   const logo = S.moeLogo || 'moe-logo.png';
-  const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var m=s.clientWidth*8/210;var k=Math.min(1,(s.clientHeight-2*m)/f.scrollHeight,(s.clientWidth-2*m)/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
+  const docHtml = (list, auto) => `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشوف رصد الدرجات</title><style>${SHEET_CSS}</style></head><body>${list.map(([sec, sj]) => sheetHtml(sheetModel(byP, S.grade, sec, sj), meta, header, logo)).join('')}${auto ? FIT_JS : `<script>window.addEventListener('load',function(){document.querySelectorAll('.sheet').forEach(function(s){var f=s.querySelector('.fit');var m=s.clientWidth*8/210;var k=Math.min(1.5,(s.clientHeight-2*m)/f.scrollHeight,(s.clientWidth-2*m)/f.scrollWidth);f.style.transform='scale('+k+')';});});<\/script>`}</body></html>`;
   const pf = $('ng-pf');
   if (pf) { pf.srcdoc = docHtml([pairs[0]], false).replace('<head>', `<head><base href="${location.origin}/">`); }
   $('ng-sprint').onclick = () => {
