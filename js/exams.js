@@ -1,4 +1,4 @@
-import { sb, currentUserId, setupCollapsible, backToTiles, gradeLabels, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, printOrgName, printLogo, firstName as firstNameOf, ASSET_VERSION } from './core.js';
+import { sb, currentUserId, setupCollapsible, backToTiles, gradeLabels, currentSchoolId, readScopedBySchool, writeWithSchool, setSubRoute, printOrgName, printLogo, firstName as firstNameOf, schoolBrand, ASSET_VERSION } from './core.js';
 import { initOverlayCard, setOverlayPeriod } from './overlay-print.js';
 import { loadXLSX } from './lib-loader.js';
 
@@ -248,6 +248,8 @@ function renderSteps() {
   const gen = !!p.generated_at;
   document.getElementById('exam-print-gate').classList.toggle('hidden', gen);
   document.querySelectorAll('#exam-period-detail .ex-print-tile').forEach(b => { b.disabled = !gen; });
+  // ملصقات اعتزاز بهوية الهيئة الملكية، فتظهر لمدارسها فقط
+  document.getElementById('exam-labels-etizaz-btn').classList.toggle('hidden', schoolBrand.authority !== 'rc');
   const st = document.getElementById('exam-generate-state');
   if (st) st.innerHTML = gen
     ? `<span class="ex-dot ok"></span><span>تم التوليد ${fmtDate(p.generated_at)}. إعادة التوليد تعيد ترقيم الكل من الصفر.</span>`
@@ -1282,6 +1284,45 @@ document.getElementById('exam-labels-print-btn').addEventListener('click', () =>
 
 document.getElementById('exam-labels-print-bygrade-btn').addEventListener('click', () => {
   printStudentLabelsByGrade();
+});
+
+/* ---------- ملصقات اعتزاز (ورق مقاس 14) ---------- */
+document.getElementById('exam-labels-etizaz-btn').addEventListener('click', async () => {
+  if (!currentPeriodId) return;
+  const periodId = currentPeriodId, committees = (currentPeriodRow && currentPeriodRow.committee_count) || 0;
+  // تُفتح النافذة مع الضغطة مباشرة حتى لا يمنعها المتصفح
+  const win = window.open('', '_blank');
+  if (!win) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+  try {
+    const data = [];
+    for (let from = 0; ; from += 1000) { // قاعدة البيانات ترجع 1000 صف كحد أقصى في الطلب
+      const res = await readScopedBySchool(scoped => {
+        let q = sb.from('exam_committee_assignments')
+          .select('id, committee_number, is_special, seat_number, students(full_name, national_id, grade_level)')
+          .eq('period_id', periodId);
+        if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
+        return q.order('is_special').order('committee_number').order('seat_number').order('id').range(from, from + 999);
+      });
+      if (res.error) throw res.error;
+      data.push(...(res.data || []));
+      if (!res.data || res.data.length < 1000) break;
+    }
+    if (!data.length) { win.close(); alert('لا يوجد توزيع مولّد لهذه الفترة بعد'); return; }
+    // اللجنة الخاصة تُكتب برقم يلي آخر لجنة (مثال: 25) دون كلمة «خاصة»
+    const specialNo = Math.max(committees, ...data.filter(r => !r.is_special).map(r => r.committee_number || 0)) + 1;
+    const rows = data.map(r => {
+      const s = r.students || {};
+      return {
+        full_name: s.full_name, national_id: s.national_id, grade_level: s.grade_level, grade_label: gradeLabels[s.grade_level] || '',
+        seat_number: r.seat_number, special: !!r.is_special, committee: r.is_special ? specialNo : r.committee_number,
+      };
+    });
+    const { printEtizazLabels } = await import('./labels-etizaz.js?v=' + ASSET_VERSION);
+    await printEtizazLabels(win, rows);
+  } catch (err) {
+    win.close();
+    alert('تعذر تجهيز الملصقات: ' + (err && err.message ? err.message : err));
+  }
 });
 
 /* ---------- إعداد رسائل أولياء الأمور ---------- */
