@@ -265,8 +265,8 @@ function sheetHtml(m, meta, header, logo) {
       <tr>${head2}</tr><tr>${head3}</tr>
     </thead><tbody>${body}</tbody></table>
     <div class="sig">
-      <div><div><b>دقق</b> : ${m.teacher ? esc(m.teacher) : '……………………………'}</div><div><b>التوقيع</b> : ……………………………</div></div>
-      <div><div><b>راجع</b> : ……………………………</div><div><b>التوقيع</b> : ……………………………</div></div>
+      <div><div><b>دقق</b> : ……………………………</div><div><b>التوقيع</b> : ……………………………</div></div>
+      <div><div><b>راجع</b> : ${m.teacher ? esc(m.teacher) : '……………………………'}</div><div><b>التوقيع</b> : ……………………………</div></div>
     </div></div></section>`;
 }
 const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; } html, body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
