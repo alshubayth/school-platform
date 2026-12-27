@@ -239,7 +239,7 @@ function sheetModel(byP, grade, section, subject) {
   groups.forEach(g => g.by.forEach((r, nid) => { if (!studs.has(nid)) studs.set(nid, { nid, name: r.student_name, track: r.track }); }));
   const list = [...studs.values()].sort((a, b) => sortAr(a.name, b.name));
   const track = (list.find(x => x.track) || {}).track || 'منتظم';
-  return { grade, section, subject, groups, list, track };
+  return { grade, section, subject, groups, list, track, teacher: teacherOf(grade, section, subject) };
 }
 function sheetHtml(m, meta, header, logo) {
   const tot = r => { if (!r) return ''; const c = r.c || calc(r); if (c.status === 'miss' && (r.cols || []).every(x => x.v === '' && x.a === '1')) return ''; return c.status === 'abs' || c.status === 'cheat' ? fmt(c.tot) : fmt(c.tot); };
@@ -263,7 +263,11 @@ function sheetHtml(m, meta, header, logo) {
     <table class="g"><thead>
       <tr><th rowspan="3" class="h">رقم الهوية</th><th rowspan="3" class="h">اسم الطالب</th>${head1}</tr>
       <tr>${head2}</tr><tr>${head3}</tr>
-    </thead><tbody>${body}</tbody></table></div></section>`;
+    </thead><tbody>${body}</tbody></table>
+    <div class="sig">
+      <div><div><b>دقق</b> : ${m.teacher ? esc(m.teacher) : '……………………………'}</div><div><b>التوقيع</b> : ……………………………</div></div>
+      <div><div><b>راجع</b> : ……………………………</div><div><b>التوقيع</b> : ……………………………</div></div>
+    </div></div></section>`;
 }
 const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; } html, body{ margin:0; font-family:Arial, Tahoma, sans-serif; color:#000; direction:rtl; }
   .sheet{ width:210mm; height:296mm; padding:0; overflow:hidden; page-break-after:always; break-after:page; position:relative; } .sheet:last-child{ page-break-after:auto; break-after:auto; }
@@ -278,6 +282,7 @@ const SHEET_CSS = `@page{ size:A4 portrait; margin:0; } *{ box-sizing:border-box
   table.g th.col{ font-size:9.5px; line-height:1.3; max-width:70px; }
   table.g td.nm{ text-align:right; white-space:nowrap; font-size:13px; } table.g td.nid{ white-space:nowrap; font-size:13px; }
   table.g thead{ display:table-header-group; } table.g tr{ break-inside:avoid; }
+  .sig{ display:flex; justify-content:space-between; margin-top:18px; padding:0 18px; font-size:13px; } .sig > div > div{ margin-bottom:14px; white-space:nowrap; }
   @media screen{ body{ background:#e9edf2; } .sheet{ background:#fff; margin:12px auto; box-shadow:0 2px 10px rgba(0,0,0,.15); padding:0; } }`;
 const FIT_JS = `<script>
   function fit(){ document.querySelectorAll('.sheet').forEach(function(s){ var f=s.querySelector('.fit'); f.style.transform='none'; var m=s.clientWidth*8/210; var k=Math.min(1, (s.clientHeight-2*m)/f.scrollHeight, (s.clientWidth-2*m)/f.scrollWidth); f.style.transform='scale('+k+')'; }); }
