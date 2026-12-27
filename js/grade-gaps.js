@@ -4,7 +4,7 @@
  * مع أعمدة المادة كما هي في نور. المعلم يعبّئ نواقص طلابه (درجة، أو تأكيد الحالة)،
  * ثم تسحبها الأداة وترصدها في نور وتعلّمها «رُصدت». الإدارة ترى الكل ونسبة الإنجاز وتطبع التقرير.
  * ========================================================================= */
-import { sb, currentUserId, currentProfile, currentSchoolId, backToTiles, gradeLabels, printOrgName, officialFrame, OFFICIAL_CSS, ASSET_VERSION } from './core.js';
+import { sb, currentUserId, currentProfile, currentSchoolId, backToTiles, gradeLabels, printOrgName, officialFrame, OFFICIAL_CSS, readScopedBySchool, writeWithSchool, ASSET_VERSION } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,9 @@ const GRADES = ['first_intermediate', 'second_intermediate', 'third_intermediate
 const GFULL = { first_intermediate: 'الأول المتوسط', second_intermediate: 'الثاني المتوسط', third_intermediate: 'الثالث المتوسط' };
 const isManager = () => currentProfile && ['admin', 'deputy', 'owner'].includes(currentProfile.role);
 
-const S = { rows: [], period: null, grade: '', subject: '', q: '', showDone: false, sched: [], scope: null, busy: new Set() };
+const S = { rows: [], period: null, grade: '', subject: '', q: '', showDone: false, sched: [], scope: null, busy: new Set(), viewer: false, all: true, raw: [] };
+// يرى نواقص المدرسة كاملة: الإدارة، أو معلم مُنح صلاحية الاطلاع واختار «كل المدرسة»
+const seesAll = () => isManager() || (S.viewer && S.all);
 
 /* ---------- حالة الخانة ---------- */
 // تُرجع: posted | done-num | done-confirm | open (ناقصة لم تُعبّأ)
@@ -57,10 +59,65 @@ function teacherOf(g) {
   const names = [...new Set(S.sched.filter(x => x.grade_level === g.grade_level && String(x.class_section) === String(g.class_section) && subjectMatches(x.subject_name, g.subject)).map(x => x.teacher_name).filter(Boolean))];
   return names.join('، ');
 }
+// يحق له التعبئة: الإدارة، أو معلم المادة في هذا الفصل (صلاحية الاطلاع للعرض فقط، والخادم يمنع غير ذلك أيضًا)
 function mine(r) {
   if (isManager()) return true;
   if (!S.scope) return false;
   return (S.scope.lessons || []).some(l => l.grade === r.grade_level && String(l.section) === String(r.class_section) && subjectMatches(l.subject, r.subject));
+}
+
+/* ---------- صلاحية الاطلاع على كامل النواقص (للعرض فقط) ---------- */
+async function loadViewers() {
+  const { data, error } = await readScopedBySchool(sc => { let q = sb.from('school_settings').select('value').eq('key', 'grade_gaps_viewers'); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q.maybeSingle(); });
+  if (error) throw error;
+  return Array.isArray(data && data.value && data.value.ids) ? data.value.ids : [];
+}
+async function setViewer(id, on) {
+  const ids = new Set(await loadViewers()); // نقرأ الأحدث قبل الحفظ حتى لا يُمحى تعديل مسؤول آخر
+  if (on) ids.add(id); else ids.delete(id);
+  const { error } = await writeWithSchool(extra => sb.from('school_settings').upsert({ key: 'grade_gaps_viewers', value: { ids: [...ids] }, updated_at: new Date().toISOString(), ...extra }, { onConflict: 'school_id,key' }));
+  if (error) throw error;
+}
+async function openViewers() {
+  let ov = $('gg-perm-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'gg-perm-ov'; ov.className = 'av-perm-ov'; document.body.appendChild(ov); }
+  const close = () => ov.classList.add('hidden');
+  const show = inner => {
+    ov.innerHTML = `<div class="av-perm" role="dialog" aria-label="صلاحية الاطلاع على نواقص الرصد"><div class="av-perm-h"><b>صلاحية الاطلاع على نواقص الرصد</b><button type="button" class="av-perm-x" aria-label="إغلاق">✕</button></div>${inner}</div>`;
+    ov.querySelector('.av-perm-x').onclick = close;
+  };
+  show('<div class="tr-loading">جارٍ التحميل...</div>');
+  ov.classList.remove('hidden');
+  ov.onclick = e => { if (e.target === ov) close(); };
+  try {
+    const [{ data: staff, error }, ids] = await Promise.all([
+      sb.from('profiles').select('id, full_name').eq('role', 'teacher').eq('school_id', currentSchoolId).order('full_name'), loadViewers()]);
+    if (error) throw error;
+    const on = new Set(ids);
+    const label = v => v ? 'يطّلع على الجميع' : 'طلابه فقط';
+    const list = (staff || []).slice().sort((a, b) => (on.has(b.id) - on.has(a.id)) || String(a.full_name).localeCompare(String(b.full_name), 'ar'));
+    show(`<p class="av-perm-d">الموظف الممنوح هذه الصلاحية يطّلع على نواقص الرصد في المدرسة كاملة ويطبع تقريرها، للعرض فقط. ويبقى له تعبئة درجات طلابه وحدهم. المدير والوكيل يطّلعان على الجميع دون منح.</p>
+      <input type="search" class="gg-perm-q" placeholder="بحث باسم الموظف" aria-label="بحث باسم الموظف">
+      <ul class="av-perm-list cv-perm-list gg-perm-list">${list.map(d => `<li><b>${esc(d.full_name)}</b><label class="cv-switch"><input type="checkbox" data-pid="${esc(d.id)}" ${on.has(d.id) ? 'checked' : ''} /><span></span><em>${label(on.has(d.id))}</em></label></li>`).join('') || '<li class="empty">لا يوجد معلمون مسجّلون في المدرسة</li>'}</ul>`);
+    ov.querySelector('.gg-perm-q').oninput = e => { const q = e.target.value.trim(); ov.querySelectorAll('.gg-perm-list li').forEach(li => { li.style.display = !q || li.textContent.includes(q) ? '' : 'none'; }); };
+    let chain = Promise.resolve(); // الحفظ بالتتابع حتى لا يتعارض تعديلان سريعان
+    ov.querySelectorAll('input[data-pid]').forEach(cb => cb.onchange = () => {
+      cb.disabled = true;
+      chain = chain.then(() => setViewer(cb.dataset.pid, cb.checked))
+        .catch(err => { cb.checked = !cb.checked; alert('تعذر حفظ الصلاحية: ' + err.message); })
+        .then(() => { cb.disabled = false; cb.closest('label').querySelector('em').textContent = label(cb.checked); });
+    });
+  } catch (err) { show(`<p class="av-perm-err">تعذر تحميل الصلاحيات: ${esc(err.message)}</p>`); }
+}
+
+function applyScope() {
+  S.rows = seesAll() ? S.raw : S.raw.filter(mine);
+  const periods = [...new Set(S.rows.map(r => r.period))];
+  if (!S.period || !periods.includes(S.period)) {
+    // الفترة الافتراضية: آخر فترة أُرسلت نواقصها
+    const latest = S.rows.slice().sort((a, b) => String(b.pushed_at).localeCompare(String(a.pushed_at)))[0];
+    S.period = latest ? latest.period : PERIODS[0][0];
+  }
 }
 
 export async function loadGradeGapsModule() {
@@ -70,15 +127,9 @@ export async function loadGradeGapsModule() {
   try {
     const ts = await import('./teacher-scope.js?v=' + ASSET_VERSION);
     subjectMatches = ts.subjectMatches;
-    const [rows, sched, scope] = await Promise.all([loadAll(), loadSched(), isManager() ? null : ts.myTeachingScope()]);
-    S.sched = sched; S.scope = scope;
-    S.rows = rows.filter(mine);
-    const periods = [...new Set(S.rows.map(r => r.period))];
-    if (!S.period || !periods.includes(S.period)) {
-      // الفترة الافتراضية: آخر فترة أُرسلت نواقصها
-      const latest = S.rows.slice().sort((a, b) => String(b.pushed_at).localeCompare(String(a.pushed_at)))[0];
-      S.period = latest ? latest.period : PERIODS[0][0];
-    }
+    const [rows, sched, scope, viewers] = await Promise.all([loadAll(), loadSched(), isManager() ? null : ts.myTeachingScope(), isManager() ? [] : loadViewers().catch(() => [])]);
+    S.sched = sched; S.scope = scope; S.raw = rows; S.viewer = viewers.includes(currentUserId);
+    applyScope();
     render();
   } catch (e) { root.innerHTML = `<div class="gg-empty err">تعذّر التحميل: ${esc(e.message)}</div>`; }
 }
@@ -115,14 +166,16 @@ function render() {
   root.innerHTML = `<div class="gg">
     <div class="gg-top">
       <div class="gg-periods" role="tablist" aria-label="الفترة">${PERIODS.map(([v, t, c]) => { const n = S.rows.filter(r => r.period === v).reduce((a, r) => a + rowStats(r).open, 0); const has = S.rows.some(r => r.period === v);
-        return `<button type="button" role="tab" class="gg-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" aria-selected="${S.period === v}" ${has || !isManager() ? '' : 'disabled'}><span>${t}</span><small>${has ? (n ? n + ' خانة ناقصة' : 'مكتملة') : (isManager() ? 'لم تُرسل' : 'لا توجد لديك نواقص')}</small></button>`; }).join('')}</div>
-      ${isManager() ? `<button type="button" class="btn-secondary gg-print" id="gg-print">طباعة التقرير</button>` : ''}
+        return `<button type="button" role="tab" class="gg-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" aria-selected="${S.period === v}" ${has || !seesAll() ? '' : 'disabled'}><span>${t}</span><small>${has ? (n ? n + ' خانة ناقصة' : 'مكتملة') : (seesAll() ? 'لم تُرسل' : 'لا توجد لديك نواقص')}</small></button>`; }).join('')}</div>
+      ${isManager() ? `<button type="button" class="btn-secondary gg-print" id="gg-perm">صلاحية الاطلاع</button>` : ''}
+      ${S.viewer && !isManager() ? `<div class="gg-scope" role="group" aria-label="نطاق العرض"><button type="button" data-all="1" class="${S.all ? 'on' : ''}" aria-pressed="${S.all}">كل المدرسة</button><button type="button" data-all="" class="${S.all ? '' : 'on'}" aria-pressed="${!S.all}">طلابي</button></div>` : ''}
+      ${seesAll() ? `<button type="button" class="btn-secondary gg-print" id="gg-print">طباعة التقرير</button>` : ''}
     </div>
     <div class="gg-hero ${pCls(S.period)}">
       <div class="gg-ring" style="--p:${pc}"><b>${pc}%</b><small>أُنجز</small></div>
       <div class="gg-hero-t">
         <span class="gg-ptag">${esc(pLabel(S.period))}</span>
-        <h3>${isManager() ? 'نواقص الرصد في المدرسة' : 'نواقص رصد طلابي'}</h3>
+        <h3>${seesAll() ? 'نواقص الرصد في المدرسة' : 'نواقص رصد طلابي'}</h3>
         <div class="gg-nums">
           <span><b>${tot.open}</b> متبقية</span><span><b>${tot.num}</b> درجة معبّأة</span><span><b>${tot.confirm}</b> حالة مؤكدة</span><span><b>${tot.posted}</b> رُصدت في نور</span>
         </div>
@@ -134,8 +187,8 @@ function render() {
       <input type="search" id="gg-q" placeholder="بحث باسم الطالب أو الهوية" value="${esc(S.q)}">
       <label class="gg-chk"><input type="checkbox" id="gg-done" ${S.showDone ? 'checked' : ''}> إظهار المكتمل${doneGroups ? ` (${doneGroups})` : ''}</label>
     </div>
-    ${isManager() && !S.subject ? teacherBoard(rows) : ''}
-    ${groups.length ? groups.map(groupCard).join('') : `<div class="gg-empty">${S.rows.length && (isManager() || inPeriod.length) ? (tot.gaps ? (isManager() ? 'كل النواقص في هذا العرض مكتملة.' : 'أكملت كل نواقصك في هذه الفترة.') : 'لا توجد نواقص في هذا العرض.') : (isManager() ? 'لم تُرسل نواقص بعد. من أداة مُدار في نور افتح «تقرير حالة الرصد» ثم اضغط «إرسال النواقص إلى مُدار».' : `لا توجد لديك نواقص في «${esc(pLabel(S.period))}».`)}</div>`}
+    ${seesAll() && !S.subject ? teacherBoard(rows) : ''}
+    ${groups.length ? groups.map(groupCard).join('') : `<div class="gg-empty">${S.rows.length && (seesAll() || inPeriod.length) ? (tot.gaps ? (seesAll() ? 'كل النواقص في هذا العرض مكتملة.' : 'أكملت كل نواقصك في هذه الفترة.') : 'لا توجد نواقص في هذا العرض.') : (seesAll() ? 'لم تُرسل نواقص بعد. من أداة مُدار في نور افتح «تقرير حالة الرصد» ثم اضغط «إرسال النواقص إلى مُدار».' : `لا توجد لديك نواقص في «${esc(pLabel(S.period))}».`)}</div>`}
   </div>`;
   bind();
 }
@@ -181,6 +234,7 @@ function cellHtml(r, c) {
   const tag = absTxt ? `<span class="gg-abs a${esc(c.a)}">${absTxt} في نور</span>` : '';
   if (s === 'posted') return `<td class="gg-cell posted"${by}>${tag}<span class="gg-val">${f && f.v !== 'confirm' ? esc(f.v) : (absTxt || '')}</span><span class="gg-pill ok">رُصدت في نور</span></td>`;
   const busy = S.busy.has(id) ? ' busy' : '';
+  if (!mine(r)) return `<td class="gg-cell ${s === 'open' ? 'open' : 'done'}"${by}>${tag}${s === 'open' ? '<span class="gg-pill wait">لم تُعبّأ</span>' : s === 'done-confirm' ? '<span class="gg-pill conf">الحالة مؤكدة</span>' : `<span class="gg-val">${esc(f.v)}</span><span class="gg-pill fill">معبّأة</span>`}</td>`;
   if (s === 'done-confirm') return `<td class="gg-cell done${busy}"${by}>${tag}<span class="gg-pill conf">الحالة مؤكدة</span><button type="button" class="gg-mini" data-clear="${esc(id)}">تراجع</button></td>`;
   const val = s === 'done-num' ? f.v : '';
   return `<td class="gg-cell ${s === 'done-num' ? 'done' : 'open'}${busy}"${by}>${tag}
@@ -227,6 +281,8 @@ function bind() {
   let t; $('gg-q').oninput = e => { clearTimeout(t); t = setTimeout(() => { S.q = e.target.value; render(); const q = $('gg-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 250); };
   $('gg-done').onchange = e => { S.showDone = e.target.checked; render(); };
   const pr = $('gg-print'); if (pr) pr.onclick = printReport;
+  const pm = $('gg-perm'); if (pm) pm.onclick = openViewers;
+  root.querySelectorAll('.gg-scope button').forEach(b => b.onclick = () => { S.all = !!b.dataset.all; S.grade = ''; S.subject = ''; applyScope(); render(); });
   root.querySelectorAll('input.gg-in').forEach(inp => {
     const commit = () => {
       const v = inp.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٫,]/g, '.').trim();
