@@ -115,7 +115,7 @@ function render() {
   root.innerHTML = `<div class="gg">
     <div class="gg-top">
       <div class="gg-periods" role="tablist" aria-label="الفترة">${PERIODS.map(([v, t, c]) => { const n = S.rows.filter(r => r.period === v).reduce((a, r) => a + rowStats(r).open, 0); const has = S.rows.some(r => r.period === v);
-        return `<button type="button" role="tab" class="gg-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" aria-selected="${S.period === v}" ${has ? '' : 'disabled'}><span>${t}</span><small>${has ? (n ? n + ' خانة ناقصة' : 'مكتملة') : 'لم تُرسل'}</small></button>`; }).join('')}</div>
+        return `<button type="button" role="tab" class="gg-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" aria-selected="${S.period === v}" ${has || !isManager() ? '' : 'disabled'}><span>${t}</span><small>${has ? (n ? n + ' خانة ناقصة' : 'مكتملة') : (isManager() ? 'لم تُرسل' : 'لا توجد لديك نواقص')}</small></button>`; }).join('')}</div>
       ${isManager() ? `<button type="button" class="btn-secondary gg-print" id="gg-print">طباعة التقرير</button>` : ''}
     </div>
     <div class="gg-hero ${pCls(S.period)}">
@@ -135,7 +135,7 @@ function render() {
       <label class="gg-chk"><input type="checkbox" id="gg-done" ${S.showDone ? 'checked' : ''}> إظهار المكتمل${doneGroups ? ` (${doneGroups})` : ''}</label>
     </div>
     ${isManager() && !S.subject ? teacherBoard(rows) : ''}
-    ${groups.length ? groups.map(groupCard).join('') : `<div class="gg-empty">${S.rows.length ? (tot.gaps ? 'كل النواقص في هذا العرض مكتملة.' : 'لا توجد نواقص في هذا العرض.') : (isManager() ? 'لم تُرسل نواقص بعد. من أداة مُدار في نور افتح «تقرير حالة الرصد» ثم اضغط «إرسال النواقص إلى مُدار».' : 'لا توجد نواقص رصد لطلابك.')}</div>`}
+    ${groups.length ? groups.map(groupCard).join('') : `<div class="gg-empty">${S.rows.length && (isManager() || inPeriod.length) ? (tot.gaps ? (isManager() ? 'كل النواقص في هذا العرض مكتملة.' : 'أكملت كل نواقصك في هذه الفترة.') : 'لا توجد نواقص في هذا العرض.') : (isManager() ? 'لم تُرسل نواقص بعد. من أداة مُدار في نور افتح «تقرير حالة الرصد» ثم اضغط «إرسال النواقص إلى مُدار».' : `لا توجد لديك نواقص في «${esc(pLabel(S.period))}».`)}</div>`}
   </div>`;
   bind();
 }
