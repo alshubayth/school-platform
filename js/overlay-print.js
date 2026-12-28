@@ -85,7 +85,7 @@ function defaultFields(pageW) {
     f[d.key] = { on: ['barcode', 'full_name', 'national_id'].includes(d.key), x: Math.max(5, pageW - d.w - 15), y: 15 + i * 9, w: d.w, h: d.h, fs: d.fs || 11, bold: true, align: 'right', digits: true };
   });
   f.barcode.x = 15; f.barcode.y = 15;
-  Object.assign(f.id_bubbles, { boxN: 10, dot: 62, rowOrder: '0-9', colDir: 'ltr', y: 60 });
+  Object.assign(f.id_bubbles, { boxN: 10, dot: 70, rowOrder: '0-9', colDir: 'ltr', y: 60 });
   return f;
 }
 
@@ -215,12 +215,18 @@ function fieldHtml(key, f, s, dx = 0, dy = 0, mmUnit = 'mm') {
     // تظليل دوائر رقم الهوية: الحقل يغطي شبكة الدوائر (أعمدة × ١٠ صفوف)، ونقطة سوداء في دائرة كل رقم
     const raw = String(s ? s.national_id : '1234567890').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
     const n = Math.max(1, Math.min(20, Math.round(f.boxN || 10)));
-    const dot = Math.max(20, Math.min(100, Number(f.dot) || 62));
+    const dot = Math.max(20, Math.min(100, Number(f.dot) || 70));
     const rowOf = dg => (f.rowOrder === '1-0' ? (dg === 0 ? 9 : dg - 1) : dg);
+    // قطر النقطة نسبةً لأصغر بُعدي الخانة (العرض أو الارتفاع) حتى لا تخرج عن الدائرة
+    const dia = dot / 100 * Math.min(f.w / n, f.h / 10), dW = (dia / f.w * 100).toFixed(3);
     let dots = '';
+    if (mmUnit === 'px-scaled') {
+      // دليل المحاذاة في المعاينة فقط: دوائر حمراء لكل المواضع، تُطابَق مع دوائر النموذج
+      for (let c = 0; c < n; c++) for (let r = 0; r < 10; r++) dots += `<span style="position:absolute; left:${((c + 0.5) / n * 100).toFixed(3)}%; top:${((r + 0.5) / 10 * 100).toFixed(3)}%; width:${dW}%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; border:1px solid rgba(192,69,61,.9); box-sizing:border-box;"></span>`;
+    }
     for (let i = 0; i < n && i < raw.length; i++) {
       const col = f.colDir === 'rtl' ? n - 1 - i : i, r = rowOf(Number(raw[i]));
-      dots += `<span style="position:absolute; left:${((col + 0.5) / n * 100).toFixed(3)}%; top:${((r + 0.5) / 10 * 100).toFixed(3)}%; width:${(dot / n).toFixed(3)}%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact;"></span>`;
+      dots += `<span style="position:absolute; left:${((col + 0.5) / n * 100).toFixed(3)}%; top:${((r + 0.5) / 10 * 100).toFixed(3)}%; width:${dW}%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact;"></span>`;
     }
     return `<div class="ov-f" style="${box}">${dots}</div>`;
   }
@@ -310,7 +316,7 @@ function renderProps() {
         ? `${num('boxN', 'عدد الأعمدة', 1)}${num('dot', 'حجم التظليل %', 2)}
            <label style="font-size:11.5px; font-weight:700; display:flex; flex-direction:column; gap:2px;">ترتيب الصفوف<select class="ov-prop-sel" data-k="rowOrder" style="margin:0; padding:6px;">${[['0-9', '٠ في الأعلى ثم ١ … ٩'], ['1-0', '١ في الأعلى … ٩ ثم ٠']].map(([v, l]) => `<option value="${v}" ${(f.rowOrder || '0-9') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
            <label style="font-size:11.5px; font-weight:700; display:flex; flex-direction:column; gap:2px;">أول رقم في<select class="ov-prop-sel" data-k="colDir" style="margin:0; padding:6px;">${[['ltr', 'العمود الأيسر'], ['rtl', 'العمود الأيمن']].map(([v, l]) => `<option value="${v}" ${(f.colDir || 'ltr') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-           <span style="font-size:11.5px; color:var(--slate); flex-basis:100%;">اجعل حواف الحقل على حواف شبكة الدوائر تمامًا: أعلى الصف الأول وأسفل الصف الأخير وطرفي العمودين الأول والأخير.</span>`
+           <span style="font-size:11.5px; color:var(--slate); flex-basis:100%;">تظهر في المعاينة دوائر حمراء رفيعة لكل المواضع (لا تُطبع): حرّك الحقل وغيّر حجمه حتى تنطبق الدوائر الحمراء على دوائر النموذج كلها، ثم اضبط حجم التظليل حتى تكون النقطة داخل الدائرة. أسهم الكيبورد تحرّك الحقل ½ مم.</span>`
         : d.barcode
         ? `<label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="digits" ${f.digits ? 'checked' : ''} style="width:auto; margin:0;" />الرقم أسفل الباركود</label>`
         : `${num('fs', 'الخط (pt)', 0.5)}
