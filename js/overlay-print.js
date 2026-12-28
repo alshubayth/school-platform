@@ -393,6 +393,23 @@ async function refreshLayouts() {
   $('ov-load-btn').disabled = $('ov-delete-btn').disabled = !sel.value;
 }
 
+/* ضغط صورة الخلفية للحفظ: تدرج رمادي وعرض ٩٠٠ بكسل تكفي للمحاذاة */
+function shrinkBackground(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.min(900, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.filter = 'grayscale(1)';
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.55));
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
+
 async function saveLayout() {
   if (!layout) { status('ارفع ملف النموذج أولًا', true); return; }
   const name = $('ov-name').value.trim();
@@ -400,15 +417,35 @@ async function saveLayout() {
   layout.name = name;
   layout.offset_x = parseFloat($('ov-offset-x').value) || 0;
   layout.offset_y = parseFloat($('ov-offset-y').value) || 0;
-  const row = { name, page_w: layout.page_w, page_h: layout.page_h, background: layout.background, fields: layout.fields, offset_x: layout.offset_x, offset_y: layout.offset_y, updated_at: new Date().toISOString() };
+  // الحفظ على مرحلتين: الإعدادات أولًا (طلب صغير)، ثم صورة الخلفية مضغوطة في طلب مستقل،
+  // حتى لا يضيع ضبط الحقول إذا رفضت الشبكة الطلب الكبير
+  const row = { name, page_w: layout.page_w, page_h: layout.page_h, fields: layout.fields, offset_x: layout.offset_x, offset_y: layout.offset_y, updated_at: new Date().toISOString() };
   status('جارٍ الحفظ...');
-  const res = layout.id
-    ? await sb.from('overlay_layouts').update(row).eq('id', layout.id).select('id').single()
-    : await writeWithSchool(extra => sb.from('overlay_layouts').insert({ ...row, ...extra }).select('id').single());
-  if (res.error) { status(tableMissing(res.error) ? 'جدول حفظ النماذج غير موجود بعد - شغّل أمر SQL الخاص به في Supabase' : 'تعذر الحفظ: ' + res.error.message, true); return; }
+  let res;
+  try {
+    res = layout.id
+      ? await sb.from('overlay_layouts').update(row).eq('id', layout.id).select('id').single()
+      : await writeWithSchool(extra => sb.from('overlay_layouts').insert({ ...row, background: null, ...extra }).select('id').single());
+  } catch (e) { res = { error: { message: String(e && e.message || e) } }; }
+  if (res.error) {
+    const net = /failed to fetch|network/i.test(res.error.message || '');
+    status(tableMissing(res.error) ? 'جدول حفظ النماذج غير موجود بعد - شغّل أمر SQL الخاص به في Supabase'
+      : net ? 'تعذر الاتصال بالخادم - تأكد من الإنترنت أو أعد تسجيل الدخول ثم احفظ مرة أخرى' : 'تعذر الحفظ: ' + res.error.message, true);
+    return;
+  }
   layout.id = res.data.id;
+  let bgOk = true;
+  if (layout.background) {
+    status('تم حفظ الإعدادات - جارٍ حفظ صورة النموذج...');
+    try {
+      const small = await shrinkBackground(layout.background);
+      const r2 = await sb.from('overlay_layouts').update({ background: small }).eq('id', layout.id);
+      if (r2.error) bgOk = false; else layout.background = small;
+    } catch { bgOk = false; }
+  }
   await refreshLayouts();
-  status(`تم حفظ النموذج "${name}" ✓`);
+  status(bgOk ? `تم حفظ النموذج "${name}" ✓`
+    : `تم حفظ إعدادات الحقول ✓ لكن تعذر حفظ صورة النموذج - عند فتحه لاحقًا ارفع ملف PDF نفسه وستبقى الحقول كما هي`, !bgOk);
 }
 
 /* ---------------- الإخراج ---------------- */
