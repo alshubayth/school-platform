@@ -261,7 +261,7 @@ function buildOutput(withBackground) {
     if (bad.length) throw new Error(`فيه ${bad.length} طالب رقم هويته غير صالح للباركود (مثال: ${bad[0].full_name})`);
   }
   const dx = parseFloat($('ov-offset-x').value) || 0, dy = parseFloat($('ov-offset-y').value) || 0;
-  const html = list.map(s => `<div class="ov-page" style="width:${layout.page_w}mm; height:${layout.page_h}mm;">${withBackground ? `<img class="ov-bg" src="${layout.background}" />` : ''}${on.map(d => fieldHtml(d.key, layout.fields[d.key], s, dx, dy)).join('')}</div>`).join('');
+  const html = list.map(s => `<div class="ov-page" style="width:${layout.page_w}mm; height:${(layout.page_h - 1.5).toFixed(2)}mm;">${withBackground ? `<img class="ov-bg" src="${layout.background}" style="height:${layout.page_h}mm;" />` : ''}${on.map(d => fieldHtml(d.key, layout.fields[d.key], s, dx, dy)).join('')}</div>`).join('');
   return { html, count: list.length };
 }
 
@@ -456,7 +456,7 @@ function printOut(withBackground) {
   if (!win) { status('اسمح بفتح النوافذ المنبثقة للطباعة', true); return; }
   win.document.open();
   win.document.write(`<!doctype html><html lang="ar"><head><meta charset="utf-8"><title>${esc(layout.name || 'بيانات النموذج')}</title>
-    <style>@page { size:${layout.page_w}mm ${layout.page_h}mm; margin:0; } html,body{width:${layout.page_w}mm;} ${OUT_STYLES}</style></head><body>${out.html}</body></html>`);
+    <style>@page { size:${layout.page_w}mm ${layout.page_h}mm; margin:0; } html,body{width:${layout.page_w}mm; margin:0; padding:0;} ${OUT_STYLES}</style></head><body>${out.html}</body></html>`);
   win.document.close();
   Promise.all([...win.document.images].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })))
     .then(() => setTimeout(() => { win.focus(); win.print(); }, 200));
