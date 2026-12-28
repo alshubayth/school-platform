@@ -196,6 +196,7 @@ function fieldValue(key, s) {
 }
 
 /* ---------------- رسم حقل (للمعاينة والإخراج) ---------------- */
+const BOXABLE = ['national_id', 'seat_number', 'committee'];
 function fieldHtml(key, f, s, dx = 0, dy = 0, mmUnit = 'mm') {
   const u = v => `${Math.round(v * 100) / 100}${mmUnit}`;
   const box = `left:${u(f.x + dx)}; top:${u(f.y + dy)}; width:${u(f.w)}; height:${u(f.h)};`;
@@ -207,6 +208,13 @@ function fieldHtml(key, f, s, dx = 0, dy = 0, mmUnit = 'mm') {
     const bc = code128Svg(id, f.w / totalModules, f.h - digitsH);
     const svg = mmUnit === 'mm' ? bc.svg : bc.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="100%" height="' + (100 * (f.h - digitsH) / f.h) + '%"');
     return `<div class="ov-f" style="${box} flex-direction:column; justify-content:flex-start;">${svg}${f.digits ? `<div style="font-family:'Courier New',monospace; font-weight:700; font-size:${Math.max(6, digitsH * 2.2)}pt; line-height:1; direction:ltr; letter-spacing:0.4mm;">${esc(id)}</div>` : ''}</div>`;
+  }
+  if (f.boxes && BOXABLE.includes(key)) {
+    // كل رقم في مربع: يُقسَّم عرض الحقل إلى خانات متساوية، والرقم يُكتب من اليسار كما في المربعات المطبوعة
+    const raw = String(fieldValue(key, s) || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g, '');
+    const n = Math.max(1, Math.min(20, Math.round(f.boxN || raw.length || 10)));
+    const cells = Array.from({ length: n }, (_, i) => `<span style="flex:1 1 0; text-align:center;">${esc(raw[i] || '')}</span>`).join('');
+    return `<div class="ov-f" dir="ltr" style="${box} justify-content:stretch; font-size:${f.fs}pt; font-weight:${f.bold ? 700 : 400}; font-family:'Courier New',monospace;"><div style="display:flex; width:100%;">${cells}</div></div>`;
   }
   const just = { right: 'flex-start', center: 'center', left: 'flex-end' }[f.align] || 'flex-start';
   return `<div class="ov-f" dir="rtl" style="${box} justify-content:${just}; font-size:${f.fs}pt; font-weight:${f.bold ? 700 : 400};">${esc(fieldValue(key, s))}</div>`;
@@ -287,6 +295,8 @@ function renderProps() {
         ? `<label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="digits" ${f.digits ? 'checked' : ''} style="width:auto; margin:0;" />الرقم أسفل الباركود</label>`
         : `${num('fs', 'الخط (pt)', 0.5)}
            <label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="bold" ${f.bold ? 'checked' : ''} style="width:auto; margin:0;" />عريض</label>
+           ${BOXABLE.includes(selectedKey) ? `<label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="boxes" ${f.boxes ? 'checked' : ''} style="width:auto; margin:0;" />كل رقم في مربع</label>
+           ${f.boxes ? num('boxN', 'عدد المربعات', 1) : ''}` : ''}
            <label style="font-size:11.5px; font-weight:700; display:flex; flex-direction:column; gap:2px;">المحاذاة<select class="ov-prop-sel" data-k="align" style="margin:0; padding:6px;">${[['right', 'يمين'], ['center', 'وسط'], ['left', 'يسار']].map(([v, l]) => `<option value="${v}" ${f.align === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`}
     </div>`;
 }
@@ -446,7 +456,7 @@ export function initOverlayCard() {
     const f = layout.fields[selectedKey];
     const t = e.target;
     if (t.classList.contains('ov-prop')) { const v = parseFloat(t.value); if (!Number.isNaN(v)) { f[t.dataset.k] = v; if (t.dataset.k !== 'fs') clampField(f); else renderFieldToggles(); } }
-    else if (t.classList.contains('ov-prop-cb')) f[t.dataset.k] = t.checked;
+    else if (t.classList.contains('ov-prop-cb')) { f[t.dataset.k] = t.checked; if (t.dataset.k === 'boxes') { if (t.checked && !f.boxN) f.boxN = selectedKey === 'national_id' ? 10 : 4; renderProps(); } }
     else if (t.classList.contains('ov-prop-sel')) f[t.dataset.k] = t.value;
     renderStage();
   });
