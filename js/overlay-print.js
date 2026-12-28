@@ -19,6 +19,7 @@ const FIELD_DEFS = [
   { key: 'barcode', label: 'الباركود (رقم الهوية)', w: 50, h: 15, barcode: true },
   { key: 'full_name', label: 'اسم الطالب', w: 75, h: 7, fs: 12 },
   { key: 'national_id', label: 'رقم الهوية', w: 35, h: 7, fs: 12 },
+  { key: 'id_bubbles', label: 'تظليل رقم الهوية', w: 55, h: 45, bubbles: true },
   { key: 'grade', label: 'الصف', w: 30, h: 7, fs: 11 },
   { key: 'section', label: 'الفصل', w: 15, h: 7, fs: 11 },
   { key: 'grade_section', label: 'الصف والفصل معًا', w: 40, h: 7, fs: 11 },
@@ -84,6 +85,7 @@ function defaultFields(pageW) {
     f[d.key] = { on: ['barcode', 'full_name', 'national_id'].includes(d.key), x: Math.max(5, pageW - d.w - 15), y: 15 + i * 9, w: d.w, h: d.h, fs: d.fs || 11, bold: true, align: 'right', digits: true };
   });
   f.barcode.x = 15; f.barcode.y = 15;
+  Object.assign(f.id_bubbles, { boxN: 10, dot: 62, rowOrder: '0-9', colDir: 'ltr', y: 60 });
   return f;
 }
 
@@ -209,6 +211,19 @@ function fieldHtml(key, f, s, dx = 0, dy = 0, mmUnit = 'mm') {
     const svg = mmUnit === 'mm' ? bc.svg : bc.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, 'width="100%" height="' + (100 * (f.h - digitsH) / f.h) + '%"');
     return `<div class="ov-f" style="${box} flex-direction:column; justify-content:flex-start;">${svg}${f.digits ? `<div style="font-family:'Courier New',monospace; font-weight:700; font-size:${Math.max(6, digitsH * 2.2)}pt; line-height:1; direction:ltr; letter-spacing:0.4mm;">${esc(id)}</div>` : ''}</div>`;
   }
+  if (DEF[key].bubbles) {
+    // تظليل دوائر رقم الهوية: الحقل يغطي شبكة الدوائر (أعمدة × ١٠ صفوف)، ونقطة سوداء في دائرة كل رقم
+    const raw = String(s ? s.national_id : '1234567890').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+    const n = Math.max(1, Math.min(20, Math.round(f.boxN || 10)));
+    const dot = Math.max(20, Math.min(100, Number(f.dot) || 62));
+    const rowOf = dg => (f.rowOrder === '1-0' ? (dg === 0 ? 9 : dg - 1) : dg);
+    let dots = '';
+    for (let i = 0; i < n && i < raw.length; i++) {
+      const col = f.colDir === 'rtl' ? n - 1 - i : i, r = rowOf(Number(raw[i]));
+      dots += `<span style="position:absolute; left:${((col + 0.5) / n * 100).toFixed(3)}%; top:${((r + 0.5) / 10 * 100).toFixed(3)}%; width:${(dot / n).toFixed(3)}%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; background:#000; -webkit-print-color-adjust:exact; print-color-adjust:exact;"></span>`;
+    }
+    return `<div class="ov-f" style="${box}">${dots}</div>`;
+  }
   if (f.boxes && BOXABLE.includes(key)) {
     // كل رقم في مربع: يُقسَّم عرض الحقل إلى خانات متساوية، والرقم يُكتب من اليسار كما في المربعات المطبوعة
     const raw = String(fieldValue(key, s) || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g, '');
@@ -274,7 +289,7 @@ function renderFieldToggles() {
   const wrap = $('ov-fields');
   wrap.innerHTML = FIELD_DEFS.map(d => {
     const f = layout ? layout.fields[d.key] : null;
-    const step = f && f.on && !d.barcode
+    const step = f && f.on && !d.barcode && !d.bubbles
       ? `<span class="ov-fs" title="حجم الخط"><button type="button" data-fs="-1" data-key="${d.key}" aria-label="تصغير خط ${d.label}">−</button><b>${r1(f.fs)}</b><button type="button" data-fs="1" data-key="${d.key}" aria-label="تكبير خط ${d.label}">+</button></span>` : '';
     return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px;"><label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; ${d.period ? 'color:var(--slate);' : ''}">
       <input type="checkbox" class="ov-field-cb" value="${d.key}" ${f && f.on ? 'checked' : ''} ${layout ? '' : 'disabled'} style="width:auto; margin:0;" />
@@ -291,7 +306,12 @@ function renderProps() {
   box.innerHTML = `<div style="font-weight:800; font-size:13px; margin-bottom:6px;">${d.label}</div>
     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end;">
       ${num('x', 'من اليسار (مم)')}${num('y', 'من الأعلى (مم)')}${num('w', 'العرض (مم)')}${num('h', 'الارتفاع (مم)')}
-      ${d.barcode
+      ${d.bubbles
+        ? `${num('boxN', 'عدد الأعمدة', 1)}${num('dot', 'حجم التظليل %', 2)}
+           <label style="font-size:11.5px; font-weight:700; display:flex; flex-direction:column; gap:2px;">ترتيب الصفوف<select class="ov-prop-sel" data-k="rowOrder" style="margin:0; padding:6px;">${[['0-9', '٠ في الأعلى ثم ١ … ٩'], ['1-0', '١ في الأعلى … ٩ ثم ٠']].map(([v, l]) => `<option value="${v}" ${(f.rowOrder || '0-9') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+           <label style="font-size:11.5px; font-weight:700; display:flex; flex-direction:column; gap:2px;">أول رقم في<select class="ov-prop-sel" data-k="colDir" style="margin:0; padding:6px;">${[['ltr', 'العمود الأيسر'], ['rtl', 'العمود الأيمن']].map(([v, l]) => `<option value="${v}" ${(f.colDir || 'ltr') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+           <span style="font-size:11.5px; color:var(--slate); flex-basis:100%;">اجعل حواف الحقل على حواف شبكة الدوائر تمامًا: أعلى الصف الأول وأسفل الصف الأخير وطرفي العمودين الأول والأخير.</span>`
+        : d.barcode
         ? `<label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="digits" ${f.digits ? 'checked' : ''} style="width:auto; margin:0;" />الرقم أسفل الباركود</label>`
         : `${num('fs', 'الخط (pt)', 0.5)}
            <label style="font-size:12px; display:flex; align-items:center; gap:5px;"><input type="checkbox" class="ov-prop-cb" data-k="bold" ${f.bold ? 'checked' : ''} style="width:auto; margin:0;" />عريض</label>
