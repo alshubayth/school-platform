@@ -4,7 +4,7 @@
  * الحساب: مجموع المادة = مجموع أعمدتها، والنسبة = المجموع ÷ مجموع حدود الأعمدة.
  * الغائب والغاش والخانة غير المرصودة لا تدخل في المتوسطات وتُذكر في التقرير.
  * ========================================================================= */
-import { sb, currentSchoolId, backToTiles, gradeLabels, printOrgName, officialFrame, OFFICIAL_CSS, ASSET_VERSION } from './core.js';
+import { sb, currentSchoolId, currentUserId, isAdminOrDeputy, backToTiles, gradeLabels, printOrgName, officialFrame, OFFICIAL_CSS, ASSET_VERSION } from './core.js';
 import { loadXLSX } from './lib-loader.js';
 
 const $ = id => document.getElementById(id);
@@ -94,7 +94,8 @@ const TABS = [['analysis', 'تحليل المواد والمعلمين'], ['shee
 async function render() {
   const root = $('ng-root');
   if (!S.sem) {
-    root.innerHTML = `<div class="ng-empty"><b>لم تُسحب درجات من نور بعد.</b><br>في أداة مُدار داخل نور افتح «تقرير حالة الرصد»، واختر الفترة والصفوف، ثم بعد انتهائه اضغط «حفظ الدرجات في مُدار».</div>`;
+    root.innerHTML = `${isAdminOrDeputy() ? '<div class="ng-tools"><button type="button" class="ng-tb" id="ng-perms">صلاحيات المعلمين</button></div>' : ''}<div class="ng-empty"><b>لم تُسحب درجات من نور بعد.</b><br>في أداة مُدار داخل نور افتح «تقرير حالة الرصد»، واختر الفترة والصفوف، ثم بعد انتهائه اضغط «حفظ الدرجات في مُدار».</div>`;
+    const pb0 = $('ng-perms'); if (pb0) pb0.onclick = openPerms;
     return;
   }
   const semObj = S.sems.find(x => x.k === S.sem);
@@ -107,6 +108,7 @@ async function render() {
         <p>${last ? `آخر سحب لـ«${esc(pLabel(S.period))}»: ${esc(new Date(last.at).toLocaleString('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }))}${last.by_name ? ' — ' + esc(last.by_name) : ''}` : ''}</p>
       </div>
       <div class="ng-hero-side">
+        ${isAdminOrDeputy() ? '<button type="button" class="ng-tb" id="ng-perms">صلاحيات المعلمين</button>' : ''}
         ${S.sems.length > 1 ? `<select id="ng-sem" aria-label="الفصل الدراسي">${S.sems.map(x => `<option value="${esc(x.k)}" ${x.k === S.sem ? 'selected' : ''}>${esc([x.year, x.sem].join(' — '))}</option>`).join('')}</select>` : ''}
         <div class="ng-periods">${PERIODS.map(([v, t, c]) => `<button type="button" class="ng-p ${c} ${S.period === v ? 'on' : ''}" data-period="${esc(v)}" ${S.periods.includes(v) ? '' : 'disabled'} ${S.tab === 'compare' || S.tab === 'noorsheets' ? 'hidden' : ''}>${t}</button>`).join('')}</div>
       </div>
@@ -116,6 +118,7 @@ async function render() {
   </div>`;
   root.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
   root.querySelectorAll('[data-period]').forEach(b => b.onclick = () => { S.period = b.dataset.period; render(); });
+  const pb = $('ng-perms'); if (pb) pb.onclick = openPerms;
   const sm = $('ng-sem'); if (sm) sm.onchange = async e => { S.sem = e.target.value; S.period = null; await loadMeta(); render(); };
   try { await ({ analysis: renderAnalysis, sheet: renderSheet, noorsheets: renderNoorSheets, risk: renderRisk, compare: renderCompare })[S.tab](); }
   catch (e) { $('ng-body').innerHTML = `<div class="ng-empty err">${esc(e.message)}</div>`; }
@@ -429,4 +432,43 @@ async function out(kind, title, head, body, landscape) {
   const w = window.open('', '_blank'); if (!w) { alert('اسمح بالنوافذ المنبثقة للطباعة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>${officialFrame(html, [printOrgName(), [semObj.year, semObj.sem].filter(Boolean).join(' — ')])}</body></html>`);
   w.document.close(); setTimeout(() => w.print(), 400);
+}
+
+/* ---------- صلاحية اطلاع المعلمين على القسم ---------- */
+async function openPerms() {
+  const ov = document.createElement('div');
+  ov.className = 'cn-ov';
+  ov.innerHTML = '<div class="cn-modal wide"><div class="ng-empty">جارٍ التحميل…</div></div>';
+  document.body.appendChild(ov);
+  const [{ data: staff }, { data: rows, error: e0 }] = await Promise.all([
+    sb.from('profiles').select('id, full_name, role').eq('school_id', currentSchoolId).eq('role', 'teacher').order('full_name'),
+    sb.from('noor_viewers').select('id, profile_id').eq('school_id', currentSchoolId),
+  ]);
+  const have = new Map((rows || []).map(m => [m.profile_id, m.id]));
+  let q = '', err = e0 ? e0.message : '';
+  const paint = () => {
+    const list = (staff || []).filter(x => !q || x.full_name.includes(q));
+    ov.querySelector('.cn-modal').innerHTML = `<h4>صلاحية الاطلاع على قسم «نور»</h4>
+      <p class="cn-muted">المدير والوكلاء لهم الصلاحية دائمًا. المعلم المُصرّح له يطّلع على جميع تقارير القسم وكشوفه دون أن يعدّل شيئًا. المُصرّح لهم الآن: ${have.size}</p>
+      ${err ? `<div class="ng-note warn">${esc(err)}</div>` : ''}
+      <input type="search" class="cn-pq" placeholder="ابحث عن معلم" value="${esc(q)}">
+      <div class="cn-plist">${list.map(x => `<button type="button" class="cn-pp${have.has(x.id) ? ' on' : ''}" data-p="${x.id}"><span>${esc(x.full_name.charAt(0))}</span><b>${esc(x.full_name)}</b><i>${have.has(x.id) ? 'مُصرّح' : 'منح الصلاحية'}</i></button>`).join('') || '<div class="cn-muted">لا يوجد معلمون مطابقون</div>'}</div>
+      <div class="cn-man-a"><button type="button" class="cn-btn" id="ngp-x">تم</button></div>`;
+    const qi = ov.querySelector('.cn-pq');
+    qi.oninput = () => { q = qi.value.trim(); const pos = qi.selectionStart; paint(); const n = ov.querySelector('.cn-pq'); n.focus(); n.setSelectionRange(pos, pos); };
+    ov.querySelector('#ngp-x').onclick = () => ov.remove();
+    ov.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
+      const pid = b.dataset.p; b.disabled = true; err = '';
+      if (have.has(pid)) {
+        const { error } = await sb.from('noor_viewers').delete().eq('id', have.get(pid));
+        if (error) err = error.message; else have.delete(pid);
+      } else {
+        const { data, error } = await sb.from('noor_viewers').insert({ school_id: currentSchoolId, profile_id: pid, granted_by: currentUserId }).select('id').single();
+        if (error) err = error.message; else have.set(pid, data.id);
+      }
+      paint();
+    });
+  };
+  paint();
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
 }

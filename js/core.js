@@ -34,6 +34,7 @@ export function setMyBudgetAccess(v) { myBudgetAccess = v; }
 // هل عند المعلم صلاحية ممنوحة من المدير/الوكيل لرؤية "متابعة الخطة الأسبوعية"؟ (المدير/الوكيل يشوفونه دائمًا بحكم دورهم)
 export let hasWeeklyTrackingAccess = false;
 export let hasConsentAccess = false;
+export let hasNoorAccess = false;
 // صلاحية متابعة غياب الطلاب الممنوحة لمعلم (مثل المرشد): null | 'view' | 'send'
 export let attFollowLevel = null;
 export const isAdminOrDeputy = () => ['admin','deputy'].includes(currentProfile.role);
@@ -105,7 +106,7 @@ export const GROUPS = [
 
 export const tiles = [
   { key: 'weekly', icon: icons.weekly, title: 'الخطة الأسبوعية',    desc: 'الدروس والمهام والواجبات لكل مرحلة', roles: ['admin','deputy','teacher','parent'], color: 'diamond-teal', group: 'students' },
-  { key: 'schedule', icon: icons.schedule, title: 'الجدول الدراسي', desc: 'جدول الحصص لكل فصل',            roles: ['admin','deputy'], color: 'diamond-teal', group: 'admin' },
+  { key: 'schedule', icon: icons.schedule, title: 'الجدول الدراسي', desc: 'جدول الحصص لكل فصل',            roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'admin' },
   { key: 'student-data', icon: icons.studentData, title: 'بيانات الطلاب', desc: 'ابحث عن طالب في المدرسة أو مرحلة أو فصل', roles: ['admin','deputy'], staff: ['counselor'], color: 'diamond-navy', group: 'students' },
   { key: 'accreditation', icon: icons.accreditation, title: 'الاعتماد المدرسي', desc: 'شواهد مؤشرات التقويم المدرسي وجاهزية الزيارة', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'admin' },
   { key: 'attendance', icon: icons.attendance, title: 'تحضير الطلاب', desc: 'تحضير الحصة وغياب الطلاب ورسائل أولياء الأمور', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'students' },
@@ -140,7 +141,7 @@ export const tiles = [
   { key: 'more',   icon: icons.more,   title: 'إضافة قسم جديد',      desc: 'خدمات مستقبلية',               roles: ['admin'], color: 'diamond-gold', group: 'extra' },
   { key: 'schools-admin', icon: icons.perms, title: 'إدارة المدارس والخدمات', desc: 'إضافة مدرسة جديدة وتفعيل خدماتها', roles: ['owner'], color: 'diamond-navy', group: 'admin' },
   { key: 'admin-tasks', icon: icons.admintasks, title: 'المهام الإدارية', desc: 'مهام كل أسبوع ومسؤول تنفيذها وحالتها', roles: ['admin','deputy'], color: 'diamond-purple', group: 'admin' },
-  { key: 'noor-grades', icon: icons.examreports, title: 'نور', desc: 'درجات نور كما سحبتها الأداة: تحليل المواد والمعلمين، كشوف الفصول، المتعثرون، مقارنة الفترات', roles: ['admin','deputy'], color: 'diamond-teal', group: 'admin' },
+  { key: 'noor-grades', icon: icons.examreports, title: 'نور', desc: 'درجات نور كما سحبتها الأداة: تحليل المواد والمعلمين، كشوف الفصول، المتعثرون، مقارنة الفترات', roles: ['admin','deputy','teacher'], color: 'diamond-teal', group: 'admin' },
   { key: 'ext-tools', icon: icons.exttool, title: 'أداة مُدار', desc: 'تنزيل آخر إصدار من إضافة كروم لمنصة مدرستي ونور', roles: ['admin','deputy'], color: 'diamond-navy', group: 'admin' },
   { key: 'school-contacts', icon: icons.contacts, title: 'بيانات التواصل', desc: 'أرقام تواصل المدرسة التي تظهر لولي الأمر', roles: ['admin','deputy'], color: 'diamond-green', group: 'admin' },
   { key: 'settings', icon: icons.settings, title: 'الإعدادات', desc: 'بيانات المدرسة والطلاب والتقويم والحسابات', roles: ['admin','deputy'], color: 'diamond-navy' },
@@ -300,7 +301,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-27i';
+export const ASSET_VERSION = '2026-12-28a';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -556,7 +557,7 @@ export async function loadProfileAndShowDashboard(userId) {
   const safe = (q, f = null) => Promise.resolve(q).then(r => r, () => ({ data: f }));
   const isTeacher = profile.role === 'teacher';
   const needBudget = profile.role !== 'admin' && profile.role !== 'parent';
-  const [, opM, accHas, subjA, teamA, wtP, cnP, afL, bud] = await Promise.all([
+  const [, opM, accHas, subjA, teamA, wtP, cnP, afL, bud, nrV] = await Promise.all([
     Promise.all([loadSchoolModulesForCurrent(), loadAcademicCalendar(), loadSchoolBrand()]),
     isTeacher ? safe(sb.from('operational_plan_members').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('acc_has_assignment')) : null,
@@ -566,6 +567,7 @@ export async function loadProfileAndShowDashboard(userId) {
     isTeacher ? safe(sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('att_follow_level', { p_school: currentSchoolId })) : null,
     needBudget ? safe(sb.from('budget_permissions').select('level').eq('profile_id', userId).maybeSingle()) : null,
+    isTeacher ? safe(sb.from('noor_viewers').select('id').eq('profile_id', userId).eq('school_id', currentSchoolId).maybeSingle()) : null,
   ]);
   if (isTeacher) {
     isOpPlanMember = !!(opM && opM.data);
@@ -573,6 +575,7 @@ export async function loadProfileAndShowDashboard(userId) {
     hasExamAssignment = !!(subjA && subjA.data && subjA.data.length) || !!(teamA && teamA.data && teamA.data.length);
     hasWeeklyTrackingAccess = !!(wtP && wtP.data);
     hasConsentAccess = !!(cnP && cnP.data);
+    hasNoorAccess = !!(nrV && nrV.data);
     attFollowLevel = (afL && afL.data) || null;
   }
   if (needBudget) myBudgetAccess = bud && bud.data ? bud.data.level : null;
@@ -770,6 +773,7 @@ export function isTileAllowed(t) {
   if (t.key === 'final-exams') return finalExamTabs().length > 0;
   if (t.key === 'weekly-tracking' && role === 'teacher' && !hasWeeklyTrackingAccess) return false;
   if (t.key === 'consents' && role === 'teacher' && !hasConsentAccess) return false;
+  if (t.key === 'noor-grades' && role === 'teacher' && !hasNoorAccess) return false;
   // فلترة حسب الخدمات المفعّلة لهذي المدرسة (المرحلة الأولى من دعم تعدد المدارس) - لو ما فيه
   // قائمة خدمات محمّلة (توافق خلفي، أو قبل تنفيذ SQL الترقية) نسمح بعرض كل شي زي ما هو
   // الإعدادات أساسية لكل مدرسة، ما تنطفي من قائمة الخدمات
