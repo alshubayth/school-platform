@@ -266,9 +266,11 @@ function renderFieldToggles() {
   const wrap = $('ov-fields');
   wrap.innerHTML = FIELD_DEFS.map(d => {
     const f = layout ? layout.fields[d.key] : null;
-    return `<label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; ${d.period ? 'color:var(--slate);' : ''}">
+    const step = f && f.on && !d.barcode
+      ? `<span class="ov-fs" title="حجم الخط"><button type="button" data-fs="-1" data-key="${d.key}" aria-label="تصغير خط ${d.label}">−</button><b>${r1(f.fs)}</b><button type="button" data-fs="1" data-key="${d.key}" aria-label="تكبير خط ${d.label}">+</button></span>` : '';
+    return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px;"><label style="display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; ${d.period ? 'color:var(--slate);' : ''}">
       <input type="checkbox" class="ov-field-cb" value="${d.key}" ${f && f.on ? 'checked' : ''} ${layout ? '' : 'disabled'} style="width:auto; margin:0;" />
-      ${d.label}${d.period ? ' <span style="font-size:10.5px;">(يحتاج فترة)</span>' : ''}</label>`;
+      ${d.label}${d.period ? ' <span style="font-size:10.5px;">(يحتاج فترة)</span>' : ''}</label>${step}</div>`;
   }).join('');
 }
 
@@ -429,13 +431,21 @@ export function initOverlayCard() {
     if (!cb || !layout) return;
     layout.fields[cb.value].on = cb.checked;
     if (cb.checked) selectedKey = cb.value; else if (selectedKey === cb.value) selectedKey = null;
-    renderStage(); renderProps();
+    renderFieldToggles(); renderStage(); renderProps();
+  });
+  $('ov-fields').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fs]');
+    if (!b || !layout) return;
+    const f = layout.fields[b.dataset.key]; if (!f) return;
+    f.fs = Math.max(5, Math.min(48, Math.round((Number(f.fs || 11) + Number(b.dataset.fs) * 0.5) * 2) / 2));
+    selectedKey = b.dataset.key;
+    renderFieldToggles(); renderStage(); renderProps();
   });
   $('ov-props').addEventListener('input', (e) => {
     if (!layout || !selectedKey) return;
     const f = layout.fields[selectedKey];
     const t = e.target;
-    if (t.classList.contains('ov-prop')) { const v = parseFloat(t.value); if (!Number.isNaN(v)) { f[t.dataset.k] = v; if (t.dataset.k !== 'fs') clampField(f); } }
+    if (t.classList.contains('ov-prop')) { const v = parseFloat(t.value); if (!Number.isNaN(v)) { f[t.dataset.k] = v; if (t.dataset.k !== 'fs') clampField(f); else renderFieldToggles(); } }
     else if (t.classList.contains('ov-prop-cb')) f[t.dataset.k] = t.checked;
     else if (t.classList.contains('ov-prop-sel')) f[t.dataset.k] = t.value;
     renderStage();
