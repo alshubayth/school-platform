@@ -156,6 +156,7 @@ function refreshScope() {
   const scope = $('ov-scope').value;
   $('ov-grade-wrap').classList.toggle('hidden', scope !== 'grade' && scope !== 'class');
   $('ov-section-wrap').classList.toggle('hidden', scope !== 'class');
+  if (!$('ov-comm-wrap')) return refreshCount(); // صفحة قديمة مخزنة: تجاهل الخيارات الجديدة بدل تعطيل الصفحة
   $('ov-comm-wrap').classList.toggle('hidden', scope !== 'committees');
   $('ov-stu-wrap').classList.toggle('hidden', scope !== 'students');
   if (scope === 'committees') renderCommList();
@@ -166,6 +167,10 @@ function refreshScope() {
     $('ov-section').innerHTML = secs.length ? secs.map(n => `<option value="${n}">${esc(gradeLabels[g] || '')} ${n}</option>`).join('') : '<option value="">لا توجد فصول</option>';
     if (secs.map(String).includes(prev)) $('ov-section').value = prev;
   }
+  refreshCount();
+}
+
+function refreshCount() {
   const n = selectedStudents().length;
   $('ov-count').textContent = studentsLoaded ? (n ? `عدد الأوراق: ${n}` : 'لا يوجد طلاب بهذا الاختيار') : '';
 }
@@ -570,6 +575,7 @@ export function initOverlayCard() {
     renderStage();
   });
   $('ov-props').addEventListener('change', (e) => { if (e.target.classList.contains('ov-prop-sel') || e.target.classList.contains('ov-prop-cb')) $('ov-props').dispatchEvent(new Event('input', { bubbles: true })); });
+  if ($('ov-comm-list')) {
   $('ov-comm-list').addEventListener('click', e => {
     const b = e.target.closest('[data-comm]'); if (!b) return;
     const k = b.dataset.comm; pickedComms.has(k) ? pickedComms.delete(k) : pickedComms.add(k);
@@ -587,6 +593,7 @@ export function initOverlayCard() {
     const b = e.target.closest('[data-unstu]'); if (!b) return;
     pickedStus.delete(b.dataset.unstu); refreshScope(); renderStage();
   });
+  }
   ['ov-scope', 'ov-grade', 'ov-section', 'ov-order', 'ov-only-period'].forEach(id => $(id).addEventListener('change', () => { refreshScope(); renderStage(); }));
   $('ov-period').addEventListener('change', onPeriodChange);
   ['ov-subject', 'ov-title', 'ov-year', 'ov-semester', 'ov-custom'].forEach(id => $(id).addEventListener('input', renderStage));
