@@ -1217,6 +1217,8 @@
                           <option value="class" selected>فصل محدد</option>
                           <option value="grade">مرحلة كاملة</option>
                           <option value="school">المدرسة كاملة</option>
+                          <option value="committees">لجان محددة</option>
+                          <option value="students">طالب محدد</option>
                         </select>
                       </label>
                       <label id="ov-grade-wrap" style="font-size:12.5px; font-weight:700; display:block;">المرحلة
@@ -1225,6 +1227,19 @@
                       <label id="ov-section-wrap" style="font-size:12.5px; font-weight:700; display:block;">الفصل
                         <select id="ov-section" style="margin-top:4px;"></select>
                       </label>
+                    </div>
+                    <div id="ov-comm-wrap" class="hidden" style="margin-bottom:8px;">
+                      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; margin-bottom:6px;">اختر اللجان
+                        <span style="display:flex; gap:6px;"><button type="button" class="btn-link" id="ov-comm-all">الكل</button><button type="button" class="btn-link" id="ov-comm-none">إلغاء</button></span>
+                      </div>
+                      <div id="ov-comm-list" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+                    </div>
+                    <div id="ov-stu-wrap" class="hidden" style="margin-bottom:8px;">
+                      <label style="font-size:12.5px; font-weight:700; display:block;">ابحث بالاسم أو رقم الهوية أو رقم الجلوس
+                        <input type="search" id="ov-stu-q" placeholder="اكتب جزءًا من الاسم أو الرقم" autocomplete="off" style="margin-top:4px;" />
+                      </label>
+                      <div id="ov-stu-res" class="qp-pick-res" style="margin-top:6px;"></div>
+                      <div id="ov-stu-picked" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;"></div>
                     </div>
                     <label style="font-size:12.5px; font-weight:700; display:block;">الترتيب
                       <select id="ov-order" style="margin-top:4px;">

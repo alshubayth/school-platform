@@ -33,6 +33,8 @@ const FIELD_DEFS = [
 ];
 const DEF = Object.fromEntries(FIELD_DEFS.map(d => [d.key, d]));
 
+let pickedComms = new Set();   // لجان محددة للطباعة ('S' = الخاصة)
+let pickedStus = new Set();    // طلاب محددون للطباعة
 let layout = null;          // { id, name, page_w, page_h, background, fields:{key:{...}}, offset_x, offset_y }
 let selectedKey = null;
 let students = [], studentsLoaded = false;
@@ -133,6 +135,7 @@ export function setOverlayPeriod(periodId) {
 async function onPeriodChange() {
   const id = $('ov-period').value;
   assignments = new Map();
+  pickedComms = new Set();
   const p = periods.find(x => x.id === id);
   if (p) {
     const { data } = await readScopedBySchool(scoped => {
@@ -151,8 +154,12 @@ async function onPeriodChange() {
 
 function refreshScope() {
   const scope = $('ov-scope').value;
-  $('ov-grade-wrap').classList.toggle('hidden', scope === 'school');
+  $('ov-grade-wrap').classList.toggle('hidden', scope !== 'grade' && scope !== 'class');
   $('ov-section-wrap').classList.toggle('hidden', scope !== 'class');
+  $('ov-comm-wrap').classList.toggle('hidden', scope !== 'committees');
+  $('ov-stu-wrap').classList.toggle('hidden', scope !== 'students');
+  if (scope === 'committees') renderCommList();
+  if (scope === 'students') renderStuPicked();
   if (scope === 'class') {
     const g = $('ov-grade').value, prev = $('ov-section').value;
     const secs = [...new Set(students.filter(s => s.grade_level === g).map(s => s.class_section || 0))].sort((a, b) => a - b);
@@ -163,12 +170,51 @@ function refreshScope() {
   $('ov-count').textContent = studentsLoaded ? (n ? `عدد الأوراق: ${n}` : 'لا يوجد طلاب بهذا الاختيار') : '';
 }
 
+const commKey = a => (a.is_special ? 'S' : String(a.committee_number));
+
+function renderCommList() {
+  const box = $('ov-comm-list');
+  if (!$('ov-period').value || !assignments.size) { box.innerHTML = '<span style="font-size:12px; color:var(--slate);">اختر فترة الاختبار أولًا حتى تظهر اللجان</span>'; return; }
+  const counts = new Map();
+  assignments.forEach(a => { const k = commKey(a); counts.set(k, (counts.get(k) || 0) + 1); });
+  const keys = [...counts.keys()].sort((x, y) => (x === 'S' ? 1e6 : +x) - (y === 'S' ? 1e6 : +y));
+  box.innerHTML = keys.map(k => {
+    const on = pickedComms.has(k);
+    return `<button type="button" data-comm="${k}" title="${counts.get(k)} طالب" style="min-width:44px; padding:6px 10px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer; border:1.5px solid ${on ? 'var(--navy)' : 'var(--line, #d6dbe4)'}; background:${on ? 'var(--navy)' : '#fff'}; color:${on ? '#fff' : 'inherit'};">${k === 'S' ? 'الخاصة' : k}</button>`;
+  }).join('');
+}
+
+function stuLabel(s) {
+  const a = assignments.get(s.id);
+  return `${esc(s.full_name)} <span style="color:var(--slate); font-size:11.5px;">${esc(gradeLabels[s.grade_level] || '')} ${s.class_section || ''}${a ? ' · لجنة ' + (a.is_special ? 'الخاصة' : a.committee_number) + ' · جلوس ' + (a.seat_number || '') : ''}</span>`;
+}
+
+function renderStuPicked() {
+  $('ov-stu-picked').innerHTML = [...pickedStus].map(id => students.find(s => s.id === id)).filter(Boolean)
+    .map(s => `<span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:rgba(36,85,164,.08); font-size:12.5px;">${esc(s.full_name)}<button type="button" data-unstu="${s.id}" style="border:0; background:none; cursor:pointer; color:var(--danger); font-size:14px; line-height:1;" aria-label="إزالة">×</button></span>`).join('');
+}
+
+function searchStudents() {
+  const q = $('ov-stu-q').value.trim();
+  if (q.length < 2) { $('ov-stu-res').innerHTML = ''; return; }
+  const ql = q.toLowerCase();
+  const hits = students.filter(s => {
+    const a = assignments.get(s.id);
+    return String(s.full_name || '').includes(q) || String(s.national_id || '').includes(ql) || (a && String(a.seat_number || '') === q);
+  }).slice(0, 8);
+  $('ov-stu-res').innerHTML = hits.length
+    ? hits.map(s => `<button type="button" data-stu="${s.id}" style="display:block; width:100%; text-align:right; padding:7px 10px; border:0; border-bottom:1px solid var(--line, #eee); background:${pickedStus.has(s.id) ? 'rgba(36,85,164,.08)' : '#fff'}; cursor:pointer; font-size:13px;">${stuLabel(s)}</button>`).join('')
+    : '<div style="padding:8px 10px; font-size:12.5px; color:var(--slate);">لا يوجد طالب بهذا البحث</div>';
+}
+
 function selectedStudents() {
   const scope = $('ov-scope').value, g = $('ov-grade').value;
   let list = students;
   if (scope === 'grade') list = list.filter(s => s.grade_level === g);
   if (scope === 'class') { const sec = parseInt($('ov-section').value, 10); list = list.filter(s => s.grade_level === g && (s.class_section || 0) === sec); }
-  if ($('ov-period').value && $('ov-only-period').checked) list = list.filter(s => assignments.has(s.id));
+  if (scope === 'committees') list = list.filter(s => { const a = assignments.get(s.id); return a && pickedComms.has(commKey(a)); });
+  if (scope === 'students') list = list.filter(s => pickedStus.has(s.id));
+  else if ($('ov-period').value && $('ov-only-period').checked) list = list.filter(s => assignments.has(s.id));
   const byClass = (a, b) => (GRADES.indexOf(a.grade_level) - GRADES.indexOf(b.grade_level)) || ((a.class_section || 0) - (b.class_section || 0)) || String(a.full_name).localeCompare(String(b.full_name), 'ar');
   if ($('ov-order').value === 'committee' && assignments.size) {
     const key = s => { const a = assignments.get(s.id); return a ? [a.is_special ? 1e6 : a.committee_number, a.seat_number || 0] : [2e6, 0]; };
@@ -524,6 +570,23 @@ export function initOverlayCard() {
     renderStage();
   });
   $('ov-props').addEventListener('change', (e) => { if (e.target.classList.contains('ov-prop-sel') || e.target.classList.contains('ov-prop-cb')) $('ov-props').dispatchEvent(new Event('input', { bubbles: true })); });
+  $('ov-comm-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-comm]'); if (!b) return;
+    const k = b.dataset.comm; pickedComms.has(k) ? pickedComms.delete(k) : pickedComms.add(k);
+    refreshScope(); renderStage();
+  });
+  $('ov-comm-all').addEventListener('click', () => { assignments.forEach(a => pickedComms.add(commKey(a))); refreshScope(); renderStage(); });
+  $('ov-comm-none').addEventListener('click', () => { pickedComms.clear(); refreshScope(); renderStage(); });
+  $('ov-stu-q').addEventListener('input', searchStudents);
+  $('ov-stu-res').addEventListener('click', e => {
+    const b = e.target.closest('[data-stu]'); if (!b) return;
+    pickedStus.add(b.dataset.stu); $('ov-stu-q').value = ''; $('ov-stu-res').innerHTML = '';
+    refreshScope(); renderStage(); $('ov-stu-q').focus();
+  });
+  $('ov-stu-picked').addEventListener('click', e => {
+    const b = e.target.closest('[data-unstu]'); if (!b) return;
+    pickedStus.delete(b.dataset.unstu); refreshScope(); renderStage();
+  });
   ['ov-scope', 'ov-grade', 'ov-section', 'ov-order', 'ov-only-period'].forEach(id => $(id).addEventListener('change', () => { refreshScope(); renderStage(); }));
   $('ov-period').addEventListener('change', onPeriodChange);
   ['ov-subject', 'ov-title', 'ov-year', 'ov-semester', 'ov-custom'].forEach(id => $(id).addEventListener('input', renderStage));
