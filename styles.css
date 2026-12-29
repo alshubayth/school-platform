@@ -6540,3 +6540,26 @@ body.xl-lock{ overflow:hidden; }
 .ov-fs button{ width:24px; height:24px; border:0; border-radius:6px; background:#EAF1FC; color:#2455A4; font-weight:800; font-size:15px; line-height:1; cursor:pointer; padding:0; }
 .ov-fs button:hover{ background:#D8E5F8; }
 .ov-fs b{ min-width:30px; text-align:center; font-size:12px; direction:ltr; }
+
+/* رسائل أولياء الأمور في الاختبارات النهائية */
+.em-tpl{ display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
+.em-tpl label{ font-size:12.5px; font-weight:700; display:flex; flex-direction:column; gap:4px; min-width:240px; }
+.em-tpl select{ margin:0; }
+.em-lnk{ background:none; border:0; color:var(--meadow); font:700 13px inherit; font-family:inherit; cursor:pointer; padding:8px 4px; }
+.em-lnk.d{ color:var(--danger); }
+.em-to{ display:flex; flex-direction:column; gap:10px; margin:14px 0; padding:14px; border:1px solid var(--border); border-radius:14px; background:#FAFBFD; }
+.em-to>b{ font-size:14px; }
+.em-to .seg-tabs{ margin:0; align-self:flex-start; }
+.em-comms{ display:flex; flex-wrap:wrap; gap:6px; }
+.em-comms button{ min-width:46px; padding:7px 10px; border-radius:9px; border:1.5px solid var(--border); background:#fff; font:700 13.5px inherit; font-family:inherit; cursor:pointer; }
+.em-comms button.on{ background:#13336A; border-color:#13336A; color:#fff; }
+.em-comms .em-all{ border-style:dashed; color:var(--meadow); }
+.em-picked{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.em-picked span{ display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:rgba(36,85,164,.08); font-size:12.5px; }
+.em-picked button{ border:0; background:none; color:var(--danger); cursor:pointer; font-size:15px; line-height:1; }
+.em-count{ font-size:13.5px; font-weight:700; color:#13336A; }
+.em-preview{ font-size:13.5px; line-height:1.8; background:#fff; border:1px dashed var(--border); border-radius:10px; padding:10px 12px; white-space:pre-wrap; }
+.em-preview small{ display:block; color:var(--slate); font-size:12px; margin-bottom:2px; }
+.em-acts{ display:flex; gap:10px; flex-wrap:wrap; }
+.em-result{ margin-top:10px; font-size:13.5px; font-weight:700; }
+.em-result.ok{ color:#2E9155; } .em-result.err{ color:var(--danger); }

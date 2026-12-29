@@ -260,6 +260,7 @@ function renderSteps() {
 function goStep(n) {
   currentStep = Math.max(1, Math.min(STEP_TITLES.length, n));
   document.querySelectorAll('#exam-period-detail .ex-step').forEach(sec => sec.classList.toggle('hidden', +sec.dataset.step !== currentStep));
+  if (currentStep === 5 && currentPeriodRow) emLoad();
   if (currentStep === 6 && currentPeriodRow) import('./exam-proctors.js?v=' + ASSET_VERSION).then(m => m.renderProctorStep(document.getElementById('exam-proctors'), currentPeriodRow));
   if (currentStep === 7 && currentPeriodRow) import('./exam-proctors.js?v=' + ASSET_VERSION).then(m => m.renderMonitorStep(document.getElementById('exam-monitor'), currentPeriodRow));
   renderSteps();
@@ -1325,64 +1326,153 @@ document.getElementById('exam-labels-etizaz-btn').addEventListener('click', asyn
   }
 });
 
-/* ---------- إعداد رسائل أولياء الأمور ---------- */
+/* ---------- رسائل أولياء الأمور: قوالب، واختيار المستلمين، وإرسال نصي مباشر ---------- */
+const EM = { pid: null, rows: [], scope: 'all', comms: new Set(), stus: new Set(), tpls: [] };
+const emEl = id => document.getElementById(id);
+const emEsc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const emKey = a => a.is_special ? 'S' : String(a.committee_number);
+
+async function emLoad(force = false) {
+  if (!currentPeriodId) return;
+  if (EM.pid !== currentPeriodId || force) {
+    EM.pid = currentPeriodId; EM.rows = []; EM.comms = new Set(); EM.stus = new Set();
+    emEl('em-count').textContent = 'جارٍ تحميل الطلاب...';
+    const pid = currentPeriodId;
+    const [{ data: asg }, { data: st }, { data: locs }] = await Promise.all([
+      readScopedBySchool(sc => { let q = sb.from('exam_committee_assignments').select('student_id, committee_number, seat_number, is_special').eq('period_id', pid); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+      readScopedBySchool(sc => { let q = sb.from('students').select('id, full_name, grade_level, mobile, national_id'); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+      readScopedBySchool(sc => { let q = sb.from('exam_committee_locations').select('committee_number, location').eq('period_id', pid); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; }),
+    ]);
+    if (pid !== currentPeriodId) return;
+    const sm = new Map((st || []).map(x => [x.id, x])), lm = new Map((locs || []).map(l => [l.committee_number, l.location]));
+    EM.rows = (asg || []).map(a => ({ a, s: sm.get(a.student_id), loc: a.is_special ? '' : (lm.get(a.committee_number) || '') })).filter(r => r.s)
+      .sort((x, y) => (x.a.is_special - y.a.is_special) || (x.a.committee_number - y.a.committee_number) || (x.a.seat_number - y.a.seat_number));
+  }
+  await emLoadTpls();
+  emRender();
+}
+async function emLoadTpls() {
+  const { data } = await readScopedBySchool(sc => { let q = sb.from('exam_message_templates').select('id, name, body').order('created_at'); if (sc && currentSchoolId) q = q.eq('school_id', currentSchoolId); return q; });
+  EM.tpls = data || [];
+  const sel = emEl('em-tpl-sel'), cur = sel.value;
+  sel.innerHTML = '<option value="">— اختر قالبًا —</option>' + EM.tpls.map(t => `<option value="${t.id}">${emEsc(t.name)}</option>`).join('');
+  if (EM.tpls.some(t => t.id === cur)) sel.value = cur;
+  emEl('em-tpl-del').classList.toggle('hidden', !sel.value);
+}
+function emSelected() {
+  if (EM.scope === 'committees') return EM.rows.filter(r => EM.comms.has(emKey(r.a)));
+  if (EM.scope === 'students') return EM.rows.filter(r => EM.stus.has(r.s.id));
+  return EM.rows;
+}
+function emBody(r, tpl) {
+  return tpl.replaceAll('#الاسم_الاول', firstNameOf(r.s.full_name))
+    .replaceAll('#اللجنة', r.a.is_special ? 'اللجنة الخاصة' : 'لجنة ' + r.a.committee_number)
+    .replaceAll('#الصف', gradeLabels[r.s.grade_level] || '')
+    .replaceAll('#رقم_الجلوس', String(r.a.seat_number ?? ''))
+    .replaceAll('#المقر', r.loc);
+}
+function emRender() {
+  document.querySelectorAll('#em-scope [data-scope]').forEach(b => b.classList.toggle('active', b.dataset.scope === EM.scope));
+  emEl('em-comms').classList.toggle('hidden', EM.scope !== 'committees');
+  emEl('em-stu').classList.toggle('hidden', EM.scope !== 'students');
+  if (EM.scope === 'committees') {
+    const cnt = new Map(); EM.rows.forEach(r => cnt.set(emKey(r.a), (cnt.get(emKey(r.a)) || 0) + 1));
+    const keys = [...cnt.keys()].sort((x, y) => (x === 'S' ? 1e6 : +x) - (y === 'S' ? 1e6 : +y));
+    emEl('em-comms').innerHTML = keys.map(k => `<button type="button" data-comm="${k}" class="${EM.comms.has(k) ? 'on' : ''}" title="${cnt.get(k)} طالب">${k === 'S' ? 'الخاصة' : k}</button>`).join('')
+      + `<button type="button" class="em-all" data-comm-all="1">${EM.comms.size === keys.length ? 'إلغاء الكل' : 'الكل'}</button>`;
+  }
+  if (EM.scope === 'students') {
+    emEl('em-stu-picked').innerHTML = EM.rows.filter(r => EM.stus.has(r.s.id)).map(r => `<span>${emEsc(r.s.full_name)}<button type="button" data-unstu="${r.s.id}" aria-label="إزالة">×</button></span>`).join('');
+  }
+  const sel = emSelected(), withMob = sel.filter(r => r.s.mobile).length;
+  emEl('em-count').textContent = !EM.rows.length ? 'لا يوجد توزيع مولّد لهذه الفترة بعد'
+    : !sel.length ? (EM.scope === 'committees' ? 'اختر لجنة واحدة على الأقل' : EM.scope === 'students' ? 'ابحث عن الطالب واختره' : '')
+    : `سيُرسل إلى ${withMob} ولي أمر${sel.length - withMob ? ` · ${sel.length - withMob} طالب بلا رقم جوال` : ''}`;
+  const tpl = emEl('exam-message-template').value.trim(), first = sel.find(r => r.s.mobile);
+  emEl('em-preview').classList.toggle('hidden', !(tpl && first));
+  if (tpl && first) emEl('em-preview').innerHTML = `<small>معاينة: رسالة ولي أمر ${emEsc(first.s.full_name)}</small>${emEsc(emBody(first, tpl))}`;
+  emEl('em-send').disabled = !(tpl && withMob);
+}
+function emSearch() {
+  const q = emEl('em-stu-q').value.trim();
+  if (q.length < 2) { emEl('em-stu-res').innerHTML = ''; return; }
+  const hits = EM.rows.filter(r => String(r.s.full_name || '').includes(q) || String(r.s.national_id || '').includes(q) || String(r.a.seat_number) === q).slice(0, 8);
+  emEl('em-stu-res').innerHTML = hits.length ? hits.map(r => `<button type="button" data-stu="${r.s.id}"><b>${emEsc(r.s.full_name)}</b><small>${emEsc(gradeLabels[r.s.grade_level] || '')} · ${r.a.is_special ? 'اللجنة الخاصة' : 'لجنة ' + r.a.committee_number} · جلوس ${r.a.seat_number}${r.s.mobile ? '' : ' · بلا جوال'}</small></button>`).join('')
+    : '<div style="font-size:13px;color:var(--slate);padding:6px">لا يوجد طالب بهذا البحث</div>';
+}
+document.querySelectorAll('#em-scope [data-scope]').forEach(b => b.addEventListener('click', () => { EM.scope = b.dataset.scope; emRender(); }));
+emEl('em-comms').addEventListener('click', e => {
+  const all = e.target.closest('[data-comm-all]');
+  if (all) { const keys = [...new Set(EM.rows.map(r => emKey(r.a)))]; if (EM.comms.size === keys.length) EM.comms.clear(); else keys.forEach(k => EM.comms.add(k)); emRender(); return; }
+  const b = e.target.closest('[data-comm]'); if (!b) return;
+  EM.comms.has(b.dataset.comm) ? EM.comms.delete(b.dataset.comm) : EM.comms.add(b.dataset.comm); emRender();
+});
+emEl('em-stu-q').addEventListener('input', emSearch);
+emEl('em-stu-res').addEventListener('click', e => { const b = e.target.closest('[data-stu]'); if (!b) return; EM.stus.add(b.dataset.stu); emEl('em-stu-q').value = ''; emEl('em-stu-res').innerHTML = ''; emRender(); emEl('em-stu-q').focus(); });
+emEl('em-stu-picked').addEventListener('click', e => { const b = e.target.closest('[data-unstu]'); if (!b) return; EM.stus.delete(b.dataset.unstu); emRender(); });
+emEl('exam-message-template').addEventListener('input', () => emRender());
+emEl('em-tpl-sel').addEventListener('change', () => {
+  const t = EM.tpls.find(x => x.id === emEl('em-tpl-sel').value);
+  if (t) emEl('exam-message-template').value = t.body;
+  emEl('em-tpl-del').classList.toggle('hidden', !t); emRender();
+});
+emEl('em-tpl-save').addEventListener('click', async () => {
+  const body = emEl('exam-message-template').value.trim();
+  if (!body) { alert('اكتب نص الرسالة أولًا'); return; }
+  const cur = EM.tpls.find(x => x.id === emEl('em-tpl-sel').value);
+  const name = prompt('اسم القالب:', cur ? cur.name : ''); if (!name || !name.trim()) return;
+  const same = EM.tpls.find(x => x.name === name.trim());
+  const res = same ? await sb.from('exam_message_templates').update({ body }).eq('id', same.id).select('id').single()
+    : await sb.from('exam_message_templates').insert({ school_id: (currentPeriodRow && currentPeriodRow.school_id) || currentSchoolId, name: name.trim(), body }).select('id').single();
+  if (res.error) { alert('تعذر حفظ القالب: ' + res.error.message); return; }
+  await emLoadTpls(); emEl('em-tpl-sel').value = res.data.id; emEl('em-tpl-del').classList.remove('hidden');
+  emResult('✓ حُفظ القالب «' + name.trim() + '»', true);
+});
+emEl('em-tpl-del').addEventListener('click', async () => {
+  const t = EM.tpls.find(x => x.id === emEl('em-tpl-sel').value); if (!t || !confirm(`حذف القالب «${t.name}»؟`)) return;
+  const { error } = await sb.from('exam_message_templates').delete().eq('id', t.id);
+  if (error) { alert('تعذر الحذف: ' + error.message); return; }
+  emEl('em-tpl-sel').value = ''; await emLoadTpls();
+});
+function emResult(msg, ok) { const el = emEl('em-result'); el.textContent = msg; el.className = 'em-result ' + (ok ? 'ok' : 'err'); }
+const emWait = ms => new Promise(r => setTimeout(r, ms));
+async function emEnsureSender() {
+  const sch = { p_school: currentSchoolId || null };
+  const { data: q } = await sb.rpc('sms_status_request', sch);
+  if (!q || q.configured === false || q.error) return;
+  for (let i = 0; i < 6; i++) { await emWait(1500); const { data: r } = await sb.rpc('sms_status_result', { p_senders_req: q.senders_req, p_balance_req: q.balance_req }); if (r && !r.pending) return; }
+}
+emEl('em-send').addEventListener('click', async () => {
+  const tpl = emEl('exam-message-template').value.trim();
+  const list = emSelected().filter(r => r.s.mobile);
+  if (!tpl || !list.length) return;
+  if (!confirm(`إرسال ${list.length} رسالة نصية لأولياء الأمور الآن؟`)) return;
+  const btn = emEl('em-send'); btn.disabled = true; btn.textContent = 'جارٍ الإرسال...'; emResult('', true);
+  try {
+    const args = { p_period: currentPeriodId, p_rows: list.map(r => ({ student_id: r.s.id, body: emBody(r, tpl) })), p_school: currentSchoolId || null };
+    let { data, error } = await sb.rpc('exam_sms_send', args);
+    if (!error && data && /المرسل/.test(data.error || '')) { await emEnsureSender(); ({ data, error } = await sb.rpc('exam_sms_send', args)); }
+    if (error) throw error;
+    if (data.configured === false) { emResult('خدمة الرسائل غير مربوطة بعد', false); return; }
+    if (data.error) { emResult('تعذر الإرسال: ' + data.error, false); return; }
+    let res = {};
+    for (let i = 0; i < 6; i++) { await emWait(2000); const { data: d } = await sb.rpc('exam_sms_sync', { p_batch: data.batch }); res = d || {}; if (!res.waiting) break; }
+    const f = res.failed || 0;
+    emResult(`✓ أُرسلت ${res.sent || 0} رسالة${f ? ` · تعذر إرسال ${f}${(res.errors || []).length ? ' (' + res.errors.join('، ') + ')' : ''}` : ''}${res.waiting ? ` · ${res.waiting} جارٍ إرسالها` : ''}`, !f);
+  } catch (e) { emResult('تعذر الإرسال: ' + (e.message || e), false); }
+  finally { btn.disabled = false; btn.textContent = 'إرسال الرسائل'; }
+});
+
 document.getElementById('exam-messages-export-btn').addEventListener('click', async () => {
   const errEl = document.getElementById('exam-messages-error');
   errEl.style.display = 'none';
-  if (!currentPeriodId) return;
-
-  const template = document.getElementById('exam-message-template').value;
+  const template = emEl('exam-message-template').value;
   if (!template.trim()) { errEl.textContent = 'اكتب نص الرسالة أولًا'; errEl.style.display = 'block'; return; }
-
-  const { data: assignments } = await readScopedBySchool(scoped => {
-    let q = sb.from('exam_committee_assignments')
-      .select('student_id, committee_number, seat_number, is_special').eq('period_id', currentPeriodId);
-    if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
-    return q;
-  });
-
-  if (!assignments || assignments.length === 0) { errEl.textContent = 'لا يوجد توزيع مولّد لهذه الفترة بعد'; errEl.style.display = 'block'; return; }
-
-  const [{ data: students }, { data: locations }] = await Promise.all([
-    readScopedBySchool(scoped => {
-      let q = sb.from('students').select('id, full_name, grade_level, mobile');
-      if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
-      return q;
-    }),
-    readScopedBySchool(scoped => {
-      let q = sb.from('exam_committee_locations').select('committee_number, location').eq('period_id', currentPeriodId);
-      if (scoped && currentSchoolId) q = q.eq('school_id', currentSchoolId);
-      return q;
-    }),
-  ]);
-
-  const studentMap = {};
-  (students || []).forEach(s => { studentMap[s.id] = s; });
-  const locationMap = {};
-  (locations || []).forEach(l => { locationMap[l.committee_number] = l.location; });
-
-  const rows = [];
-  assignments.forEach(a => {
-    const s = studentMap[a.student_id];
-    if (!s || !s.mobile) return;
-    const first = firstNameOf(s.full_name);
-    const committeeLabel = a.is_special ? 'اللجنة الخاصة' : ('لجنة ' + a.committee_number);
-    const location = a.is_special ? '' : (locationMap[a.committee_number] || '');
-    const msg = template
-      .replaceAll('#الاسم_الاول', first)
-      .replaceAll('#اللجنة', committeeLabel)
-      .replaceAll('#الصف', gradeLabels[s.grade_level] || '')
-      .replaceAll('#رقم_الجلوس', String(a.seat_number))
-      .replaceAll('#المقر', location);
-    rows.push([s.mobile, msg]);
-  });
-
-  if (rows.length === 0) { errEl.textContent = 'لا يوجد طلاب لديهم رقم جوال مسجّل بهذه الفترة'; errEl.style.display = 'block'; return; }
-
+  const rows = emSelected().filter(r => r.s.mobile).map(r => [r.s.mobile, emBody(r, template)]);
+  if (!rows.length) { errEl.textContent = 'لا يوجد مستلمون لديهم رقم جوال بهذا الاختيار'; errEl.style.display = 'block'; return; }
   await loadXLSX();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'الرسائل');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'الرسائل');
   XLSX.writeFile(wb, 'رسائل_اولياء_الامور.xlsx');
 });
 document.getElementById('back-to-tiles-9').addEventListener('click', backToTiles);

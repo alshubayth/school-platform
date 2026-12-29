@@ -1281,10 +1281,17 @@
         </section>
 
         <section class="ex-step" data-step="5">
-          <div class="ex-step-head"><h4>رسائل أولياء الأمور</h4><p>اكتب نص الرسالة مرة واحدة، فتُعبَّأ لكل طالب بلجنته ورقم جلوسه، ثم صدّرها ملف إكسل للإرسال.</p></div>
+          <div class="ex-step-head"><h4>رسائل أولياء الأمور</h4><p>اكتب نص الرسالة مرة واحدة، فتُعبَّأ لكل طالب بلجنته ورقم جلوسه، وتُرسل رسالة نصية مباشرة من مُدار.</p></div>
           <div class="form-card">
             <span id="exam-messages-toggle" hidden></span><span id="exam-messages-chevron" hidden></span>
             <div id="exam-messages-body">
+            <div class="em-tpl">
+              <label>القوالب المحفوظة
+                <select id="em-tpl-sel"><option value="">— اختر قالبًا —</option></select>
+              </label>
+              <button type="button" class="em-lnk" id="em-tpl-save">حفظ النص قالبًا</button>
+              <button type="button" class="em-lnk d hidden" id="em-tpl-del">حذف القالب</button>
+            </div>
             <p style="font-size:12.5px; color:var(--slate); margin:0 0 8px;">اسحب أي متغير للصندوق (أو اضغط عليه) وبينحط بمكان المؤشر، وبيتم استبداله تلقائيًا لكل طالب:</p>
             <div id="exam-var-chips" style="display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px;">
               <span class="exam-var-chip" draggable="true" data-var="#الاسم_الاول">#الاسم_الاول</span>
@@ -1294,7 +1301,27 @@
               <span class="exam-var-chip" draggable="true" data-var="#المقر">#المقر</span>
             </div>
             <textarea id="exam-message-template" rows="5" placeholder="مثال: عزيزي ولي أمر الطالب #الاسم_الاول، لجنة اختبار ابنكم هي #اللجنة بمقر #المقر، رقم الجلوس #رقم_الجلوس، الصف #الصف."></textarea>
-            <button class="btn-primary" id="exam-messages-export-btn" style="width:auto; padding:11px 20px;">تصدير الرسائل (إكسل)</button>
+            <div class="em-to">
+              <b>المستلمون</b>
+              <div class="seg-tabs" id="em-scope" role="tablist">
+                <button type="button" class="active" data-scope="all">كل الطلاب</button>
+                <button type="button" data-scope="committees">لجان محددة</button>
+                <button type="button" data-scope="students">طالب محدد</button>
+              </div>
+              <div id="em-comms" class="em-comms hidden"></div>
+              <div id="em-stu" class="hidden">
+                <input type="search" id="em-stu-q" placeholder="ابحث بالاسم أو رقم الهوية أو رقم الجلوس" autocomplete="off" />
+                <div id="em-stu-res" class="qp-pick-res"></div>
+                <div id="em-stu-picked" class="em-picked"></div>
+              </div>
+              <div id="em-count" class="em-count"></div>
+              <div id="em-preview" class="em-preview hidden"></div>
+            </div>
+            <div class="em-acts">
+              <button class="btn-primary" id="em-send" style="width:auto; padding:11px 22px;">إرسال الرسائل</button>
+              <button class="btn-secondary" id="exam-messages-export-btn" style="width:auto; padding:11px 18px;">تصدير إكسل</button>
+            </div>
+            <div id="em-result" class="em-result"></div>
             <div class="error-msg" id="exam-messages-error"></div>
             </div>
           </div>
