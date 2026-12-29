@@ -20,6 +20,7 @@ function insertAtCursor(textarea, text) {
   const newPos = start + text.length;
   textarea.focus();
   textarea.setSelectionRange(newPos, newPos);
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 document.querySelectorAll('.exam-var-chip').forEach(chip => {
@@ -1392,6 +1393,8 @@ function emRender() {
   emEl('em-preview').classList.toggle('hidden', !(tpl && first));
   if (tpl && first) emEl('em-preview').innerHTML = `<small>معاينة: رسالة ولي أمر ${emEsc(first.s.full_name)}</small>${emEsc(emBody(first, tpl))}`;
   emEl('em-send').disabled = !(tpl && withMob);
+  emEl('em-prev-all').disabled = !(tpl && withMob);
+  if (!emEl('em-list').classList.contains('hidden')) emShowList();
 }
 function emSearch() {
   const q = emEl('em-stu-q').value.trim();
@@ -1442,6 +1445,18 @@ async function emEnsureSender() {
   if (!q || q.configured === false || q.error) return;
   for (let i = 0; i < 6; i++) { await emWait(1500); const { data: r } = await sb.rpc('sms_status_result', { p_senders_req: q.senders_req, p_balance_req: q.balance_req }); if (r && !r.pending) return; }
 }
+function emShowList() {
+  const tpl = emEl('exam-message-template').value.trim();
+  const sel = emSelected(), box = emEl('em-list');
+  if (!tpl || !sel.length) { box.classList.add('hidden'); return; }
+  const fmtMob = m => String(m || '').replace(/\D/g, '');
+  box.innerHTML = `<div class="em-list-h"><b>معاينة الرسائل (${sel.length})</b><button type="button" class="em-lnk" id="em-list-x">إغلاق</button></div>
+    <div class="em-list-b">${sel.map(r => `<div class="em-it${r.s.mobile ? '' : ' no'}"><div class="em-it-h"><b>${emEsc(r.s.full_name)}</b><span>${r.a.is_special ? 'الخاصة' : 'لجنة ' + r.a.committee_number} · جلوس ${r.a.seat_number} · <span dir="ltr">${r.s.mobile ? emEsc(fmtMob(r.s.mobile)) : 'بلا جوال — لن تُرسل'}</span></span></div><p>${emEsc(emBody(r, tpl))}</p></div>`).join('')}</div>`;
+  box.classList.remove('hidden');
+  emEl('em-list-x').onclick = () => box.classList.add('hidden');
+}
+emEl('em-prev-all').addEventListener('click', () => { emShowList(); emEl('em-list').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+
 emEl('em-send').addEventListener('click', async () => {
   const tpl = emEl('exam-message-template').value.trim();
   const list = emSelected().filter(r => r.s.mobile);
