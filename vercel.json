@@ -31,6 +31,10 @@
     {
       "source": "/lajna",
       "destination": "/exam-live.html"
+    },
+    {
+      "source": "/control",
+      "destination": "/control.html"
     }
   ],
   "headers": [

@@ -211,8 +211,9 @@ export async function loadExamSetupModule(sub = null) {
   const root = $('xs-root');
   root.innerHTML = '<div class="xs-loading">جارٍ التحميل...</div>';
   await Promise.all([loadPeriods(), loadStaff()]);
-  const p = sub && X.periods.find(x => String(x.id) === String(sub));
-  if (p) openPeriod(p); else drawList();
+  const [pid, stp] = String(sub || '').split(':');
+  const p = pid && X.periods.find(x => String(x.id) === pid);
+  if (p) openPeriod(p, +stp >= 1 && +stp <= 6 ? +stp : null); else drawList();
 }
 
 async function loadPeriods() {
