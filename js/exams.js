@@ -904,7 +904,8 @@ async function printProctorSignSheets(win) {
   if (!ses || !ses.length) { win.close(); alert('لا توجد جلسات اختبار في هذه الفترة'); return; }
   const num = t => { const m = String(t || '').match(/\d+/g); return m ? m.map(Number) : []; };
   const sups = (tm || []).map(t => { const n = num(t.scope); return { name: (t.profiles && t.profiles.full_name) || '', a: n[0] ?? null, b: n.length > 1 ? n[n.length - 1] : (n[0] ?? null), role: t.role || '', so: t.sort_order || 0 }; })
-    .sort((x, y) => (x.a == null) - (y.a == null) || (x.a || 0) - (y.a || 0) || x.so - y.so);
+    .filter(x => x.a != null).sort((x, y) => (x.a || 0) - (y.a || 0) || x.so - y.so);
+  const chair = (currentPeriodRow && currentPeriodRow.setup && currentPeriodRow.setup.chair) || (schoolBrand && schoolBrand.principal) || '';
   const supTxt = s => s.a == null ? 'جميع اللجان' + (s.role ? ` (${s.role})` : '') : s.a === s.b ? `اللجنة ${s.a}` : `من ${s.a} إلى ${s.b}`;
   const hj = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
   const slotN = ['الأولى', 'الثانية', 'الثالثة'];
@@ -923,10 +924,11 @@ async function printProctorSignSheets(win) {
         <thead><tr><th>م</th><th>اسم الملاحظ</th><th>اللجنة</th><th>وقت الحضور</th><th>التوقيع</th></tr></thead><tbody>${rows || '<tr><td colspan="5">لم يُوزَّع الملاحظون على هذه الجلسة</td></tr>'}</tbody></table>
       ${sups.length ? `<h3>مراقبو اللجان</h3><table><colgroup><col style="width:6%"><col style="width:40%"><col style="width:12%"><col style="width:16%"><col style="width:26%"></colgroup>
         <thead><tr><th>م</th><th>اسم المراقب</th><th>اللجان</th><th>وقت الحضور</th><th>التوقيع</th></tr></thead><tbody>${srows}</tbody></table>` : ''}
+      <div class="sg-mgr"><b>مدير المدرسة ورئيس لجان الاختبارات</b><span>الاسم: ${escHtml(chair)}</span><span>التوقيع: ............................</span></div>
     </div>`;
   }).join('');
   const css = `<style>.sgn td{ height:21px; font-size:13px; } .sgn .print-logo{ width:170px !important; } .sgn th{ font-size:13.5px; } .sgn .sub{ text-align:center; margin:0 0 4px; font-size:13px; font-weight:bold; } .sgn h3{ margin:12px 0 0; font-size:15px; }
-    .sgn td:nth-child(3){ white-space:nowrap; }</style>`;
+    .sgn td:nth-child(3){ white-space:nowrap; } .sgn .sg-mgr{ display:flex; flex-direction:column; gap:6px; width:260px; margin:16px auto 0 0; text-align:center; font-size:13px; } .sgn .sg-mgr b{ font-size:14px; }</style>`;
   openPrintWindow(win, 'كشف توقيع حضور الملاحظين', css + pages);
 }
 
