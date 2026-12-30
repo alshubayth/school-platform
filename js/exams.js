@@ -925,7 +925,7 @@ async function printProctorSignSheets(win) {
         <thead><tr><th>م</th><th>اسم المراقب</th><th>اللجان</th><th>وقت الحضور</th><th>التوقيع</th></tr></thead><tbody>${srows}</tbody></table>` : ''}
     </div>`;
   }).join('');
-  const css = `<style>.sgn td{ height:25px; font-size:13px; } .sgn th{ font-size:13.5px; } .sgn .sub{ text-align:center; margin:0 0 4px; font-size:13px; font-weight:bold; } .sgn h3{ margin:12px 0 0; font-size:15px; }
+  const css = `<style>.sgn td{ height:21px; font-size:13px; } .sgn .print-logo{ width:170px !important; } .sgn th{ font-size:13.5px; } .sgn .sub{ text-align:center; margin:0 0 4px; font-size:13px; font-weight:bold; } .sgn h3{ margin:12px 0 0; font-size:15px; }
     .sgn td:nth-child(3){ white-space:nowrap; }</style>`;
   openPrintWindow(win, 'كشف توقيع حضور الملاحظين', css + pages);
 }
