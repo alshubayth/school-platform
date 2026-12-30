@@ -162,6 +162,20 @@ button:disabled{opacity:.55;cursor:default}
 .dlg .bd{padding:18px 22px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .dlg footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.fk{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.fk button{min-height:64px;border-radius:14px;border:1.5px solid var(--border);background:#fff;padding:10px 12px;text-align:right;font-size:15px;font-weight:700;color:var(--navy);display:flex;flex-direction:column;gap:3px}
+.fk button small{font-size:12px;font-weight:500;color:var(--slate)} .fk button.rec{border-inline-start:4px solid var(--red)} .fk button.pl{border-inline-start:4px solid var(--orange)}
+.fh{font-size:13px;font-weight:700;color:var(--slate);margin-top:4px}
+.flog{display:flex;flex-direction:column;gap:6px}
+.flog .it{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--soft)}
+.flog .it div{flex:1;min-width:0} .flog .it b{display:block;font-size:14.5px;color:var(--navy)} .flog .it span{font-size:12.5px;color:var(--slate)}
+.ff label{font-weight:700;font-size:14px;color:var(--navy);display:block;margin-bottom:4px}
+.ff input,.ff textarea,.ff select{width:100%;border-radius:10px;border:1px solid var(--border);background:var(--sand);padding:9px 12px;font:15px 'IBM Plex Sans Arabic';color:var(--ink)}
+.ff textarea{min-height:70px;resize:vertical} .ff .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px} .chips button{border-radius:999px;border:1.5px solid var(--border);background:#fff;padding:6px 12px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.chips button.on{border-color:var(--blue);background:var(--blue-l);color:var(--blue)}
+.fsr{width:100%;border-radius:10px;border:1px solid var(--border);background:var(--sand);padding:9px 12px;font:15px 'IBM Plex Sans Arabic'}
+.stu-sel{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--blue-l);border-radius:12px;padding:10px 14px} .stu-sel b{color:var(--navy)}
 .pick button{min-height:58px;border-radius:12px;border:1.5px solid var(--border);background:#fff;padding:8px 10px;text-align:right;font-size:14.5px;font-weight:600;color:var(--ink);display:flex;flex-direction:column;gap:2px}
 .pick button small{font-size:12px;color:var(--slate);font-weight:500}
 .pick button.on{border-color:var(--blue);background:var(--blue-l)}
@@ -580,7 +594,8 @@ function supervisorHtml() {
           <p>يشمل الحضور والغياب لكل لجنة، والتأخر والخروج المبكر، واستلام أوراق الإجابة وعددها، والطلبات وحالات الخروج ومدتها، والملاحظات.</p>
           ${S.report && S.report.sent_at ? `<span class="chip c-green" style="font-size:14px;padding:6px 12px;align-self:flex-start">أُرسل التقرير ${esc(fmtT(S.report.sent_at))}</span>` : ''}
           <button type="button" class="btn" id="b-send" style="margin-top:auto">${S.report && S.report.sent_at ? 'إعادة إرسال التقرير' : 'إصدار التقرير وإرساله للكنترول'}</button>
-          <button type="button" class="btn ghost sm" id="b-print">طباعة التقرير</button></div>
+          <button type="button" class="btn ghost sm" id="b-print">طباعة التقرير</button>
+          <button type="button" class="btn ghost sm" id="b-forms">المحاضر والتعهدات${S.formsCount ? ` (${S.formsCount})` : ''}</button></div>
       </section>
     </div>
     <aside class="alerts card"><div class="sec-h"><h2>تنبيهات اللجان</h2><small>الأحدث أولًا</small></div>
@@ -617,6 +632,7 @@ function bindSupervisor() {
     });
   };
   $('b-print').onclick = printReport;
+  $('b-forms').onclick = () => formsHome();
 }
 async function saveNotes() {
   noteTimer = null;
@@ -670,6 +686,83 @@ function printReport() {
   <div class="sg"><div>مراقب اللجان<br>${esc(S.me)}<br><br>التوقيع: ..................</div><div>مدير المدرسة ورئيس لجان الاختبارات<br>${esc(ss.chair || '')}<br><br>التوقيع: ..................</div></div>
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
   w.document.close();
+}
+
+
+/* ---------- المحاضر والتعهدات (مراقب اللجان) ---------- */
+let FD = null;
+const loadFD = () => FD || (FD = import('/js/exam-form-docs.js?v=2026-12-30e'));
+async function formsCtx() { return rpc('exam_live_forms_ctx', { p_token: token }); }
+async function formsHome() {
+  const [M, C] = await Promise.all([loadFD(), formsCtx()]).catch(e => { toast('تعذّر التحميل: ' + e.message, 4000); return []; });
+  if (!M) return;
+  S.formsCount = (C.forms || []).length;
+  const K = M.FORM_KINDS, kinds = M.COMMITTEE_KINDS;
+  const btn = k => `<button type="button" data-fk="${k}" class="${K[k].g === 'record' ? 'rec' : 'pl'}">${esc(K[k].s || K[k].t)}<small>${K[k].g === 'record' ? 'محضر' : 'تعهد يوقّعه الطالب'}</small></button>`;
+  const log = (C.forms || []).map(f => `<div class="it"><div><b>${esc((K[f.kind] || {}).s || (K[f.kind] || {}).t)}</b><span>${esc(f.student ? f.student.name : '')} · ${f.special ? 'الخاصة' : 'لجنة ' + esc(f.committee)} · ${esc(fmtT(f.created_at))}</span></div>
+    <button type="button" class="btn ghost sm" data-fe="${f.id}">تعديل</button><button type="button" class="btn sm" data-fp="${f.id}">طباعة</button></div>`).join('');
+  const d = dialog('المحاضر والتعهدات', `<div class="fh">المحاضر</div><div class="fk">${kinds.filter(k => K[k].g === 'record').map(btn).join('')}</div>
+    <div class="fh">التعهدات</div><div class="fk">${kinds.filter(k => K[k].g === 'pledge').map(btn).join('')}</div>
+    <div class="fh">النماذج المسجّلة في هذه الجلسة (${(C.forms || []).length})</div><div class="flog">${log || '<div class="empty">لم يُسجَّل أي نموذج بعد</div>'}</div>`,
+    (C.forms || []).length ? '<button type="button" class="btn ghost" id="f-all">طباعة الكل</button>' : '');
+  d.qa('[data-fk]').forEach(b => b.onclick = () => { d.close(); formEdit(M, C, b.dataset.fk, null); });
+  d.qa('[data-fp]').forEach(b => b.onclick = () => M.printForms([(C.forms || []).find(f => f.id === b.dataset.fp)]));
+  d.qa('[data-fe]').forEach(b => b.onclick = () => { const f = C.forms.find(x => x.id === b.dataset.fe); d.close(); formEdit(M, C, f.kind, f); });
+  const all = d.q('#f-all'); if (all) all.onclick = () => M.printForms(C.forms.slice().reverse());
+  const fb = $('b-forms'); if (fb) fb.textContent = 'المحاضر والتعهدات' + (S.formsCount ? ` (${S.formsCount})` : '');
+}
+function formEdit(M, C, kind, f) {
+  const K = M.FORM_KINDS[kind], data = Object.assign({}, f ? f.data : {});
+  let stu = f ? (C.students || []).find(s => s.id === f.student_id) || { id: f.student_id, name: f.student && f.student.name } : null;
+  const pri = { absence: 'absent', late_pledge: 'late' }[kind];
+  const studs = (C.students || []).slice().sort((a, b) => (pri ? (b.status === pri) - (a.status === pri) : 0));
+  const chips = (key, list, multi) => `<div class="chips" data-ch="${key}">${list.map(x => `<button type="button" data-v="${esc(x)}" class="${(multi ? (data[key] || []).includes(x) : data[key] === x) ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>`;
+  const now = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Riyadh' });
+  let fields = '';
+  if (kind === 'absence') fields = `<div><label>الإجراءات المتخذة</label>${chips('actions', M.ABSENCE_ACTIONS, true)}</div><div><label for="f-note">ملاحظة (اختياري)</label><input id="f-note" value="${esc(data.note || '')}" placeholder="مثل: تعذّر التواصل مع ولي الأمر"></div>`;
+  if (kind === 'cheating') fields = `<div class="row"><div><label for="f-time">وقت الضبط</label><input id="f-time" type="time" value="${esc(data.time || now)}"></div><div></div></div>
+    <div><label>وسيلة الغش</label>${chips('method', M.CHEAT_METHODS, false)}</div>
+    <div><label for="f-det">وصف الواقعة والمضبوطات</label><textarea id="f-det">${esc(data.details || '')}</textarea></div>
+    <div><label>الإجراءات المتخذة</label>${chips('actions', M.CHEAT_ACTIONS, true)}</div>`;
+  if (kind === 'scribe') fields = `<div><label>سبب الكتابة عنه</label>${chips('reason', M.SCRIBE_REASONS, false)}</div>
+    <div><label for="f-det">توضيح (اختياري)</label><input id="f-det" value="${esc(data.details || '')}"></div>
+    <div><label for="f-scr">اسم الكاتب</label><input id="f-scr" value="${esc(data.scribe || '')}" placeholder="يُترك فارغًا ليُكتب اسم ملاحظ اللجنة"></div>`;
+  if (kind === 'late_pledge') fields = `<div class="row"><div><label for="f-arr">وقت الحضور</label><input id="f-arr" type="time" value="${esc(data.arrived || now)}"></div><div><label for="f-min">مدة التأخر (دقيقة)</label><input id="f-min" type="number" min="0" value="${esc(data.minutes || '')}"></div></div>`;
+  if (kind === 'tamper_pledge' || kind === 'conduct_pledge') fields = `<div><label for="f-det">ما حدث (اختياري)</label><textarea id="f-det">${esc(data.details || '')}</textarea></div>`;
+  const d = dialog(K.t, `<div id="f-stu"></div><div class="ff" style="display:flex;flex-direction:column;gap:12px">${fields}</div>`,
+    `<button type="button" class="btn green" id="f-save">حفظ وطباعة</button><button type="button" class="btn ghost" id="f-only">حفظ فقط</button><button type="button" class="btn ghost" id="f-back">رجوع</button>`);
+  const drawStu = () => {
+    const box = d.q('#f-stu');
+    if (stu) { box.innerHTML = `<div class="stu-sel"><div><b>${esc(stu.name)}</b><div style="font-size:13px;color:var(--slate)">${stu.seat ? 'جلوس ' + esc(stu.seat) + ' · ' : ''}${stu.committee != null ? (stu.special ? 'الخاصة' : 'لجنة ' + esc(stu.committee)) : ''} ${stu.status && stu.status !== 'present' ? '· ' + esc((ST[stu.status] || [''])[0]) : ''}</div></div>${f ? '' : '<button type="button" class="btn ghost sm" id="f-chg">تغيير</button>'}</div>`;
+      const c = box.querySelector('#f-chg'); if (c) c.onclick = () => { stu = null; drawStu(); }; return; }
+    box.innerHTML = `<input class="fsr" id="f-q" placeholder="ابحث باسم الطالب أو رقم الجلوس أو رقم اللجنة"><div id="f-list" style="margin-top:8px"></div>`;
+    const q = box.querySelector('#f-q'), list = box.querySelector('#f-list');
+    const draw = () => { const v = q.value.trim(); const r = studs.filter(s => !v || s.name.includes(v) || String(s.seat) === v || String(s.committee) === v).slice(0, 30);
+      list.innerHTML = `<div class="pick">${r.map(s => `<button type="button" data-p="${s.id}"><span>${esc(s.name)}</span><small>جلوس ${esc(s.seat)} · ${s.special ? 'الخاصة' : 'لجنة ' + esc(s.committee)} · ${esc(GS[s.grade] || '')}${s.status !== 'present' ? ' · ' + esc((ST[s.status] || [''])[0]) : ''}</small></button>`).join('') || '<div class="empty">لا يوجد طالب مطابق</div>'}</div>`;
+      list.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { stu = studs.find(s => s.id === b.dataset.p); drawStu(); }); };
+    q.oninput = draw; draw(); setTimeout(() => q.focus(), 50);
+  };
+  drawStu();
+  d.qa('[data-ch]').forEach(g => { const key = g.dataset.ch, multi = key === 'actions';
+    g.querySelectorAll('button').forEach(b => b.onclick = () => {
+      if (multi) { b.classList.toggle('on'); data[key] = [...g.querySelectorAll('.on')].map(x => x.dataset.v); }
+      else { g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); data[key] = b.dataset.v; } }); });
+  d.q('#f-back').onclick = () => { d.close(); formsHome(); };
+  const val = id => { const e = d.q('#' + id); return e ? e.value.trim() : undefined; };
+  const save = async print => {
+    if (!stu) { toast('اختر الطالب أولًا'); return; }
+    if (kind === 'cheating' && !data.method) { toast('اختر وسيلة الغش'); return; }
+    if (kind === 'scribe' && !data.reason) { toast('اختر سبب الكتابة عن الطالب'); return; }
+    const map = { 'f-note': 'note', 'f-time': 'time', 'f-det': 'details', 'f-scr': 'scribe', 'f-arr': 'arrived', 'f-min': 'minutes' };
+    Object.entries(map).forEach(([id, k]) => { const v = val(id); if (v !== undefined) data[k] = v; });
+    const bs = d.qa('footer button'); bs.forEach(b => b.disabled = true);
+    const w = print ? window.open('', '_blank') : null;
+    try {
+      const r = await rpc('exam_live_form_save', { p_token: token, p_kind: kind, p_student: stu.id, p_data: data, p_id: f ? f.id : null });
+      d.close(); toast('حُفظ ' + (K.s || K.t)); if (w) { w.document.write(M.formsDocument([r], { origin: location.origin })); w.document.close(); } formsHome();
+    } catch (e) { if (w) w.close(); toast('تعذّر الحفظ: ' + e.message, 4500); bs.forEach(b => b.disabled = false); }
+  };
+  d.q('#f-save').onclick = () => save(true); d.q('#f-only').onclick = () => save(false);
 }
 
 /* ---------- البداية ---------- */

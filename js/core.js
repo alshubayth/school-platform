@@ -28,6 +28,7 @@ export let hasAccAssignment = false;
 export function setOpPlanMember(v) { isOpPlanMember = v; }
 // هل عند المعلم أي مهمة فعلية في متابعة الاختبارات (مسؤول مادة، أو ضمن فريق كنترول/تدقيق) بأي فترة اختبار؟
 export let hasExamAssignment = false;
+export let hasKontrolTeam = false;
 // صلاحية قسم "ميزانية المدرسة": null (بدون صلاحية) | 'full' | 'request_only' — مستقلة عن دور المستخدم العام
 export let myBudgetAccess = null;
 export function setMyBudgetAccess(v) { myBudgetAccess = v; }
@@ -121,7 +122,7 @@ export const tiles = [
   { key: 'portal', icon: icons.portal, title: 'بوابة الموظفين',      desc: 'بيانات وملفات الموظفين',       roles: ['admin','deputy'], color: 'diamond-purple', group: 'teachers' },
   { key: 'perms',  icon: icons.perms,  title: 'إدارة الصلاحيات',     desc: 'إضافة مستخدمين وأدوار',        roles: ['admin'], color: 'diamond-navy', group: 'admin' },
   { key: 'duty',   icon: icons.duty,   title: 'المناوبات',   desc: 'توزيع المناوبات الأسبوعي والحضور',      roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'teachers' },
-  { key: 'final-hub', icon: icons.exams, title: 'لوحة الاختبارات النهائية', desc: 'حالة اليوم وروابط شاشات اللجان والمراقبين والكنترول، وإدارة الفترة والنماذج', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
+  { key: 'final-hub', icon: icons.exams, title: 'لوحة الاختبارات النهائية', desc: 'حالة اليوم وروابط شاشات اللجان والمراقبين والكنترول، وإدارة الفترة والنماذج', inGroup: 'exams', roles: ['admin','deputy','teacher'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exam-forms', icon: icons.exams, title: 'المحاضر والتعهدات', desc: 'تعهدات تصوير الأسئلة ومحاضر الاختبارات وحفظها وطباعتها وتوقيعها إلكترونيًا', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exam-setup', icon: icons.exams, title: 'إعداد فترة الاختبارات', desc: 'التاريخ واليوم الاختباري ولجان العمل والمهام والمناوبات ونشرة الاختبارات', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-navy', group: 'students', mod: 'exams' },
   { key: 'exams',  icon: icons.exams,  title: 'اللجان وتسكين الطلاب', desc: 'الاختبارات النهائية: تسكين الطلاب والتوزيع على اللجان', inGroup: 'exams', roles: ['admin','deputy'], color: 'diamond-purple', group: 'students' },
@@ -302,7 +303,7 @@ export let isOwnerAccount = false;
  * قبل الدخول ما نعرف المدرسة، فنعرض اسم المنصة نفسها. */
 export const PLATFORM_NAME = 'مُدار';
 // رقم إصدار للملفات اللي تنحمّل لاحقًا - غيّره مع كل تحديث عشان المتصفح ما يستخدم نسخة قديمة
-export const ASSET_VERSION = '2026-12-30d';
+export const ASSET_VERSION = '2026-12-30e';
 // ملف التنسيق يُحمَّل بإصدار الأصول حتى لا يبقى المتصفح (خاصة سفاري في الجوال) على نسخة قديمة منه
 try { const l = document.querySelector('link[rel="stylesheet"][href^="styles.css"]'); if (l && !l.getAttribute('href').includes('v=' + ASSET_VERSION)) l.setAttribute('href', 'styles.css?v=' + ASSET_VERSION); } catch (e) {}
 
@@ -563,7 +564,7 @@ export async function loadProfileAndShowDashboard(userId) {
     isTeacher ? safe(sb.from('operational_plan_members').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('acc_has_assignment')) : null,
     isTeacher ? safe(sb.from('exam_subject_assignments').select('id').eq('responsible_teacher_id', userId).limit(1)) : null,
-    isTeacher ? safe(sb.from('exam_period_teams').select('member_id').eq('member_id', userId).in('team_type', ['kontrol', 'tadqeeq']).limit(1)) : null,
+    isTeacher ? safe(sb.from('exam_period_teams').select('team_type').eq('member_id', userId).in('team_type', ['kontrol', 'tadqeeq']).limit(20)) : null,
     isTeacher ? safe(sb.from('weekly_tracking_permissions').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.from('consent_managers').select('id').eq('profile_id', userId).maybeSingle()) : null,
     isTeacher ? safe(sb.rpc('att_follow_level', { p_school: currentSchoolId })) : null,
@@ -574,6 +575,7 @@ export async function loadProfileAndShowDashboard(userId) {
     isOpPlanMember = !!(opM && opM.data);
     hasAccAssignment = !!(accHas && accHas.data);
     hasExamAssignment = !!(subjA && subjA.data && subjA.data.length) || !!(teamA && teamA.data && teamA.data.length);
+    hasKontrolTeam = !!(teamA && teamA.data && teamA.data.some(x => x.team_type === 'kontrol'));
     hasWeeklyTrackingAccess = !!(wtP && wtP.data);
     hasConsentAccess = !!(cnP && cnP.data);
     hasNoorAccess = !!(nrV && nrV.data);
@@ -770,6 +772,7 @@ export function isTileAllowed(t) {
   if (t.key === 'plan' && role === 'teacher' && !isOpPlanMember) return false;
   if (t.key === 'accreditation' && role === 'teacher' && !hasAccAssignment) return false;
   if (t.key === 'tracking' && role === 'teacher' && !hasExamAssignment) return false;
+  if (t.key === 'exam-forms' && role === 'teacher' && !hasKontrolTeam) return false;
   // «الاختبارات النهائية» يجمع اللجان والتسكين ومتابعة السير: يظهر إذا سُمح بأحدهما
   if (t.key === 'final-exams') return finalExamTabs().length > 0;
   if (t.key === 'weekly-tracking' && role === 'teacher' && !hasWeeklyTrackingAccess) return false;

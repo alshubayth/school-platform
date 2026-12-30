@@ -115,10 +115,9 @@ function draw() {
     ['نشرة الاختبارات', 'exam-setup', P.id + ':6', false],
     ['كشوف اللجان والملصقات', 'exams', P.id, false],
     ['التقرير اليومي للمراقبين', 'report', null, !T],
-    ['محضر غش', 'exam-forms', P.id, true],
-    ['محضر غياب طالب', 'exam-forms', P.id, true],
-    ['محضر تأخر طالب', 'exam-forms', P.id, true],
-    ['محضر تغيير ورقة إجابة', 'exam-forms', P.id, true],
+    ['محاضر اللجان وتعهدات الطلاب', 'exam-forms', P.id, false],
+    ['نموذج تعديل درجة طالب', 'exam-forms', P.id, false],
+    ['كشف التصحيح العشوائي', 'exam-forms', P.id, false],
   ];
 
   const feed = H.feed || [];
