@@ -891,6 +891,45 @@ async function printClassSheets(win) {
   openPrintWindow(win, 'كشوف مقاعد الاختبار حسب الفصل', innerHtml);
 }
 
+/* ---------- كشف توقيع حضور الملاحظين والمراقبين (صفحة لكل جلسة) ---------- */
+async function printProctorSignSheets(win) {
+  if (!currentPeriodId) { win.close(); return; }
+  const pid = currentPeriodId;
+  const q = (t, c, f) => readScopedBySchool(sc => { let x = sb.from(t).select(c).eq('period_id', pid); if (f) x = f(x); if (sc && currentSchoolId) x = x.eq('school_id', currentSchoolId); return x; });
+  const [{ data: ses }, { data: pr }, { data: tm }] = await Promise.all([
+    q('exam_sessions', 'id, exam_date, slot, start_time, subjects', x => x.order('exam_date').order('slot')),
+    q('exam_proctors', 'session_id, committee_number, is_special, role, profiles(full_name)', x => x.eq('role', 'main')),
+    q('exam_period_teams', 'member_id, role, scope, sort_order, profiles:member_id(full_name)', x => x.eq('team_type', 'supervision')),
+  ]);
+  if (!ses || !ses.length) { win.close(); alert('لا توجد جلسات اختبار في هذه الفترة'); return; }
+  const num = t => { const m = String(t || '').match(/\d+/g); return m ? m.map(Number) : []; };
+  const sups = (tm || []).map(t => { const n = num(t.scope); return { name: (t.profiles && t.profiles.full_name) || '', a: n[0] ?? null, b: n.length > 1 ? n[n.length - 1] : (n[0] ?? null), role: t.role || '', so: t.sort_order || 0 }; })
+    .sort((x, y) => (x.a == null) - (y.a == null) || (x.a || 0) - (y.a || 0) || x.so - y.so);
+  const supTxt = s => s.a == null ? 'جميع اللجان' + (s.role ? ` (${s.role})` : '') : s.a === s.b ? `اللجنة ${s.a}` : `من ${s.a} إلى ${s.b}`;
+  const hj = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return d; } };
+  const slotN = ['الأولى', 'الثانية', 'الثالثة'];
+  const year = currentPeriodRow ? (currentPeriodRow.academic_year || '') : '';
+  const sem = currentPeriodRow ? (currentPeriodRow.semester || '') : '';
+  const pages = ses.map(s => {
+    const list = (pr || []).filter(x => x.session_id === s.id).sort((x, y) => (x.is_special - y.is_special) || ((x.committee_number || 0) - (y.committee_number || 0)));
+    const subj = [...new Set(Object.values(s.subjects || {}).filter(Boolean))].join('، ');
+    const rows = list.map((x, i) => `<tr><td>${i + 1}</td><td class="name-cell">${escHtml(x.profiles ? x.profiles.full_name : '')}</td><td><b>${x.is_special ? 'الخاصة' : x.committee_number}</b></td><td></td><td></td></tr>`).join('');
+    const srows = sups.map((x, i) => `<tr><td>${i + 1}</td><td class="name-cell">${escHtml(x.name)}</td><td><b>${escHtml(supTxt(x))}</b></td><td></td><td></td></tr>`).join('');
+    return `<div class="print-page sgn">
+      <div class="header"><img class="print-logo" style="width:200px;" /><div class="meta"><p>العام الدراسي: ${escHtml(year)}</p><p>${escHtml(sem)}</p><p>${escHtml(currentPeriodRow ? currentPeriodRow.name : '')}</p></div></div>
+      <h2>كشف توقيع حضور الملاحظين</h2>
+      <p class="sub">${escHtml(hj(s.exam_date))} · الفترة ${slotN[(s.slot || 1) - 1] || s.slot}${s.start_time ? ' · ' + escHtml(String(s.start_time).slice(0, 5)) : ''}${subj ? ' · ' + escHtml(subj) : ''}</p>
+      <table><colgroup><col style="width:6%"><col style="width:40%"><col style="width:12%"><col style="width:16%"><col style="width:26%"></colgroup>
+        <thead><tr><th>م</th><th>اسم الملاحظ</th><th>اللجنة</th><th>وقت الحضور</th><th>التوقيع</th></tr></thead><tbody>${rows || '<tr><td colspan="5">لم يُوزَّع الملاحظون على هذه الجلسة</td></tr>'}</tbody></table>
+      ${sups.length ? `<h3>مراقبو اللجان</h3><table><colgroup><col style="width:6%"><col style="width:40%"><col style="width:12%"><col style="width:16%"><col style="width:26%"></colgroup>
+        <thead><tr><th>م</th><th>اسم المراقب</th><th>اللجان</th><th>وقت الحضور</th><th>التوقيع</th></tr></thead><tbody>${srows}</tbody></table>` : ''}
+    </div>`;
+  }).join('');
+  const css = `<style>.sgn td{ height:25px; font-size:13px; } .sgn th{ font-size:13.5px; } .sgn .sub{ text-align:center; margin:0 0 4px; font-size:13px; font-weight:bold; } .sgn h3{ margin:12px 0 0; font-size:15px; }
+    .sgn td:nth-child(3){ white-space:nowrap; }</style>`;
+  openPrintWindow(win, 'كشف توقيع حضور الملاحظين', css + pages);
+}
+
 /* ---------- كشف بحالات اللجنة الخاصة ---------- */
 function specialConditionsInnerHtml(rows) {
   const year = currentPeriodRow ? (currentPeriodRow.academic_year || '') : '';
@@ -1078,6 +1117,10 @@ document.getElementById('exam-print-all-btn').addEventListener('click', () => {
 document.getElementById('exam-class-sheets-btn').addEventListener('click', () => {
   const win = window.open('', '_blank');
   printClassSheets(win);
+});
+document.getElementById('exam-proctor-sign-btn').addEventListener('click', () => {
+  const win = window.open('', '_blank');
+  printProctorSignSheets(win);
 });
 document.getElementById('exam-conditions-print-btn').addEventListener('click', () => {
   const win = window.open('', '_blank');
