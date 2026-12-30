@@ -1027,7 +1027,8 @@ async function drawStep6(pane) {
     <div class="xs-ck">${ck.map(c => `<button type="button" class="xs-cki ${c.ok ? 'ok' : c.warn ? 'w' : 'bad'}" data-go="${c.step}"><i>${c.ok ? '✓' : c.warn ? '!' : '✕'}</i><span>${esc(c.t)}</span><small>الخطوة ${c.step}</small></button>`).join('')}</div>
 
     <div class="xs-h sub"><h4>نشرة الاختبارات</h4><p>تُبنى من بيانات الخطوات السابقة: اليوم الاختباري، وجدول الاختبارات، والتسليم والتصوير، ولجان العمل ومهامها، وتوزيع اللجان على المراقبين، والمناوبات، ومراجعة التصحيح.</p></div>
-    <div class="xs-row-btns"><button type="button" class="btn-primary" id="xs-bul">معاينة النشرة وطباعتها</button></div>
+    <div class="xs-row-btns"><button type="button" class="btn-primary" id="xs-bul">معاينة النشرة وطباعتها</button>
+      <label style="display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;"><input type="checkbox" id="xs-bul-rv" checked style="width:auto; margin:0;"> تضمين صفحات لجان مراجعة التصحيح</label></div>
 
     ${circBlock(D)}
 
@@ -1045,7 +1046,7 @@ async function drawStep6(pane) {
     <div class="xs-foot"><button type="button" class="btn-secondary xs-prev" data-n="5">→ السابق</button><span></span><span></span></div>`;
   pane.querySelectorAll('.xs-prev').forEach(b => b.onclick = () => { X.step = +b.dataset.n; drawWizard(); });
   pane.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { X.step = +b.dataset.go; drawWizard(); });
-  $('xs-bul').onclick = () => printBulletin(D);
+  $('xs-bul').onclick = () => printBulletin(D, { review: $('xs-bul-rv').checked });
   const cb = $('xs-circ'); if (cb) cb.onclick = () => sendExamCirculars(pane, cb, D);
   pane.querySelectorAll('[data-circ]').forEach(b => b.onclick = () => openTile('circulars', null, b.dataset.circ));
   const act = $('xs-act'); if (act) act.onclick = async () => {
@@ -1071,7 +1072,8 @@ async function drawStep6(pane) {
 
 // النشرة: مستند رسمي A4 يُبنى من بيانات الإعداد
 const sigImg = src => src ? `<img class="esig" src="${src}" alt="توقيع">` : '';
-function printBulletin(D) {
+function printBulletin(D, opt = {}) {
+  const withReview = opt.review !== false;
   const p = X.period, su = p.setup || {}, pl = normPlan(p.day_plan), logo = printLogo();
   const days = activeDays();
   const sesBy = new Map(); D.ses.forEach(x => { if (!sesBy.has(x.exam_date)) sesBy.set(x.exam_date, []); sesBy.get(x.exam_date).push(x); });
@@ -1139,7 +1141,7 @@ function printBulletin(D) {
     <div class="pg"></div>${zHtml ? sec(++n, 'توزيع اللجان على المراقبين', zHtml + MGR) : ''}
     ${prHtml ? `<div class="pg"></div>${sec(++n, 'الملاحظون ومهامهم', prHtml + MGR)}` : ''}
     ${duHtml ? `<div class="pg"></div>${sec(++n, 'المناوبة أثناء فترة الاختبارات', duHtml + MGR)}` : ''}
-    ${rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml + MGR) : '')}`;
+    ${!withReview ? '' : rvHtml ? `<section>${rvHtml.replace('@RVN@', ++n)}</section>` : (mkHtml ? sec(++n, 'تعليمات التصحيح والمراجعة', mkHtml + MGR) : '')}`;
   const w = window.open('', '_blank');
   if (!w) { alert('اسمح بالنوافذ المنبثقة لمعاينة النشرة'); return; }
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>نشرة ${esc(p.name)}</title><style>
