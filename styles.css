@@ -2490,6 +2490,7 @@ body.omr-noscroll{ overflow:hidden; }
 .bud-series{ display:inline-block !important; width:auto !important; flex:none !important; font-size:11px; font-weight:600; border-radius:999px; padding:2px 8px; margin:0 6px !important; vertical-align:middle; line-height:1.6; }
 .bud-series.canteen{ background:#FDEFE3; color:#A4501A; }
 .bud-series.main{ background:var(--meadow-light); color:var(--meadow); }
+.bud-series.advance{ background:#EEEAF8; color:#5B3FA0; }
 .budget-editing{ outline:2px solid var(--gold); outline-offset:4px; }
 /* الميزانية: عدّاد الطلبات بانتظار الاعتماد */
 .bud-pend{ background:var(--white); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; box-shadow:var(--shadow-sm); }

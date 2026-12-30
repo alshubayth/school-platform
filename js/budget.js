@@ -12,8 +12,9 @@ const BENEFICIARY_ROLES = ['admin', 'deputy', 'teacher'];
 const FUNDING_TO_REVENUE_TYPE = { 'السلفة': 'سلفة', 'مدور سابق': 'مدور سابق' };
 // تسلسل أرقام البيانات: المقصف لحاله، وباقي الجهات (المدور/السلفة/أخرى) تسلسل واحد.
 // الترتيب وسد الفراغات يصير بقاعدة البيانات (sql/budget_statement_compact.sql)
-const seriesOf = source => source === 'المقصف' ? 'canteen' : 'main';
-const SERIES_LABEL = { canteen: 'تسلسل المقصف', main: 'تسلسل المدور والسلفة' };
+const seriesOf = source => source === 'المقصف' ? 'canteen' : source === 'السلفة' ? 'advance' : 'main';
+const SERIES_ORDER = { canteen: 0, advance: 1, main: 2 };
+const SERIES_LABEL = { canteen: 'تسلسل المقصف', advance: 'تسلسل السلفة', main: 'تسلسل المدور' };
 const EXP_SOURCES = ['المقصف', 'مدور سابق', 'السلفة', 'أخرى'];
 let expSourceFilter = 'all';
 let editingExpense = null; // { id, statement_number, funding_source, funding_revenue_id, total }
@@ -763,7 +764,7 @@ async function loadExpensesList(canManage) {
   const shown = rows.filter(r => expSourceFilter === 'all' || srcKey(r) === expSourceFilter);
   // متسلسلة من 1 وطالع داخل كل جهة صرف (بالكل: المقصف أول ثم باقي الجهات)
   const ordered = shown.slice().sort((x, y) =>
-    (seriesOf(x.funding_source) === seriesOf(y.funding_source) ? 0 : seriesOf(x.funding_source) === 'canteen' ? -1 : 1)
+    (SERIES_ORDER[seriesOf(x.funding_source)] - SERIES_ORDER[seriesOf(y.funding_source)])
     || (Number(x.statement_number) || 0) - (Number(y.statement_number) || 0));
   ordered.forEach(r => {
     const items = (r.budget_expense_items || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
