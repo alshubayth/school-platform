@@ -1,4 +1,4 @@
-import { sb, currentUserId, currentProfile, myBudgetAccess, setMyBudgetAccess, backToTiles, currentSchoolId, readScopedBySchool, writeWithSchool, printOrgName, printLogo, schoolBrand } from './core.js';
+import { sb, currentUserId, currentProfile, myBudgetAccess, setMyBudgetAccess, backToTiles, currentSchoolId, readScopedBySchool, writeWithSchool, printOrgName, printLogo, schoolBrand, officialFrame, OFFICIAL_CSS } from './core.js';
 
 document.getElementById('back-to-tiles-13').addEventListener('click', backToTiles);
 
@@ -1184,7 +1184,9 @@ async function loadShareSection() {
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:8px 0; border-bottom:1px solid #ECEAE1;">
           <span style="font-weight:600;">${esc(c.semester)}</span>
           <span style="color:var(--slate);">الإيراد: ${fmtAmount(c.total_revenue)} — الإدارة: ${fmtAmount(c.admin_share_amount)} (${c.admin_share_percentage}%) — المدوَّر: ${fmtAmount(c.carryover_amount)} (${c.carryover_percentage}%)</span>
+          <button type="button" class="text-action-btn budget-final-print" data-sem="${esc(c.semester)}" style="width:auto;">🖨 التقرير الختامي</button>
         </div>`).join('');
+      listEl.querySelectorAll('.budget-final-print').forEach(b => b.addEventListener('click', () => printFinalReport(b.dataset.sem)));
     }
   }
 }
@@ -1431,6 +1433,139 @@ function printBatchReport(batchId) {
   win.document.close();
   win.focus();
   setTimeout(() => win.print(), 300);
+}
+
+/* ---------- التقرير الختامي للفصل (آلية تقرير المقصف المعتمدة) ----------
+ * الإيراد = إيرادات المقصف للفصل، والمصروف = بيانات المقصف المصروفة للفصل.
+ * لكل بند نسبة من الإيراد (مبلغه المخصص) يُطرح منه المصروف عليه، وتحته المستحقات
+ * (نصيب الإدارة والمدور) ثم صافي الأرباح. ويُرفق كشف الإيرادات والمصروفات وحساب المدور والسلفة. */
+const hijriDate = iso => { try { const p = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(new Date(iso + 'T12:00:00')); const g = t => (p.find(x => x.type === t) || {}).value || ''; return `${g('year')}/${g('month')}/${g('day')}`; } catch (e) { return iso || ''; } };
+const hijriYear = iso => { try { return new Date(iso + 'T12:00:00').toLocaleDateString('en-u-ca-islamic-umalqura-nu-latn', { year: 'numeric' }).replace(/\D/g, ''); } catch (e) { return ''; } };
+const money = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+async function printFinalReport(semester) {
+  const win = window.open('', '_blank');
+  if (!win) { alert('يرجى السماح بفتح نافذة منبثقة للطباعة'); return; }
+  win.document.write('<p style="font-family:Tahoma;text-align:center;margin-top:40px">جارٍ إعداد التقرير...</p>');
+  const scoped = q => (currentSchoolId ? q.eq('school_id', currentSchoolId) : q);
+  const [revR, reqR, catR, cloR, setR, stuR] = await Promise.all([
+    scoped(sb.from('budget_revenues').select('id, description, amount, revenue_date, revenue_type, notes, semester')).order('revenue_date'),
+    scoped(sb.from('budget_expense_requests').select('id, statement_number, request_date, status, semester, funding_source, funding_revenue_id, category_id, beneficiary_name, budget_expense_items(invoice_number, invoice_date, source, description, amount, sort_order)')).eq('status', 'confirmed'),
+    scoped(sb.from('budget_categories').select('id, name, cap_percentage')),
+    scoped(sb.from('budget_semester_closures').select('*')).eq('semester', semester).maybeSingle(),
+    fetchShareSettings(),
+    scoped(sb.from('students').select('id', { count: 'exact', head: true })),
+  ]);
+  const err = [revR, reqR, catR].find(r => r.error);
+  if (err) { win.close(); alert('تعذر جلب البيانات: ' + err.error.message); return; }
+  const revAll = revR.data || [], reqAll = reqR.data || [], cats = catR.data || [];
+  const st = setR || { admin_share_percentage: 10, carryover_percentage: 0 };
+  const rev = revAll.filter(r => (r.revenue_type || 'مقصف') === 'مقصف' && r.semester === semester).sort((a, b) => String(a.revenue_date).localeCompare(String(b.revenue_date)));
+  const reqs = reqAll.filter(r => r.funding_source === 'المقصف' && r.semester === semester)
+    .sort((a, b) => (Number(a.statement_number) || 0) - (Number(b.statement_number) || 0));
+  const totalOf = r => (r.budget_expense_items || []).reduce((t, i) => t + Number(i.amount || 0), 0);
+  const totalRev = rev.reduce((t, r) => t + Number(r.amount || 0), 0);
+  const totalExp = reqs.reduce((t, r) => t + totalOf(r), 0);
+  const clo = cloR && cloR.data;
+  const adminPct = clo ? Number(clo.admin_share_percentage) : Number(st.admin_share_percentage);
+  const carryPct = clo ? Number(clo.carryover_percentage) : Number(st.carryover_percentage);
+  const adminAmt = clo ? Number(clo.admin_share_amount) : totalRev * adminPct / 100;
+  const carryAmt = clo ? Number(clo.carryover_amount) : totalRev * carryPct / 100;
+  const net = totalRev - totalExp - adminAmt - carryAmt;
+  const lastDate = [...rev.map(r => r.revenue_date), ...reqs.map(r => r.request_date)].sort().pop() || todayIso();
+  const year = hijriYear(lastDate);
+  const catName = id => (cats.find(c => c.id === id) || {}).name || 'غير مصنّف';
+  const catRows = cats.slice().sort((a, b) => Number(b.cap_percentage || 0) - Number(a.cap_percentage || 0)).map(c => {
+    const pct = Number(c.cap_percentage || 0), alloc = totalRev * pct / 100;
+    const spent = reqs.filter(r => r.category_id === c.id).reduce((t, r) => t + totalOf(r), 0);
+    return { name: c.name, pct, alloc, spent, diff: alloc - spent };
+  });
+  const unc = reqs.filter(r => !cats.some(c => c.id === r.category_id)).reduce((t, r) => t + totalOf(r), 0);
+  if (unc > 0) catRows.push({ name: 'غير مصنّف', pct: 0, alloc: 0, spent: unc, diff: -unc });
+  const sumPct = catRows.reduce((t, c) => t + c.pct, 0), sumAlloc = catRows.reduce((t, c) => t + c.alloc, 0), sumSpent = catRows.reduce((t, c) => t + c.spent, 0);
+  const diffCell = d => `<td class="${d < -0.004 ? 'neg' : ''}">${d < -0.004 ? '(' + money(-d) + ')' : money(d)}</td>`;
+
+  // كل فاتورة سطر (المصروفات تفصيلًا)
+  const lines = reqs.flatMap(r => (r.budget_expense_items || []).slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+    .map(i => ({ st: r.statement_number, date: i.invoice_date || r.request_date, src: i.source, inv: i.invoice_number, desc: i.description, cat: catName(r.category_id), cid: r.category_id, amount: Number(i.amount || 0) })));
+
+  // حساب المدور والسلفة: كل دفعة وما صُرف منها
+  const funds = revAll.filter(r => ['مدور سابق', 'سلفة'].includes(r.revenue_type) && (!r.semester || r.semester === semester)).map(b => {
+    const linked = reqAll.filter(r => r.funding_revenue_id === b.id).sort((x, y) => (Number(x.statement_number) || 0) - (Number(y.statement_number) || 0));
+    const spent = linked.reduce((t, r) => t + totalOf(r), 0);
+    return { ...b, linked, spent, rest: Number(b.amount) - spent };
+  });
+
+  const head = [schoolBrand.name || printOrgName(), year ? `العام الدراسي ${year}هـ` : '', semester];
+  const page = (body, cls = '') => `<section class="pg ${cls}">${officialFrame(body, head)}</section>`;
+  const signs = `<div class="sgn"><div><b>معدّ التقرير</b><span>${esc(currentProfile.full_name || '')}</span><i>التوقيع: ...........................</i></div>
+    <div><b>مدير المدرسة</b><span>${esc(schoolBrand.principal || '')}</span><i>التوقيع: ...........................</i></div></div>`;
+
+  const p1 = `<h1 class="tt">التقرير الختامي لميزانية المقصف المدرسي</h1><p class="st">${esc(semester)}${year ? ` — العام الدراسي ${year}هـ` : ''}</p>
+    <div class="kp">
+      <div><span>عدد الطلاب</span><b>${stuR && stuR.count != null ? stuR.count : '—'}</b></div>
+      <div><span>الإيرادات</span><b>${money(totalRev)}</b></div>
+      <div><span>المصروفات</span><b>${money(totalExp)}</b></div>
+      <div class="hl"><span>الأرباح (الإيرادات − المصروفات)</span><b>${money(totalRev - totalExp)}</b></div>
+    </div>
+    <h2>بنود الصرف</h2>
+    <table class="g"><thead><tr><th>البند</th><th>النسبة</th><th>المبلغ المخصص</th><th>المصروف</th><th>المتبقي (التجاوز)</th></tr></thead>
+      <tbody>${catRows.map(c => `<tr><td class="r">${esc(c.name)}</td><td>${c.pct}%</td><td>${money(c.alloc)}</td><td>${money(c.spent)}</td>${diffCell(c.diff)}</tr>`).join('')}</tbody>
+      <tfoot><tr><td class="r">المجموع</td><td>${sumPct}%</td><td>${money(sumAlloc)}</td><td>${money(sumSpent)}</td>${diffCell(sumAlloc - sumSpent)}</tr></tfoot></table>
+    <h2>المستحقات</h2>
+    <table class="g"><thead><tr><th>البند</th><th>النسبة</th><th>المبلغ</th></tr></thead>
+      <tbody><tr><td class="r">نصيب الإدارة</td><td>${adminPct}%</td><td>${money(adminAmt)}</td></tr><tr><td class="r">مدور العام الجديد</td><td>${carryPct}%</td><td>${money(carryAmt)}</td></tr></tbody>
+      <tfoot><tr><td class="r">المجموع</td><td>${adminPct + carryPct}%</td><td>${money(adminAmt + carryAmt)}</td></tr></tfoot></table>
+    <h2>ملخص الحساب</h2>
+    <table class="g sm"><tbody>
+      <tr><td class="r">إيرادات المقصف</td><td>${money(totalRev)}</td></tr>
+      <tr><td class="r">المصروفات</td><td>(${money(totalExp)})</td></tr>
+      <tr><td class="r">نصيب الإدارة ${adminPct}%</td><td>(${money(adminAmt)})</td></tr>
+      <tr><td class="r">مدور العام الجديد ${carryPct}%</td><td>(${money(carryAmt)})</td></tr></tbody>
+      <tfoot><tr><td class="r">صافي أرباح ${esc(semester)}</td><td class="${net < 0 ? 'neg' : ''}">${money(net)}</td></tr></tfoot></table>
+    <p class="nt">المبالغ بالريال السعودي. القيم بين قوسين مطروحة أو متجاوزة.${clo ? '' : ' لم يُسجَّل إقفال هذا الفصل بعد، فالمستحقات محسوبة من النسب الحالية.'}</p>${signs}`;
+
+  const p2 = `<h1 class="tt">كشف إيرادات المقصف المدرسي</h1><p class="st">${esc(semester)}</p>
+    <table class="g"><thead><tr><th>م</th><th>البيان</th><th>التاريخ</th><th>الفترة / ملاحظات</th><th>المبلغ</th></tr></thead>
+    <tbody>${rev.map((r, i) => `<tr><td>${i + 1}</td><td class="r">${esc(r.description)}</td><td>${hijriDate(r.revenue_date)}</td><td class="r">${esc(r.notes || '')}</td><td>${money(r.amount)}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد إيرادات</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="4">المجموع</td><td>${money(totalRev)}</td></tr></tfoot></table>
+    <h1 class="tt" style="margin-top:22px">كشف مصروفات المقصف المدرسي</h1>
+    <table class="g x"><thead><tr><th>م</th><th>رقم البيان</th><th>الجهة</th><th>رقم الفاتورة</th><th>تاريخها</th><th>الوصف</th><th>البند</th><th>القيمة</th></tr></thead>
+    <tbody>${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${l.st}</td><td class="r">${esc(l.src || '')}</td><td class="nb">${esc(l.inv || '—')}</td><td>${hijriDate(l.date)}</td><td class="r">${esc(l.desc || '')}</td><td>${esc(l.cat)}</td><td>${money(l.amount)}</td></tr>`).join('') || '<tr><td colspan="8">لا توجد مصروفات</td></tr>'}</tbody>
+    <tfoot><tr><td colspan="7">المجموع</td><td>${money(totalExp)}</td></tr></tfoot></table>`;
+
+  const groups = catRows.map(c => ({ ...c, ls: lines.filter(l => (c.name === 'غير مصنّف' ? !cats.some(k => k.id === l.cid) : catName(l.cid) === c.name)) }));
+  const p3 = `<h1 class="tt">المصروفات حسب البنود</h1><p class="st">${esc(semester)}</p>
+    ${groups.map(g => `<h2>${esc(g.name)} <small>(${g.pct}% — المخصص ${money(g.alloc)})</small></h2>
+      <table class="g x"><thead><tr><th>م</th><th>رقم البيان</th><th>الجهة</th><th>رقم الفاتورة</th><th>تاريخها</th><th>الوصف</th><th>القيمة</th></tr></thead>
+      <tbody>${g.ls.map((l, i) => `<tr><td>${i + 1}</td><td>${l.st}</td><td class="r">${esc(l.src || '')}</td><td class="nb">${esc(l.inv || '—')}</td><td>${hijriDate(l.date)}</td><td class="r">${esc(l.desc || '')}</td><td>${money(l.amount)}</td></tr>`).join('') || '<tr><td colspan="7">لا يوجد صرف على هذا البند</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="6">المجموع</td><td>${money(g.spent)}</td></tr></tfoot></table>`).join('')}`;
+
+  const p4 = funds.length ? `<h1 class="tt">كشف حساب المدور والسلفة</h1><p class="st">حسابات مستقلة عن إيراد المقصف</p>
+    ${funds.map(f => `<h2>${esc(f.revenue_type === 'سلفة' ? 'السلفة' : 'المدور')}: ${esc(f.description)}</h2>
+      <table class="g sm"><tbody><tr><td class="r">الإيداع — ${hijriDate(f.revenue_date)}</td><td>${money(f.amount)}</td></tr><tr><td class="r">المصروف</td><td>(${money(f.spent)})</td></tr></tbody>
+      <tfoot><tr><td class="r">الرصيد</td><td class="${f.rest < -0.004 ? 'neg' : ''}">${f.rest < -0.004 ? '(' + money(-f.rest) + ')' : money(f.rest)}</td></tr></tfoot></table>
+      <table class="g x"><thead><tr><th>رقم البيان</th><th>الجهة</th><th>رقم الفاتورة</th><th>تاريخها</th><th>الوصف</th><th>البند</th><th>القيمة</th></tr></thead>
+      <tbody>${f.linked.flatMap(r => (r.budget_expense_items || []).map(i => `<tr><td>${r.statement_number}</td><td class="r">${esc(i.source || '')}</td><td class="nb">${esc(i.invoice_number || '—')}</td><td>${hijriDate(i.invoice_date || r.request_date)}</td><td class="r">${esc(i.description || '')}</td><td>${esc(catName(r.category_id))}</td><td>${money(i.amount)}</td></tr>`)).join('') || '<tr><td colspan="7">لا يوجد صرف</td></tr>'}</tbody></table>`).join('')}` : '';
+
+  const css = `@page{ size:A4; margin:11mm 12mm; } *{ box-sizing:border-box; }
+    body{ margin:0; font-family:Calibri, Tahoma, Arial, sans-serif; color:#13233F; font-size:12.5px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .bar{ position:sticky; top:0; background:#13233F; padding:8px 14px; text-align:left; z-index:3; } .bar button{ font:inherit; font-weight:700; border:0; border-radius:8px; padding:6px 16px; background:#1D9E75; color:#fff; cursor:pointer; }
+    .pg{ max-width:186mm; margin:0 auto; padding:10px 0 18px; } .pg + .pg{ break-before:page; page-break-before:always; }
+    ${OFFICIAL_CSS}
+    h1.tt{ font-size:18px; text-align:center; margin:4px auto 2px; } p.st{ text-align:center; margin:0 0 12px; color:#4A5872; font-weight:700; }
+    h2{ font-size:14px; margin:14px 0 6px; padding-inline-start:8px; border-inline-start:4px solid #2C4A7C; } h2 small{ font-weight:400; color:#4A5872; font-size:11.5px; }
+    .kp{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:6px; } .kp div{ border:1.5px solid #C9D5E8; border-radius:10px; padding:8px 10px; text-align:center; background:#F6F9FD; }
+    .kp span{ display:block; font-size:11px; color:#4A5872; font-weight:700; } .kp b{ font-size:17px; } .kp .hl{ background:#13233F; border-color:#13233F; color:#fff; } .kp .hl span{ color:#BFD3F0; }
+    table.g{ width:100%; border-collapse:collapse; margin-bottom:6px; } table.g th, table.g td{ border:1px solid #9AA6BA; padding:5px 7px; text-align:center; }
+    table.g th{ background:#13233F; color:#fff; font-weight:700; } table.g tbody tr:nth-child(even) td{ background:#F6F8FB; } table.g tfoot td{ background:#E6ECF5; font-weight:800; }
+    table.g td.r{ text-align:right; } table.g td.neg{ color:#B3261E; font-weight:800; } table.g.sm{ width:65%; } table.g.x td, table.g.x th{ font-size:11px; padding:4px 5px; } table.g.x td:not(.r){ white-space:nowrap; } td.nb{ direction:ltr; font-size:10px !important; }
+    table.g tfoot{ display:table-row-group; } table.g tr{ break-inside:avoid; } p.nt{ font-size:10.5px; color:#4A5872; margin:8px 0 0; }
+    .sgn{ display:flex; justify-content:space-between; margin-top:26px; } .sgn div{ width:42%; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; } .sgn i{ font-style:normal; }
+    @media print{ .bar{ display:none; } .pg{ max-width:none; padding:0; } }`;
+  win.document.open();
+  win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>التقرير الختامي - ${esc(semester)}</title><style>${css}</style></head><body><div class="bar"><button onclick="window.print()">طباعة</button></div>${page(p1)}${page(p2)}${page(p3)}${p4 ? page(p4) : ''}</body></html>`);
+  win.document.close();
 }
 
 /* ---------- مؤشرات سقف الصرف لكل بند (% من إجمالي الإيراد) ---------- */
