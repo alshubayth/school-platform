@@ -855,6 +855,8 @@ async function printClassSheets(win) {
 
   const assignMap = {};
   assignments.forEach(a => { assignMap[a.student_id] = a; });
+  // اللجنة الخاصة تُكتب برقمها (بعد آخر لجنة عادية)
+  const specialNo = Math.max(0, ...assignments.filter(a => !a.is_special).map(a => a.committee_number || 0)) + 1;
 
   const classGroups = new Map();
   (students || []).forEach(s => {
@@ -866,7 +868,7 @@ async function printClassSheets(win) {
       full_name: s.full_name,
       national_id: s.national_id,
       seat_number: a.seat_number,
-      committee_label: a.is_special ? 'خاصة' : a.committee_number,
+      committee_label: a.is_special ? specialNo : a.committee_number,
       location: a.is_special ? '-' : (locationMap[a.committee_number] || '-'),
     });
   });
