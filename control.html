@@ -259,35 +259,57 @@ function logout(expired = false) {
   showLogin(expired ? 'انتهت الجلسة، أعد إدخال الرقم الوظيفي' : '');
 }
 
-/* ---------- التقرير اليومي للجان (كل المراقبين) ---------- */
+/* ---------- التقرير اليومي: صفحة مستقلة لكل مراقب ---------- */
 function printDaily() {
   if (!S) return;
-  const ss = S.session, cs = S.committees || [], sup = S.supervisors || [];
+  const sup = (S.supervisors || []).filter(x => (S.committees || []).some(c => supOwns(x, c)));
+  if (!sup.length) { toast('لا يوجد مراقبون مسندة لهم لجان'); return; }
+  const o = fmOpen('طباعة التقرير اليومي', `<div class="fm-sh">اختر المراقب، وكل تقرير يُطبع في صفحة مستقلة</div>
+    <div class="fm-new">${sup.map((x, i) => `<button type="button" data-sp="${i}"><b>${esc(x.name)}</b><small>${x.scope ? 'اللجان ' + esc(x.scope) : 'اللجان الخاصة'} · ${x.sent_at ? 'أرسل التقرير' : 'لم يُرسل التقرير'}</small></button>`).join('')}</div>`,
+    '<button type="button" class="fm-sb pri" id="rp-all">طباعة الكل (كل مراقب في صفحة)</button>');
+  o.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { fmClose(); printSup([sup[+b.dataset.sp]]); });
+  $('rp-all').onclick = () => { fmClose(); printSup(sup); };
+}
+// اللجان الخاصة بلا مراقب مسند تتبع المراقب الذي ليس له نطاق لجان (كما في خريطة اللوحة)
+function supOwns(x, c) { return c.supervisor ? c.supervisor === x.name : (c.special && x.from == null); }
+function printSup(list) {
+  const ss = S.session;
   const w = window.open('', '_blank'); if (!w) { toast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
   const t = d => { try { return new Date(d).toLocaleTimeString('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }); } catch (e) { return ''; } };
   const day = new Date(ss.date + 'T12:00:00').toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const subj = [...new Set(Object.values(ss.subjects || {}).filter(Boolean))];
   const subjTxt = subj.length === 1 ? subj[0] : Object.entries(ss.subjects || {}).filter(([, x]) => x).map(([g, x]) => `${GS[g]}: ${x}`).join(' · ');
-  const tot = cs.reduce((a, c) => a + (c.total || 0), 0), abs = cs.reduce((a, c) => a + (c.absent || 0), 0), late = cs.reduce((a, c) => a + (c.late || 0), 0), recv = cs.filter(c => c.received_at).length;
-  const rows = cs.map(c => `<tr><td>${c.special ? 'الخاصة' : c.committee}</td><td class="r">${esc((c.proctors || []).join('، '))}</td><td class="r">${esc(c.supervisor || '')}</td><td>${c.total}</td><td>${c.total - c.absent}</td><td>${c.absent}</td><td>${c.late}</td><td>${c.received_at ? esc(c.received_count ?? '') : '—'}</td><td>${c.received_at ? t(c.received_at) : '—'}</td></tr>`).join('');
-  const stu = (S.students || []).map(x => `<tr><td class="r">${esc(x.name)}</td><td>${GS[x.grade] || ''}</td><td>${x.special ? 'الخاصة' : x.committee}</td><td>${x.seat || ''}</td><td>${x.status === 'absent' ? 'غائب' : 'متأخر'}</td></tr>`).join('');
-  const notes = sup.map(x => `<h2>تقرير ${esc(x.name)}${x.scope ? ' · اللجان ' + esc(x.scope) : ''}${x.sent_at ? ' · أُرسل ' + t(x.sent_at) : ''}</h2><div class="nt">${x.sent_at ? esc(x.notes || 'لا توجد ملاحظات.') : 'لم يُرسل التقرير.'}</div>`).join('');
-  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير اليومي للجان</title><style>
-    @page{size:A4;margin:12mm} body{font-family:Tahoma,Arial,sans-serif;color:#000;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  const reqs = S.requests || [];
+  const pages = list.map(x => {
+    const cs = (S.committees || []).filter(c => supOwns(x, c));
+    const key = c => (c.special ? 's' : 'c') + c.committee;
+    const keys = new Set(cs.map(key));
+    const tot = cs.reduce((a, c) => a + (c.total || 0), 0), abs = cs.reduce((a, c) => a + (c.absent || 0), 0), late = cs.reduce((a, c) => a + (c.late || 0), 0), recv = cs.filter(c => c.received_at).length;
+    const rows = cs.map(c => `<tr><td>${c.special ? 'الخاصة' : c.committee}</td><td class="r">${esc((c.proctors || []).join('، '))}</td><td>${c.total}</td><td>${c.total - c.absent}</td><td>${c.absent}</td><td>${c.late}</td><td>${c.ended_at ? t(c.ended_at) : '—'}</td><td>${c.received_at ? esc(c.received_count ?? '') : '—'}</td><td>${c.received_at ? t(c.received_at) : '—'}</td></tr>`).join('');
+    const stu = (S.students || []).filter(s => keys.has((s.special ? 's' : 'c') + s.committee)).map(s => `<tr><td class="r">${esc(s.name)}</td><td>${GS[s.grade] || ''}</td><td>${s.special ? 'الخاصة' : s.committee}</td><td>${s.seat || ''}</td><td>${s.status === 'absent' ? 'غائب' : 'متأخر'}</td></tr>`).join('');
+    const rq = reqs.filter(r => r.supervisor === x.name || (r.special && x.from == null)).length;
+    return `<section class="pg">
+    <div class="hd">${ss.authority === 'rc' ? `<img src="${location.origin}/logo-rc.png" alt="">` : '<span></span>'}<div>${esc(ss.school || '')}<br>${esc(ss.period || '')}<br>${ss.year ? 'العام ' + esc(ss.year) + 'هـ · ' : ''}${esc(ss.semester || '')}</div></div>
+    <h1>تقرير مراقب اللجان اليومي</h1><p class="s">${esc(day)} · ${esc(subjTxt)}</p>
+    <table class="inf"><tr><th>المراقب</th><td>${esc(x.name)}</td><th>اللجان</th><td>${x.scope ? esc(x.scope) : 'الخاصة'}</td></tr>
+      <tr><th>إرسال التقرير</th><td>${x.sent_at ? t(x.sent_at) : 'لم يُرسل'}</td><th>الطلبات المفتوحة</th><td>${rq}</td></tr></table>
+    <div class="k"><div>اللجان<b>${cs.length}</b></div><div>الطلاب<b>${tot}</b></div><div>الحضور<b>${tot - abs}</b></div><div>الغياب<b>${abs}</b></div><div>التأخر<b>${late}</b></div><div>أوراق مستلمة<b>${recv} من ${cs.length}</b></div></div>
+    <table><thead><tr><th>اللجنة</th><th>الملاحظ</th><th>الطلاب</th><th>حاضر</th><th>غائب</th><th>متأخر</th><th>انتهاء اللجنة</th><th>الأوراق المستلمة</th><th>وقت الاستلام</th></tr></thead><tbody>${rows}</tbody></table>
+    <h2>الطلاب الغائبون والمتأخرون</h2><table><thead><tr><th>الطالب</th><th>الصف</th><th>اللجنة</th><th>رقم الجلوس</th><th>الحالة</th></tr></thead><tbody>${stu || '<tr><td colspan="5">لا يوجد</td></tr>'}</tbody></table>
+    <h2>ملاحظات المراقب</h2><div class="nt">${x.sent_at ? esc(x.notes || 'لا توجد ملاحظات.') : 'لم يُرسل التقرير.'}</div>
+    <div class="sg"><div>مراقب اللجان<br>${esc(x.name)}<br>التوقيع: ..................</div><div>مدير المدرسة ورئيس لجان الاختبارات<br>${esc(ss.chair || '.............................')}<br>التوقيع: ..................</div></div></section>`;
+  }).join('');
+  w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير مراقب اللجان اليومي</title><style>
+    @page{size:A4;margin:12mm} body{margin:0;font-family:Tahoma,Arial,sans-serif;color:#000;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .pg + .pg{break-before:page;page-break-before:always}
     .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0F2447;padding-bottom:8px;margin-bottom:10px} .hd img{height:58px} .hd div{text-align:right;line-height:1.6;font-weight:700;font-size:10pt}
     h1{font-size:16pt;text-align:center;margin:6px 0 4px} p.s{text-align:center;margin:0 0 10px;color:#333;font-weight:700}
-    .k{display:flex;gap:8px;margin-bottom:8px} .k div{flex:1;border:1px solid #9AA6BA;border-radius:8px;padding:6px;text-align:center;font-size:9.5pt} .k b{display:block;font-size:14pt}
-    table{width:100%;border-collapse:collapse;margin:6px 0 12px} th,td{border:1px solid #777;padding:4px 5px;text-align:center;font-size:9.5pt} th{background:#0F2447;color:#fff} td.r{text-align:right} tr{break-inside:avoid}
-    h2{font-size:11.5pt;margin:10px 0 4px} .nt{border:1px solid #777;min-height:34px;padding:6px;white-space:pre-wrap;font-size:10pt}
+    .k{display:flex;gap:8px;margin:8px 0} .k div{flex:1;border:1px solid #9AA6BA;border-radius:8px;padding:6px;text-align:center;font-size:9.5pt} .k b{display:block;font-size:14pt}
+    table{width:100%;border-collapse:collapse;margin:6px 0 10px} th,td{border:1px solid #777;padding:4px 5px;text-align:center;font-size:9.5pt} th{background:#0F2447;color:#fff} td.r{text-align:right} tr{break-inside:avoid}
+    table.inf th{background:#EEF2F8;color:#0F2447;width:18%} table.inf td{font-weight:700;width:32%}
+    h2{font-size:11.5pt;margin:10px 0 4px} .nt{border:1px solid #777;min-height:44px;padding:6px;white-space:pre-wrap;font-size:10pt}
     .sg{display:flex;justify-content:space-between;margin-top:26px;break-inside:avoid} .sg div{text-align:center;width:45%;line-height:1.9}
-  </style></head><body>
-  <div class="hd">${ss.authority === 'rc' ? `<img src="${location.origin}/logo-rc.png" alt="">` : '<span></span>'}<div>${esc(ss.school || '')}<br>${esc(ss.period || '')}<br>${ss.year ? 'العام ' + esc(ss.year) + 'هـ · ' : ''}${esc(ss.semester || '')}</div></div>
-  <h1>التقرير اليومي للجان الاختبار</h1><p class="s">${esc(day)} · ${esc(subjTxt)}</p>
-  <div class="k"><div>اللجان<b>${cs.length}</b></div><div>الطلاب<b>${tot}</b></div><div>الحضور<b>${tot - abs}</b></div><div>الغياب<b>${abs}</b></div><div>التأخر<b>${late}</b></div><div>أوراق مستلمة<b>${recv} من ${cs.length}</b></div></div>
-  <table><thead><tr><th>اللجنة</th><th>الملاحظ</th><th>المراقب</th><th>الطلاب</th><th>حاضر</th><th>غائب</th><th>متأخر</th><th>الأوراق المستلمة</th><th>وقت الاستلام</th></tr></thead><tbody>${rows}</tbody></table>
-  <h2>الطلاب الغائبون والمتأخرون</h2><table><thead><tr><th>الطالب</th><th>الصف</th><th>اللجنة</th><th>رقم الجلوس</th><th>الحالة</th></tr></thead><tbody>${stu || '<tr><td colspan="5">لا يوجد</td></tr>'}</tbody></table>
-  ${notes}
-  <div class="sg"><div>رئيس الكنترول<br>.............................<br>التوقيع: ..................</div><div>مدير المدرسة ورئيس لجان الاختبارات<br>${esc(ss.chair || '.............................')}<br>التوقيع: ..................</div></div>
+  </style></head><body>${pages}
   <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
   w.document.close();
 }
