@@ -168,6 +168,40 @@ button:disabled{opacity:.55;cursor:default}
 .fm-gr.rc{grid-template-columns:2fr 1fr .8fr 1.6fr 34px;background:#FAFBFD;border:1px solid var(--border);border-radius:10px;padding:6px 10px} .fm-gr.rc span{font-size:12.5px;color:var(--slate)}
 .fm-gr .fm-sb{width:34px;padding:0}
 .fm-err{color:#B3261E;font-weight:700;min-height:18px;margin:0}
+
+/* تنبيه المحاضر */
+.fbar{height:52px;flex:none;border-radius:14px;background:#4A2D8F;color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px}
+.fbar b{font-family:'Tajawal',sans-serif;font-size:21px;font-weight:800;white-space:nowrap}
+.fbar span{font-size:16px;color:#E4DCFA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fbar .act{margin-inline-start:auto;display:flex;gap:8px;flex:none}
+.fbar button{height:36px;padding:0 16px;border-radius:10px;border:0;font-size:15px;font-weight:800;background:#fff;color:#4A2D8F}
+.fbar button.ok{background:#2FC1B2;color:#0F2447}
+.fbar .cnt{flex:none;font-size:14px;background:rgba(255,255,255,.16);padding:3px 10px;border-radius:999px}
+/* التفاعل */
+.tile,.zinfo,.req,#abs .tr{cursor:pointer} .tile{position:relative;transition:transform .12s} .tile:hover{transform:translateY(-2px)}
+.zinfo:hover b{text-decoration:underline} .req:hover{border-color:#2455A4} #abs .tr:hover{background:var(--blue-l)}
+.tile .fdot{position:absolute;top:6px;inset-inline-start:6px;min-width:20px;height:20px;border-radius:999px;background:#4A2D8F;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;font-style:normal}
+.req .who{font-size:14px;color:var(--ink);font-weight:600}
+/* نافذة اللجنة */
+.cp-top{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cp-top div{border-radius:12px;padding:10px;background:#F4F6FA;display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--slate);font-weight:700}
+.cp-top b{font-family:'Tajawal',sans-serif;font-size:22px;color:var(--navy)}
+.cp-st{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:13.5px;font-weight:800;color:#fff}
+.cp-tl{display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.cp-tl div{flex:1;padding:8px 10px;font-size:12.5px;color:var(--slate);border-inline-end:1px solid var(--border);display:flex;flex-direction:column;gap:2px} .cp-tl div:last-child{border:0}
+.cp-tl b{font-size:15px;color:var(--ink)} .cp-tl .on b{color:#2E9155}
+.cp-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+.cp-stu{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:430px;overflow:auto;padding-inline-end:2px}
+.cp-s{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:13px;min-width:0}
+.cp-s .sn{font-weight:800;color:var(--navy);min-width:30px;text-align:center} .cp-s .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-s small{color:var(--slate);font-size:11.5px} .cp-s.ab{background:#FDECEA;border-color:#F3C2BD} .cp-s.lt{background:#FFF3E6;border-color:#F5D3AE}
+.tg{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;flex:none} .tg.ab{background:#C0453D;color:#fff} .tg.lt{background:#E07A34;color:#fff}
+.cp-side{display:flex;flex-direction:column;gap:10px}
+.cp-r{border:1px solid var(--border);border-radius:12px;padding:8px 11px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.cp-r b{font-size:14px;color:var(--navy)} .cp-r span{color:var(--slate)} .cp-r.pend{border-color:#F3C2BD;background:#FFF8F7}
+.cp-f{display:flex;align-items:center;gap:8px;border:1px solid #D9CFF2;background:#F7F4FD;border-radius:12px;padding:8px 11px;font-size:13px}
+.fm-it .cp-st{color:#fff;font-size:15px}
+.cp-f div{flex:1;min-width:0} .cp-f b{display:block;color:#4A2D8F;font-size:14px} .cp-f span{color:var(--slate)}
 </style>
 </head>
 <body>
@@ -314,9 +348,104 @@ function printSup(list) {
   w.document.close();
 }
 
+/* ---------- بيانات الطالب في الطلب ---------- */
+function stuTxt(r) {
+  return [GS[r.grade] ? GS[r.grade] + ' متوسط' : '', r.seat ? 'جلوس ' + AR(r.seat) : '', r.kind === 'paper' && r.subject ? r.subject : ''].filter(Boolean).join(' · ');
+}
+
+/* ---------- تنبيه المحاضر الجديدة (طباعة ثم تسليم للمراقب) ---------- */
+const FKN = { absence: 'محضر غياب', cheating: 'محضر غش', scribe: 'محضر كتابة عن طالب', late_pledge: 'تعهد تأخر', tamper_pledge: 'تعهد عبث بورقة الإجابة', conduct_pledge: 'تعهد التزام بالنظام', cheat_pledge: 'تعهد عدم تكرار الغش' };
+function formsBar() {
+  const L = (S && S.forms_new) || []; if (!L.length) return '';
+  const f = L[0];
+  return `<div class="fbar" role="status"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+    <b>${esc(FKN[f.kind] || 'نموذج')} · ${f.special ? 'اللجنة الخاصة' : 'لجنة ' + AR(f.committee)}</b>
+    <span>${f.student ? 'الطالب ' + esc(f.student) + ' · ' : ''}سجّله ${esc(short(f.by || ''))} · ${fmtT(f.created_at)} — اطبعه وسلّمه للمراقب للتوقيع</span>
+    ${L.length > 1 ? `<span class="cnt">+${AR(L.length - 1)} بانتظار الطباعة</span>` : ''}
+    <div class="act"><button type="button" id="fb-print" data-id="${f.id}">طباعة</button><button type="button" class="ok" id="fb-done" data-id="${f.id}">تم التسليم</button></div></div>`;
+}
+function bindFormsBar() {
+  const p = $('fb-print'), d = $('fb-done');
+  if (p) p.onclick = () => printFormById(p.dataset.id);
+  if (d) d.onclick = () => markPrinted(d.dataset.id);
+}
+async function printFormById(id) {
+  const w = window.open('', '_blank'); if (!w) { toast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+  w.document.write('<p style="font-family:Tahoma;text-align:center;margin-top:40px">جارٍ تجهيز النموذج...</p>');
+  try {
+    const [M, f] = await Promise.all([loadFD(), fmRpc('exam_control_form_get', { p_id: id })]);
+    w.document.open(); M.printForms([f], { win: w, origin: location.origin });
+  } catch (e) { w.close(); toast('تعذّر التحميل: ' + e.message, 4000); }
+}
+async function markPrinted(id) {
+  try { await fmRpc('exam_control_form_printed', { p_id: id }); S.forms_new = (S.forms_new || []).filter(f => f.id !== id); render(); toast('سُجّل تسليم النموذج للمراقب'); }
+  catch (e) { toast(e.message, 4000); }
+}
+
+/* ---------- التفاعل: الضغط على لجنة أو مراقب أو طلب أو طالب ---------- */
+const ST_INFO = { none: ['لم يبدأ التحضير', '#8A94A6'], live: ['جارية', '#2455A4'], ended: ['بانتظار المراقب', '#E07A34'], recv: ['مستلمة', '#2E9155'] };
+const RSTAT = { pending: 'بانتظار الرد', approved: 'موافق عليه', done: 'مُنجز', rejected: 'مرفوض', cancelled: 'ملغى', returned: 'عاد' };
+function boardClick(e) {
+  if (!S || e.target.closest('button')) return;
+  const el = e.target.closest('[data-c],[data-sup]'); if (!el) return;
+  if (el.dataset.sup != null) { openSup(el.dataset.sup); return; }
+  const v = el.dataset.c; openCommittee(v === 's' ? null : +v, v === 's');
+}
+async function openCommittee(num, special) {
+  const c = (S.committees || []).find(x => special ? x.special : (!x.special && x.committee === num)); if (!c) return;
+  const o = fmOpen(special ? 'اللجنة الخاصة' : 'لجنة ' + AR(num), '<div class="fm-empty">جارٍ تحميل تفاصيل اللجنة...</div>');
+  let D, M;
+  try { [D, M] = await Promise.all([fmRpc('exam_control_committee', { p_committee: special ? null : num, p_special: special }), loadFD()]); }
+  catch (e) { o.querySelector('.fm-b').innerHTML = `<div class="fm-empty">تعذّر التحميل: ${esc(e.message)}</div>`; return; }
+  if ($('fm-ov') !== o) return;
+  const [stT, stC] = ST_INFO[cState(c)];
+  const stu = D.students || [], abs = stu.filter(x => x.status === 'absent').length, late = stu.filter(x => x.status === 'late').length;
+  const tl = [['التحضير', c.checkin_at], ['انتهاء اللجنة', c.ended_at], ['الاستلام', c.received_at]];
+  const reqs = D.requests || [], forms = D.forms || [];
+  let flt = '';
+  o.querySelector('.fm-b').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="cp-st" style="background:${stC}">${stT}</span>
+      <span style="color:var(--slate);font-size:14px">${c.location ? 'المقر: ' + esc(c.location) + ' · ' : ''}الملاحظ: ${esc((c.proctors || []).join('، ') || '—')} · المراقب: ${esc(c.supervisor || '—')}</span></div>
+    <div class="cp-top"><div>الطلاب<b>${AR(stu.length)}</b></div><div>الحضور<b>${AR(stu.length - abs)}</b></div><div>الغياب<b style="color:#C0453D">${AR(abs)}</b></div><div>التأخر<b style="color:#E07A34">${AR(late)}</b></div></div>
+    <div class="cp-tl">${tl.map(([k, v]) => `<div class="${v ? 'on' : ''}">${k}<b>${v ? fmtT(v) : '—'}</b></div>`).join('')}<div class="${c.received_at ? 'on' : ''}">الأوراق المستلمة<b>${c.received_at ? AR(c.received_count ?? '') + ' من ' + AR(c.expected ?? stu.length) : '—'}</b></div></div>
+    <div class="cp-cols">
+      <div style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;justify-content:space-between"><div class="fm-sh">الطلاب</div>
+        <div class="fm-tabs"><button type="button" data-sf="" class="on">الكل</button><button type="button" data-sf="absent">الغياب (${AR(abs)})</button><button type="button" data-sf="late">التأخر (${AR(late)})</button></div></div>
+        <div class="cp-stu" id="cp-stu"></div></div>
+      <div class="cp-side">
+        <div class="fm-sh">الطلبات (${AR(reqs.length)})</div>
+        ${reqs.map(r => `<div class="cp-r${r.status === 'pending' ? ' pend' : ''}"><b>${esc(KIND[r.kind] || 'طلب')}${r.kind === 'paper' && r.note ? ' — ' + esc(r.note) : ''}</b>
+          <span>${r.student ? esc(r.student) + ' · ' + esc(stuTxt(r)) + ' · ' : (r.note && r.kind !== 'paper' ? esc(r.note) + ' · ' : '')}${fmtT(r.created_at)} · ${esc(RSTAT[r.status] || r.status)}${r.decided_by ? ' (' + esc(short(r.decided_by)) + ')' : ''}</span></div>`).join('') || '<div class="fm-empty">لا توجد طلبات</div>'}
+        <div class="fm-sh">المحاضر والتعهدات (${AR(forms.length)})</div>
+        ${forms.map(f => `<div class="cp-f"><div><b>${esc((M.FORM_KINDS[f.kind] || {}).s || (M.FORM_KINDS[f.kind] || {}).t)}</b><span>${esc(f.student ? f.student.name : '')} · ${esc(short(f.by || ''))} · ${fmtT(f.created_at)}${f.printed_at ? ' · سُلّم' : ''}</span></div><button type="button" class="fm-sb pri" data-fp="${f.id}">طباعة</button></div>`).join('') || '<div class="fm-empty">لا توجد محاضر</div>'}
+      </div></div>`;
+  const drawStu = () => {
+    const L = stu.filter(x => !flt || x.status === flt);
+    o.querySelector('#cp-stu').innerHTML = L.map(x => `<div class="cp-s ${x.status === 'absent' ? 'ab' : x.status === 'late' ? 'lt' : ''}"><span class="sn">${AR(x.seat)}</span><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><small>${GS[x.grade] || ''}</small>${x.status === 'absent' ? '<span class="tg ab">غائب</span>' : x.status === 'late' ? '<span class="tg lt">متأخر</span>' : ''}</div>`).join('') || '<div class="fm-empty" style="grid-column:1/-1">لا يوجد</div>';
+    o.querySelectorAll('[data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === flt));
+  };
+  drawStu();
+  o.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { flt = b.dataset.sf; drawStu(); });
+  o.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => M.printForms([forms.find(f => f.id === b.dataset.fp)], { origin: location.origin }));
+}
+function openSup(name) {
+  const z = zones().find(x => x.name === name); if (!z) return;
+  const s = z.sup || {}, list = z.list, got = list.filter(c => c.received_at).length;
+  const reqs = (S.requests || []).filter(r => list.some(c => (r.special ? c.special : (!c.special && c.committee === r.committee))));
+  const o = fmOpen('المراقب ' + name, `
+    <div class="cp-top"><div>اللجان<b>${AR(list.length)}</b></div><div>مستلمة<b style="color:#2E9155">${AR(got)}</b></div><div>الغياب<b style="color:#C0453D">${AR(list.reduce((a, c) => a + (c.absent || 0), 0))}</b></div><div>طلبات مفتوحة<b style="color:#E07A34">${AR(reqs.length)}</b></div></div>
+    <div class="fm-sh">اللجان — اضغط على أي لجنة لعرض تفاصيلها</div>
+    <div class="fm-list">${list.map(c => { const [t, col] = ST_INFO[cState(c)]; return `<div class="fm-it" data-oc="${c.special ? 's' : c.committee}" style="cursor:pointer"><span class="cp-st" style="background:${col};min-width:64px;justify-content:center">${c.special ? 'الخاصة' : AR(c.committee)}</span><div><b>${esc(t)}${c.pending ? ' · ' + esc(KSHORT[c.pending_kind] || 'طلب') : ''}</b><span>${esc((c.proctors || []).join('، ') || '—')} · ${AR((c.total || 0) - (c.absent || 0))}/${AR(c.total || 0)}${c.received_at ? ' · استُلمت ' + fmtT(c.received_at) : ''}</span></div></div>`; }).join('')}</div>
+    <div class="fm-sh">التقرير اليومي ${s.sent_at ? '· أُرسل ' + fmtT(s.sent_at) : '· لم يُرسل'}</div>
+    <div class="fm-it"><div><span style="white-space:pre-line;color:var(--ink);font-size:14px">${s.sent_at ? esc(s.notes || 'لا توجد ملاحظات.') : 'لم يُرسل التقرير بعد.'}</span></div></div>`,
+    s.name ? '<button type="button" class="fm-sb pri" id="sp-print">طباعة تقريره</button>' : '');
+  o.querySelectorAll('[data-oc]').forEach(b => b.onclick = () => { const v = b.dataset.oc; openCommittee(v === 's' ? null : +v, v === 's'); });
+  const pb = $('sp-print'); if (pb) pb.onclick = () => { fmClose(); printSup([s]); };
+}
+
 /* ---------- النماذج والمحاضر (الكنترول) ---------- */
 let FD = null, FC = null, fFilter = '';
-const loadFD = () => FD || (FD = import('/js/exam-form-docs.js?v=2026-12-30i'));
+const loadFD = () => FD || (FD = import('/js/exam-form-docs.js?v=2027-01-02a'));
 const GLF = { first_intermediate: 'الأول المتوسط', second_intermediate: 'الثاني المتوسط', third_intermediate: 'الثالث المتوسط' };
 function fmOpen(title, body, foot = '') {
   fmClose();
@@ -425,7 +554,9 @@ async function refresh() {
     S = data; online = true;
     const fresh = (S.requests || []).filter(r => !seen.has(r.id));
     if (fresh.length && !first) beep();
-    fresh.forEach(r => seen.add(r.id)); first = false;
+    const freshF = (S.forms_new || []).filter(f => !seen.has('f' + f.id));
+    if (freshF.length && !first && !fresh.length) beep();
+    fresh.forEach(r => seen.add(r.id)); freshF.forEach(f => seen.add('f' + f.id)); first = false;
     render();
   } catch (e) {
     online = false; const l = document.querySelector('.live'); if (l) { l.classList.add('off'); l.lastChild.textContent = 'انقطع الاتصال · إعادة المحاولة'; }
@@ -477,14 +608,14 @@ function render() {
 
   const zoneHtml = zs.map(z => {
     const got = z.list.filter(c => c.received_at).length;
-    return `<div class="zone"><div class="zinfo"><b title="${esc(z.name)}">${esc(short(z.name))}</b><span>اللجان ${z.range}</span><span class="g">استلم ${AR(got)} من ${AR(z.list.length)}</span></div>
+    return `<div class="zone"><div class="zinfo" data-sup="${esc(z.name)}" role="button" tabindex="0"><b title="${esc(z.name)}">${esc(short(z.name))}</b><span>اللجان ${z.range}</span><span class="g">استلم ${AR(got)} من ${AR(z.list.length)}</span></div>
       <div class="tiles">${z.list.map(c => {
         const st = cState(c); let note = { none: 'لم يبدأ', live: 'جارية', ended: '', recv: 'مستلمة' }[st];
         let hot = false;
         if (st === 'ended') { const m = minsAgo(c.ended_at); note = 'ينتظر ' + AR(m) + ' د'; hot = m >= 10; }
         if (st === 'none' && now() > startMs + 10 * 60000) hot = true;
         if (c.pending) { note = KSHORT[c.pending_kind] || 'طلب'; hot = true; }
-        return `<div class="tile s-${st}${hot ? ' hot' : ''}"><span class="n">${c.special ? 'خ' : AR(c.committee)}</span><span class="a">${AR((c.total || 0) - (c.absent || 0))}/${AR(c.total || 0)}</span><span class="t">${esc(note)}</span></div>`;
+        return `<div class="tile s-${st}${hot ? ' hot' : ''}" data-c="${c.special ? 's' : c.committee}" role="button" tabindex="0" aria-label="تفاصيل ${c.special ? 'اللجنة الخاصة' : 'لجنة ' + c.committee}">${c.forms ? `<i class="fdot" title="محاضر مسجلة">${AR(c.forms)}</i>` : ''}<span class="n">${c.special ? 'خ' : AR(c.committee)}</span><span class="a">${AR((c.total || 0) - (c.absent || 0))}/${AR(c.total || 0)}</span><span class="t">${esc(note)}</span></div>`;
       }).join('')}</div></div>`;
   }).join('');
 
@@ -501,12 +632,13 @@ function render() {
   const alarm = oldest ? (() => { const m = minsAgo(oldest.created_at);
     return `<div class="alarm${m < 5 ? ' calm' : ''}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>
       <b>${oldest.special ? 'اللجنة الخاصة' : 'لجنة ' + AR(oldest.committee)} · ${esc(KIND[oldest.kind] || 'طلب')}</b>
-      <span>${oldest.student ? 'الطالب ' + esc(oldest.student) + ' · ' : ''}${oldest.supervisor ? 'المراقب ' + esc(short(oldest.supervisor)) : ''}${oldest.note ? ' · ' + esc(oldest.note) : ''}</span>
+      <span>${oldest.student ? 'الطالب ' + esc(oldest.student) + ' (' + esc(stuTxt(oldest)) + ') · ' : ''}${oldest.supervisor ? 'المراقب ' + esc(short(oldest.supervisor)) : ''}${oldest.note ? ' · ' + esc(oldest.note) : ''}</span>
       <em>${m < 1 ? 'الآن' : 'بدون رد منذ ' + AR(m) + ' د'}</em>${reqs.length > 1 ? `<span style="flex:none">+${AR(reqs.length - 1)} طلبات</span>` : ''}</div>`; })() : '';
 
   const reqHtml = reqs.length ? reqs.slice(0, 5).map(r => { const m = minsAgo(r.created_at);
-    return `<div class="req${m >= 5 ? ' late' : ''}"><div class="r1"><b>${r.special ? 'الخاصة' : 'لجنة ' + AR(r.committee)} · ${esc(KIND[r.kind] || 'طلب')}</b><span class="age">${ageTxt(m)}</span></div>
-      <span>${r.student ? esc(r.student) : esc(r.note || '—')}${r.supervisor ? ' · المراقب: ' + esc(short(r.supervisor)) : ''}</span></div>`; }).join('') + (reqs.length > 5 ? `<div class="empty" style="padding:4px 0">و${AR(reqs.length - 5)} طلبات أخرى</div>` : '')
+    return `<div class="req${m >= 5 ? ' late' : ''}" data-c="${r.special ? 's' : r.committee}" role="button" tabindex="0"><div class="r1"><b>${r.special ? 'الخاصة' : 'لجنة ' + AR(r.committee)} · ${esc(KIND[r.kind] || 'طلب')}</b><span class="age">${ageTxt(m)}</span></div>
+      ${r.note && r.kind === 'paper' ? `<span class="who">${esc(r.note)}</span>` : ''}
+      <span>${r.student ? `<b style="font-size:14.5px;color:var(--ink)">${esc(r.student)}</b> · ${esc(stuTxt(r))}` : esc(r.kind === 'paper' ? '—' : (r.note || '—'))}${r.supervisor ? ' · المراقب: ' + esc(short(r.supervisor)) : ''}</span></div>`; }).join('') + (reqs.length > 5 ? `<div class="empty" style="padding:4px 0">و${AR(reqs.length - 5)} طلبات أخرى</div>` : '')
     : '<div class="empty">لا توجد طلبات مفتوحة</div>';
 
   const stu = S.students || [];
@@ -524,7 +656,7 @@ function render() {
         <div class="kpi" style="border-color:#E07A34">طلبات مفتوحة<b>${AR(reqs.length)}</b></div>
       </div>
       <div class="clock"><span id="ck-l">الوقت المتبقي</span><b id="ck">--:--:--</b></div></header>
-    ${alarm}
+    ${alarm}${formsBar()}
     <div class="body"><div class="main">
       <section class="card sec${rows > 3 ? ' compact' : ''}" id="map"><div class="sec-h"><h2>خريطة اللجان</h2>
         <div class="legend"><span><i style="background:#D5DAE2"></i>لم يبدأ التحضير</span><span><i style="background:#2455A4"></i>جارية</span><span><i style="background:#E07A34"></i>بانتظار المراقب</span><span><i style="background:#2E9155"></i>مستلمة</span><span><i style="border:2px solid #C0453D;border-radius:50%;box-sizing:border-box"></i>تحتاج انتباه</span></div></div>
@@ -540,6 +672,7 @@ function render() {
   $('b-out').onclick = () => { if (confirm('الخروج من لوحة الكنترول؟')) logout(); };
   $('b-forms').onclick = () => formsHome();
   $('b-rep').onclick = () => printDaily();
+  bindFormsBar();
   fitMap();
   renderAbsent();
   ticker();
@@ -562,7 +695,7 @@ function renderAbsent() {
   const list = stu.slice(p * per, p * per + per);
   const nAb = stu.filter(s => s.status === 'absent').length, nLt = stu.length - nAb;
   box.innerHTML = `<div class="th"><span>الطالب</span><span>الصف</span><span>اللجنة</span><span>الجلوس</span></div>
-    <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${list.map(s => `<div class="tr"><span class="nm"><span class="tag ${s.status === 'absent' ? 'ab' : 'lt'}">${s.status === 'absent' ? 'غائب' : 'متأخر'}</span><b title="${esc(s.name)}">${esc(s.name)}</b></span>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">${list.map(s => `<div class="tr" data-c="${s.special ? 's' : s.committee}" role="button" tabindex="0"><span class="nm"><span class="tag ${s.status === 'absent' ? 'ab' : 'lt'}">${s.status === 'absent' ? 'غائب' : 'متأخر'}</span><b title="${esc(s.name)}">${esc(s.name)}</b></span>
       <span style="font-size:13.5px">${GS[s.grade] || ''}</span><span class="c">${s.special ? 'خ' : AR(s.committee)}</span><span class="s">${AR(s.seat || '')}</span></div>`).join('')}</div>
     <div class="foot" style="margin-top:8px">${pages > 1 ? `يظهر ${AR(list.length)} من ${AR(stu.length)} · ` : ''}${AR(nAb)} غائب · ${AR(nLt)} متأخر${pages > 1 ? ' · تتقلب القائمة تلقائيًا' : ''}</div>`;
 }
@@ -574,6 +707,8 @@ function ticker() {
   else { $('ck-l').textContent = 'انتهى وقت الاختبار'; $('ck').textContent = '00:00:00'; }
 }
 
+$('board').addEventListener('click', boardClick);
+$('board').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); boardClick(e); } });
 try { token = localStorage.getItem(TK); } catch (e) {}
 if (token) start(); else showLogin();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
